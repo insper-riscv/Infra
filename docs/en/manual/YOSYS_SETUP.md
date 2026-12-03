@@ -1,6 +1,6 @@
 # Building Yosys and SBY
 
-Yosys and SBY (`sby`), built from source from the latest `v0.N` release of each repository, which are released in step, and installed in `/opt/yosys`. They prove properties of the Verilog netlist that GHDL synthesizes from the VHDL. The build produces:
+Yosys and SBY, built from source from the latest `v0.N` release of each repository, which are released in step, and installed in `/opt/yosys`. They prove properties of the Verilog netlist that GHDL synthesizes from the VHDL. The build produces:
 
 | Component | Role |
 | :--- | :--- |

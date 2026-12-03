@@ -1,6 +1,6 @@
 # Compilando o Yosys e o SBY
 
-Yosys e SBY (`sby`), compilados do código-fonte a partir da release `v0.N` mais recente de cada repositório, que são lançados em passo, e instalados em `/opt/yosys`. Eles provam propriedades do netlist Verilog que o GHDL sintetiza do VHDL. O build gera:
+Yosys e SBY, compilados do código-fonte a partir da release `v0.N` mais recente de cada repositório, que são lançados em passo, e instalados em `/opt/yosys`. Eles provam propriedades do netlist Verilog que o GHDL sintetiza do VHDL. O build gera:
 
 | Componente | Papel |
 | :--- | :--- |
