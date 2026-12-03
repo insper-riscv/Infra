@@ -7,7 +7,7 @@
 | Item | Detalhe |
 | :--- | :--- |
 | GHDL | backend LLVM, construído a partir do código-fonte, em `/opt/ghdl` |
-| `/opt/ghdl/.tag` | duas linhas. A primeira é o commit do `ghdl/ghdl` de que a instalação foi construída, e a segunda é a versão, a data do commit e o commit curto (`7.0.0-dev 2026-11-11 (8e642a9)`): a versão da release cuja tag aponta para o commit ou, se ele não for uma release, a que o commit declara no `configure` |
+| `/opt/ghdl/.tag` | duas linhas. A primeira é o commit do `ghdl/ghdl` de que a instalação foi construída, e a segunda é a versão, a data do commit e o commit curto (`6.1.0 2026-11-27 (4422d60)`): a versão da release cuja tag aponta para o commit ou, se ele não for uma release, a que o commit declara no `configure` |
 
 O backend LLVM roda em `amd64` e `arm64`, ao contrário do `mcode`, que é só x86; as duas arquiteturas precisam rodar o mesmo simulador. Com esse backend, `ghdl -r` exige um `ghdl -e` antes (ou `ghdl --elab-run`). O GHDL liga com `libgnat`, `libllvm`, `zlib1g` e `libedit2`, instaladas na `ci-vhdl`.
 
@@ -21,22 +21,21 @@ O backend LLVM roda em `amd64` e `arm64`, ao contrário do `mcode`, que é só x
 | Rótulo | `ghdl.commit` |
 | Agenda | todo dia, 03:00 UTC |
 
-O workflow segue a branch padrão do GHDL (a linha 7.0.0-dev), porque o plugin do GHDL para o Yosys exige uma API do GHDL que a release 6.0.0 não tem. Ele usa o commit mais recente em que o workflow `Pipeline.yml` do GHDL passou (`.github/scripts/green-commit.sh`), então um commit que falha no upstream nunca é construído. O run agendado constrói só se a imagem para esse commit não existir.
+O workflow usa o commit da release mais recente da série `6.x.y` do GHDL; passar para outra série é editar `SERIES` no workflow. O run agendado constrói só se a imagem para esse commit não existir.
 
 ## 3. Execução manual
 
 | Campo | Significado |
 | :--- | :--- |
 | `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
-| `commit` | o commit a construir; vazio, o mais recente da branch padrão com CI verde |
-| `ignore_ci` | sem `commit`, usa a ponta da branch padrão, qualquer que seja o resultado do CI dela |
+| `commit` | o commit a construir; vazio, o da release `6.x.y` mais recente |
 | `force` | reconstrói e republica mesmo que a imagem desse commit já exista |
 
 ## 4. Construindo localmente
 
 ```bash
 docker build -f docker/base/ghdl/Dockerfile -t base-ghdl \
-  --build-arg GHDL_COMMIT="$(git ls-remote https://github.com/ghdl/ghdl HEAD | cut -f1)" .
+  --build-arg GHDL_COMMIT="$(git ls-remote https://github.com/ghdl/ghdl 'refs/tags/v6.1.0' 'refs/tags/v6.1.0^{}' | tail -n 1 | cut -f1)" .
 ```
 
 | Argumento | Padrão | Significado |
