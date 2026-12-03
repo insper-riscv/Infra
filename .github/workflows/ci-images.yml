@@ -104,6 +104,9 @@ jobs:
       python: ${{ steps.python.outputs.python }}
       cocotb: ${{ steps.python.outputs.cocotb }}
       click: ${{ steps.python.outputs.click }}
+      static_analysis: ${{ steps.analysis.outputs.pins }}
+      plugin: ${{ steps.plugin.outputs.commit }}
+      plugin_version: ${{ steps.plugin.outputs.version }}
 
     steps:
       - name: Authorize manual run
@@ -220,6 +223,53 @@ jobs:
             echo "click_show=$(tag_show_of https://github.com/pallets/click "$click")"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Resolve the static analysis tools
+        # docker/ci/vhdl/static-analysis.txt fixes only the major of each tool, so every run takes the
+        # latest releases the resolver accepts together. The image installs exactly these versions, and a
+        # hash of them goes in the tag of the combination: a new release of any tool makes a new image.
+        id: analysis
+        env:
+          PYTHON: ${{ steps.python.outputs.python }}
+        run: |
+          list=docker/ci/vhdl/static-analysis.txt
+          resolved=$("$RUNNER_TEMP/uv-bin/uv" pip compile -q --no-header --no-annotate \
+                     --python-version "$PYTHON" --python-platform x86_64-unknown-linux-gnu "$list")
+          pins=""
+          # each line of the list is name[extras]==major.*; the resolver prints name==version
+          while IFS= read -r spec; do
+            name=${spec%%[\[=]*}
+            version=$(sed -n "s/^$name==\([0-9A-Za-z.+!]*\).*/\1/p" <<< "$resolved")
+            [ -n "$version" ] || { echo "::error::the resolver gave no version of $name"; exit 1; }
+            pins="${pins:+$pins }${spec%%==*}==$version"
+          done < <(grep -vE '^[[:space:]]*(#|$)' "$list")
+          echo "$pins"
+          {
+            echo "pins=$pins"
+            echo "hash=$(printf '%s' "$pins" | sha256sum | cut -c1-7)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Choose the commit of the GHDL plugin for Yosys
+        # The latest release tag ghdl-v<series>.N.P of the plugin, of the series docker/ci/vhdl/Dockerfile sets
+        # (the major of GHDL). Its version is in the tag of the combination, so a new tag makes a new image.
+        id: plugin
+        run: |
+          upstream=https://github.com/ghdl/ghdl-yosys-plugin
+          series=$(sed -n 's/^ARG GHDL_YOSYS_PLUGIN_SERIES=//p' docker/ci/vhdl/Dockerfile)
+          printf '%s' "$series" | grep -Eq '^[0-9]+$' || { echo "::error::no plugin series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
+          tag=$(git ls-remote --tags --refs "$upstream" "ghdl-v${series}.*" | sed 's|.*refs/tags/||' \
+                | grep -E "^ghdl-v${series}\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1)
+          [ -n "$tag" ] || { echo "::error::no release tag of the series ${series} in $upstream"; exit 1; }
+          # an annotated tag has a second line, peeled to the commit (^{})
+          commit=$(git ls-remote "$upstream" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f1)
+          printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::could not resolve the commit of $tag: '$commit'"; exit 1; }
+          echo "$tag $commit"
+          . .github/scripts/name-of.sh
+          {
+            echo "commit=$commit"
+            echo "version=${tag#ghdl-v}"
+            echo "show=${tag#ghdl-v} $(commit_date "$upstream" "$commit") (${commit:0:7})"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Choose the commit of Tools
         # A manual run takes the commit it is given. The others take the commit of the latest
         # stable release of Tools (the highest vX.Y.Z tag). The release workflow of Tools publishes
@@ -257,6 +307,8 @@ jobs:
           EVENT: ${{ github.event_name }}
           TOOLS: ${{ steps.tools.outputs.commit }}
           UV: ${{ steps.uv.outputs.version }}
+          ANALYSIS: ${{ steps.analysis.outputs.hash }}
+          PLUGIN: ${{ steps.plugin.outputs.version }}
         run: |
           # The component images are manifests of two architectures that carry the same commits.
           label() {
@@ -299,7 +351,7 @@ jobs:
           yices_show=$(describe_of https://github.com/SRI-CSL/yices2 "$yices")
           bitwuzla_show=$(describe_of https://github.com/bitwuzla/bitwuzla "$bitwuzla")
           tools_show=$(describe_of "https://github.com/$TOOLS_REPO" "$TOOLS")
-          short="ghdl-${ghdl_name}-yosys-${yosys_name}-sby-${sby_name}-yices-${yices_name}-bitwuzla-${bitwuzla_name}-tools-${tools_name}-uv-${UV}"
+          short="ghdl-${ghdl_name}-yosys-${yosys_name}-sby-${sby_name}-yices-${yices_name}-bitwuzla-${bitwuzla_name}-tools-${tools_name}-uv-${UV}-sa-${ANALYSIS}-plugin-${PLUGIN}"
           {
             echo "ghdl=$ghdl"
             echo "yosys=$yosys"
@@ -370,6 +422,8 @@ jobs:
           PYTHON: ${{ steps.python.outputs.python }}
           COCOTB: ${{ steps.python.outputs.cocotb }}
           CLICK: ${{ steps.python.outputs.click }}
+          ANALYSIS: ${{ steps.analysis.outputs.pins }}
+          PLUGIN: ${{ steps.plugin.outputs.show }}
           PYTHON_SHOW: ${{ steps.python.outputs.python_show }}
           COCOTB_SHOW: ${{ steps.python.outputs.cocotb_show }}
           CLICK_SHOW: ${{ steps.python.outputs.click_show }}
@@ -387,7 +441,7 @@ jobs:
           elif [ "$BUILD" = "true" ]; then decision="the image is built";
           else decision="the image of this combination is reused"; fi
           ghdl="${GHDL_RELEASE:+$GHDL_RELEASE }$GHDL_DATE (${GHDL_COMMIT:0:7})"
-          echo "::notice title=Stage 1, VHDL::uv $UV, Python $PYTHON, cocotb $COCOTB, click $CLICK, Tools $TOOLS, GHDL $ghdl, Yosys $YOSYS, SBY $SBY, Yices $YICES, Bitwuzla $BITWUZLA. ${decision^}."
+          echo "::notice title=Stage 1, VHDL::uv $UV, Python $PYTHON, cocotb $COCOTB, click $CLICK, Tools $TOOLS, GHDL $ghdl, Yosys $YOSYS, SBY $SBY, Yices $YICES, Bitwuzla $BITWUZLA, GHDL plugin $PLUGIN, static analysis $ANALYSIS. ${decision^}."
           {
             echo "### Stage 1, VHDL"
             echo
@@ -403,6 +457,8 @@ jobs:
             summary_row "SBY" "$SBY"
             summary_row "Yices" "$YICES"
             summary_row "Bitwuzla" "$BITWUZLA"
+            summary_row "GHDL plugin" "$PLUGIN"
+            for pin in $ANALYSIS; do summary_row "${pin%%[\[=]*}" "${pin##*==}"; done
             echo
             echo "Combination \`${SHORT:-none}\`, $decision."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -431,6 +487,9 @@ jobs:
         PYTHON_VERSION=${{ needs.plan-vhdl.outputs.python }}
         COCOTB_VERSION=${{ needs.plan-vhdl.outputs.cocotb }}
         CLICK_VERSION=${{ needs.plan-vhdl.outputs.click }}
+        STATIC_ANALYSIS_PINS=${{ needs.plan-vhdl.outputs.static_analysis }}
+        GHDL_YOSYS_PLUGIN_REF=${{ needs.plan-vhdl.outputs.plugin }}
+        GHDL_YOSYS_PLUGIN_VERSION=${{ needs.plan-vhdl.outputs.plugin_version }}
         YOSYS_IMAGE=ghcr.io/${{ github.repository_owner }}/base-yosys:${{ needs.plan-vhdl.outputs.yosys }}-${{ needs.plan-vhdl.outputs.sby }}
         YICES_IMAGE=ghcr.io/${{ github.repository_owner }}/base-yices:${{ needs.plan-vhdl.outputs.yices }}
         BITWUZLA_IMAGE=ghcr.io/${{ github.repository_owner }}/base-bitwuzla:${{ needs.plan-vhdl.outputs.bitwuzla }}
@@ -439,6 +498,8 @@ jobs:
         python.version=${{ needs.plan-vhdl.outputs.python }}
         cocotb.version=${{ needs.plan-vhdl.outputs.cocotb }}
         click.version=${{ needs.plan-vhdl.outputs.click }}
+        static-analysis.versions=${{ needs.plan-vhdl.outputs.static_analysis }}
+        ghdl-yosys-plugin.commit=${{ needs.plan-vhdl.outputs.plugin }}
         ghdl.commit=${{ needs.plan-vhdl.outputs.ghdl }}
         yosys.commit=${{ needs.plan-vhdl.outputs.yosys }}
         sby.commit=${{ needs.plan-vhdl.outputs.sby }}
@@ -460,10 +521,15 @@ jobs:
         expect yices    "${{ needs.plan-vhdl.outputs.yices }}"                "$(head -n 1 /opt/yices/.tag)"
         expect bitwuzla "${{ needs.plan-vhdl.outputs.bitwuzla }}"             "$(head -n 1 /opt/bitwuzla/.tag)"
         expect tools    "${{ needs.plan-vhdl.outputs.tools }}"                "$(head -n 1 /opt/riscv-tools/.tag)"
+        expect plugin   "${{ needs.plan-vhdl.outputs.plugin }}"               "$(head -n 1 /opt/yosys/.ghdl-yosys-plugin.tag)"
         expect uv       "${{ needs.plan-vhdl.outputs.uv }}"                   "$(uv --version | cut -d' ' -f2)"
         expect python   "${{ needs.plan-vhdl.outputs.python }}"               "$(python3 -c 'import platform; print(platform.python_version())')"
         expect cocotb   "${{ needs.plan-vhdl.outputs.cocotb }}"               "$(python3 -c 'import cocotb; print(cocotb.__version__)')"
         expect click    "${{ needs.plan-vhdl.outputs.click }}"                "$(python3 -c 'import importlib.metadata as m; print(m.version("click"))')"
+        for pin in ${{ needs.plan-vhdl.outputs.static_analysis }}; do
+          name=${pin%%[\[=]*}
+          expect "$name" "${pin##*==}" "$(/opt/static-analysis/bin/python -c 'import sys, importlib.metadata as m; print(m.version(sys.argv[1]))' "$name")"
+        done
         ghdl --version | head -n 1
         yosys -V | head -n 1
         sby --version

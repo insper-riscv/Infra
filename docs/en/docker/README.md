@@ -121,7 +121,7 @@ Each level has a stage before it, and the stage says what it selected in an anno
 
 | Stage | Level | What it selects and reports |
 | :--- | :--- | :--- |
-| `plan-vhdl` | 1, `ci-vhdl` | the versions of uv, Python, cocotb, click and Tools and the commits of GHDL, Yosys, SBY, Yices and Bitwuzla |
+| `plan-vhdl` | 1, `ci-vhdl` | the versions of uv, Python, cocotb, click and Tools and the commits of GHDL, Yosys, SBY, Yices, Bitwuzla and the GHDL plugin |
 | `plan-elf` | 2, `ci-elf` | the commits of the GCC, picolibc and Spike, and the number of library variants of the GCC |
 | `plan-act4` | 3, `ci-act4` | the commit of Sail and its version, and the commit of ACT4 |
 | `plan-dev_tools` | 4, `dev_tools` | the commit of GTKWave |
