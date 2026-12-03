@@ -1,13 +1,13 @@
 # Instalação manual
 
-Passo a passo para instalar as ferramentas da infraestrutura direto numa máquina, sem Docker. Cada guia compila ou instala uma ferramenta no mesmo diretório que as imagens Docker usam, então uma máquina instalada à mão e uma imagem têm o mesmo layout.
+Passo a passo para instalar as ferramentas da infraestrutura direto numa máquina, sem Docker. Cada guia compila ou instala uma ferramenta no mesmo diretório que as imagens Docker usam, então uma máquina instalada à mão e uma imagem têm o mesmo layout, exceto pelos solvers Yices e Bitwuzla, que o guia do Yosys instala em `/opt/yosys`.
 
 | Guia | Instala | Diretório |
 | :--- | :--- | :--- |
 | [GCC_SETUP.md](GCC_SETUP.md) | O GCC RISC-V, o binutils, o GDB e a picolibc, para as variantes das imagens | `/opt/riscv-foundation/riscv32-elf` |
 | [SPIKE_SETUP.md](SPIKE_SETUP.md) | O `uv` globalmente e o simulador de referência RISC-V | `/opt/riscv-foundation/spike` |
 | [GHDL_SETUP.md](GHDL_SETUP.md) | O GHDL com o backend LLVM | `/opt/ghdl` |
-| [YOSYS_SETUP.md](YOSYS_SETUP.md) | O Yosys e o SBY | `/opt/yosys` |
+| [YOSYS_SETUP.md](YOSYS_SETUP.md) | O Yosys, o SBY e os solvers Yices e Bitwuzla | `/opt/yosys` |
 | [PYTHON_SETUP.md](PYTHON_SETUP.md) | O `uv`, o Python, o cocotb e o `click` | `/usr/local/bin`, `/opt/uv/python` |
 | [SAIL_SETUP.md](SAIL_SETUP.md) | O modelo Sail RISC-V | `/opt/riscv-foundation/sail` |
 | [ACT4_SETUP.md](ACT4_SETUP.md) | Ruby, Bundler e as dependências do ACT4 | `/opt/act-bundle`, `/opt/act-uv-cache`, `/opt/act-cache` |

@@ -50,7 +50,7 @@ With the configuration `config/sail/sail-rv32-max` of ACT4 and only those two co
 | Recipe | `docker/ci/act4/Dockerfile` |
 | Workflow | `CI images`, jobs `plan-act4` and `act4` |
 | Tags | `latest`, `sha-<Infra commit>` and `elf-<12 of the ci-elf digest>-sail-<name>-act4-<7 of the ACT4 commit>` |
-| Labels | `act4.commit` and `sail-riscv.commit` |
+| Labels | `act4.commit`, `act4.version` and `sail-riscv.commit` |
 | Schedule | in the same run as `ci-elf`, right after it: every day, 03:00 UTC, and when `Sail image` finishes |
 
 The ACT4 commit whose dependencies are installed is the latest commit of the `act4` branch of `riscv/riscv-arch-test` on which its `ACT Regression` workflow succeeded, looked up on every run, so the image follows the suite and a new commit makes a new tag. The commit is accepted only if the Sail of the image is the version it requires. When it is not, the run keeps the ACT4 commit of the published `ci-act4` and warns, and it fails if that commit does not match the Sail either. A project that uses ACT4 as a submodule takes the commit from the label `act4.commit`.

@@ -4,11 +4,11 @@ Uma workstation Linux registrada como vários runners self-hosted do GitHub Acti
 
 | Classe | Label | O que roda | Perfil de carga |
 | :--- | :--- | :--- | :--- |
-| Computação | `formal`, `build` e `cert` no mesmo runner | Provas `make formal` (SBY), o build `amd64` das imagens da Infra e a certificação ACT4 simulada | CPU alta, até cerca de 15 GiB de memória por plataforma base na certificação, longo |
+| Computação | `formal`, `build` e `cert` no mesmo runner | Provas `make formal` (SBY), o build das imagens picolibc da Infra e a certificação ACT4 simulada | CPU alta, até cerca de 15 GiB de memória por plataforma base na certificação, longo |
 | Teste simulado | `sim` | cocotb, VSG, `check-tree`, estilo e testes de unidade | Leve a médio, curto |
 | Placa | O nome da placa, como `DE2-115` | Teste ou certificação na placa real, incluindo a compilação do Quartus | Um job por placa, em fila |
 
-Todo runner leva também o label `self-hosted` e o label da máquina, que é o resultado de `hostname`. O build `arm64` das imagens roda no runner hospedado do GitHub (`ubuntu-26.04-arm`), porque as workstations são x86_64.
+Todo runner leva também o label `self-hosted` e o label da máquina, que é o resultado de `hostname`. As workstations são x86_64, então o build nativo `arm64` das imagens usa o runner hospedado do GitHub (`ubuntu-26.04-arm`).
 
 | Componente | Onde | Papel |
 | :--- | :--- | :--- |
@@ -121,7 +121,7 @@ ss -ltn | grep ':1309 '                  # escutando na porta 1309
 sudo -u runner /opt/altera_lite/25.1std/quartus/bin/jtagconfig   # imprime cada cabo e o chip
 ```
 
-Sem placa conectada, o `jtagconfig` imprime `No JTAG hardware available`. O comportamento do próprio hardware, como o número da porta USB mudar ou uma cadeia JTAG que só um power cycle resolve, está no [HARDWARE_PROGRAMMING.md](https://github.com/insper-riscv/TopLevel/blob/main/docs/HARDWARE_PROGRAMMING.md) do TopLevel.
+Sem placa conectada, o `jtagconfig` imprime `No JTAG hardware available`.
 
 ### 4.2. O cabo de cada placa
 
@@ -319,7 +319,7 @@ specific-machine:
   runs-on: [self-hosted, DE2-115, D-20003264-LINUX]
 ```
 
-O build `arm64` usa `runs-on: ubuntu-26.04-arm`, e o `amd64` usa `[self-hosted, build]`. Com duas placas do mesmo tipo em máquinas diferentes, como a `DE2-115`, o label da máquina fixa o job numa delas. Um workflow que muda `runs-on` altera `.github/`.
+Na Infra, as imagens são construídas em runners hospedados (`ubuntu-26.04` e `ubuntu-26.04-arm`), exceto as da picolibc, que usam `[self-hosted, build]`, ou `ubuntu-26.04` com a variável `RUNNERS_BUILD` igual a `hosted`. Com duas placas do mesmo tipo em máquinas diferentes, como a `DE2-115`, o label da máquina fixa o job numa delas. Um workflow que muda `runs-on` altera `.github/`.
 
 ## 11. Segurança
 

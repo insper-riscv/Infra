@@ -18,7 +18,7 @@ The executable is static, so whoever copies the directory installs no library.
 | Recipe | `docker/base/bitwuzla/Dockerfile` |
 | Workflow | `Bitwuzla image` |
 | Tags | `<commit>` and `latest` |
-| Label | `bitwuzla.commit` |
+| Labels | `bitwuzla.commit` and `bitwuzla.version` |
 | Schedule | every day, 03:00 UTC |
 
 The workflow follows series 0 (`SERIES`) and takes the latest `0.N.P` tag. The build only finishes if the executable solves a small query over bit-vectors.

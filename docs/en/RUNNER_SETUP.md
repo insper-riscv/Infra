@@ -4,11 +4,11 @@ A Linux workstation registered as several self-hosted runners of GitHub Actions,
 
 | Class | Label | What it runs | Load profile |
 | :--- | :--- | :--- | :--- |
-| Compute | `formal`, `build` and `cert` on the same runner | `make formal` proofs (SBY), the `amd64` build of the Infra images and the simulated ACT4 certification | High CPU, up to about 15 GiB of memory per base platform in the certification, long |
+| Compute | `formal`, `build` and `cert` on the same runner | `make formal` proofs (SBY), the build of the Infra picolibc images and the simulated ACT4 certification | High CPU, up to about 15 GiB of memory per base platform in the certification, long |
 | Simulated test | `sim` | cocotb, VSG, `check-tree`, style and unit tests | Light to medium, short |
 | Board | The name of the board, such as `DE2-115` | Test or certification on the real board, including the Quartus compilation | One job per board, queued |
 
-Every runner also carries the `self-hosted` label and the label of the machine, which is the output of `hostname`. The `arm64` build of the images runs on the GitHub-hosted runner (`ubuntu-26.04-arm`), because the workstations are x86_64.
+Every runner also carries the `self-hosted` label and the label of the machine, which is the output of `hostname`. The workstations are x86_64, so the native `arm64` build of the images uses the GitHub-hosted runner (`ubuntu-26.04-arm`).
 
 | Component | Where | Role |
 | :--- | :--- | :--- |
@@ -121,7 +121,7 @@ ss -ltn | grep ':1309 '                  # listening on port 1309
 sudo -u runner /opt/altera_lite/25.1std/quartus/bin/jtagconfig   # prints each cable and chip
 ```
 
-With no board connected, `jtagconfig` prints `No JTAG hardware available`. The behavior of the hardware itself, such as the USB port number changing or a JTAG chain that only a power cycle fixes, is in the [HARDWARE_PROGRAMMING.md](https://github.com/insper-riscv/TopLevel/blob/main/docs/HARDWARE_PROGRAMMING.md) of the TopLevel.
+With no board connected, `jtagconfig` prints `No JTAG hardware available`.
 
 ### 4.2. The cable of each board
 
@@ -319,7 +319,7 @@ specific-machine:
   runs-on: [self-hosted, DE2-115, D-20003264-LINUX]
 ```
 
-The `arm64` build uses `runs-on: ubuntu-26.04-arm`, and the `amd64` one uses `[self-hosted, build]`. With two boards of the same kind on different machines, such as the `DE2-115`, the label of the machine pins the job to one of them. A workflow that changes `runs-on` changes `.github/`.
+In Infra, the images are built on hosted runners (`ubuntu-26.04` and `ubuntu-26.04-arm`), except the picolibc ones, which use `[self-hosted, build]`, or `ubuntu-26.04` with the variable `RUNNERS_BUILD` set to `hosted`. With two boards of the same kind on different machines, such as the `DE2-115`, the label of the machine pins the job to one of them. A workflow that changes `runs-on` changes `.github/`.
 
 ## 11. Security
 

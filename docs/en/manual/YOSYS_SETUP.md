@@ -10,7 +10,8 @@ Yosys and SBY, built from source from the latest `v0.N` release of each reposito
 | `yosys-witness` | Converts and inspects the witness traces of a proof |
 | `yosys-config` | Prints the flags to build Yosys plug-ins |
 | `yosys-filterlib` | Filters Liberty cell libraries |
-| `sby` | SBY: runs Yosys and the solvers (`yices`, `bitwuzla`) to prove properties of a block |
+| `sby` | SBY: runs Yosys and the solvers to prove properties of a block |
+| `yices-smt2`, `bitwuzla` | The SMT solvers, from the latest release of each |
 
 ## 1. Dependencies
 
@@ -106,7 +107,7 @@ echo "$TAG" > "$PREFIX/.tag"
 - The build runs in `/var/tmp`, not in `/tmp`, which is often a tmpfs too small for the build tree, and the directory is deleted at the end.
 - `.tag` is written last: an interrupted build leaves the install without `.tag`, so the next run rebuilds instead of trusting an incomplete install, and a run at the version already installed does nothing.
 
-To update, run the script of section 2 again.
+To update, run the script of section 2 again. `.tag` records only the Yosys release; to get new solvers at the same release, delete `/opt/yosys/.tag` first.
 
 ## 3. Verify
 

@@ -81,6 +81,8 @@ To update, run the script of section 2 again.
 
 ## 3. Verify
 
+The ACT4 commit requires an exact Sail version, the `REQUIRED_SAIL_VERSION` in `framework/src/act/config.py` of that commit, and `sail_riscv_sim --version` must print it.
+
 ```bash
 ruby --version
 bundle --version

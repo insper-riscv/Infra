@@ -21,8 +21,8 @@ The images come in three kinds, described in the [overview of the images](docs/e
 
 | Image | Holds |
 | :--- | :--- |
-| `base-*` | one tool each: GHDL, Yosys with SBY, the RISC-V GCC, picolibc, Spike, Sail and GTKWave |
-| `ci-vhdl` | GHDL, Yosys, `uv`, Python and cocotb, for the VHDL tests |
+| `base-*` | one tool each: GHDL, Yosys with SBY, Yices, Bitwuzla, the RISC-V GCC, picolibc, Spike, Sail and GTKWave |
+| `ci-vhdl` | GHDL, Yosys with SBY, the Yices and Bitwuzla solvers, `uv`, Python, cocotb, static analysis tools and `riscv-tools`, for the VHDL tests |
 | `ci-elf` | the above plus the RISC-V GCC with picolibc and Spike, for building ELFs (compiling assembly and C) and running them on Spike |
 | `ci-act4` | the above plus Sail and the dependencies of ACT4, for the ACT4 certification |
 | `dev_tools` | the above plus GTKWave and the user `dev`, for the Dev Container |
@@ -35,21 +35,29 @@ Every image is published to `ghcr.io/insper-riscv` for `linux/amd64` and `linux/
 | Path | Content |
 | :--- | :--- |
 | `docker/` | the recipe (`Dockerfile`) of each image, in `base/` for the tools, `ci/` for the levels and `dev-tools/` |
-| `.github/workflows/` | one workflow per image, the shared build, the warning about changed recipes and the cleanup of old versions |
-| `.github/scripts/` | the choice of the latest upstream commit whose CI passed, with its test |
-| `scripts/` | the cleanup of old versions of the packages |
+| `.github/workflows/` | one workflow per image, the shared build, `Tools watch`, the warning about changed recipes, the check of the tree and the cleanup of old versions |
+| `.github/scripts/` | the choice of the latest upstream commit whose CI passed, with its test, the version names and the summary of the runs |
+| `scripts/` | the list of GCC variants, the build of the C++ libraries and the cleanup of old versions of the packages |
 | `docs/` | the guides, in `en/` and `pt-br/` |
 
 ## 4. Composite actions and CI workflows of the repositories
 
 The repositories of the project reuse two composite actions of this repository, in `.github/actions/`.
 
-| Action | What it does |
-| :--- | :--- |
-| `ci-plan` | Resolves the CI images (always the tag `latest`) and decides, for each expensive job (`formal` and `unit-tests`), whether the result of an earlier run of the same tree can be reused. The digest that `latest` has at the moment of the run goes into the cache key, so a new image never reuses the result of the old one |
-| `version-bump` | Fails the pull request that changes the repository without raising the version in `pyproject.toml` and `uv.lock` |
+| Action | What it does | Inputs | Outputs |
+| :--- | :--- | :--- | :--- |
+| `ci-plan` | Resolves the CI images (always the tag `latest`) and tells, for each expensive job the caller declares, whether the result of an earlier run can be reused | `gates`, one line `name\|image\|paths` per job, and `token` | `images` and `gates`, in JSON, with `key`, `artifact` and `skip` per job |
+| `version-bump` | Fails the pull request that changes the repository without raising the version in `pyproject.toml` and `uv.lock` | `base`, the ref already fetched (`origin/main`), and `exempt`, globs of exempt paths | none |
 
-The `tools-watch.yml` workflow triggers the rebuild of the images when Tools publishes a new release, and the repositories use the new image with no edit. It does not dispatch while a `CI images` run is queued or running, nor for three hours after a failed run. The image build resolves names through the public servers 1.1.1.1 and 8.8.8.8, so `apt-get` does not depend on the runner DNS. The repositories call the actions as `insper-riscv/Infra/.github/actions/<action>@main`.
+Rules of `ci-plan`:
+
+- The image of a job is `ci-vhdl`, `ci-elf`, `ci-act4` or `dev_tools`. The key joins the current digest of its `latest` with the files of the paths (`!` excludes; with no path included, the whole tree).
+- The job that passes uploads an artifact named as `artifact`; without it nothing is reused.
+- Nothing is skipped in a scheduled or manual run or with debug logging, when the digest cannot be read anonymously, or when the artifact came from a fork.
+
+`version-bump` asks for no version when the base has no `pyproject.toml`, or when only submodule pointers and exempt paths changed, which by default are `docs/**`, `**/*.md`, `LICENSE`, `AUTHORS*`, `CITATION.cff`, `codeclone.baseline.json` and `.github/**`.
+
+The `tools-watch.yml` workflow triggers the rebuild of the images when Tools publishes a new release, and the repositories use the new image with no edit. It does not dispatch while a `CI images` run is queued or running, nor for three hours after a failed run. The image build resolves names through the DNS of the runner first and then through 1.1.1.1 and 8.8.8.8; the variable `BUILD_DNS`, a TOML list such as `["1.1.1.1"]`, replaces that list. The repositories call the actions as `insper-riscv/Infra/.github/actions/<action>@main`.
 
 ## 5. Contributing
 

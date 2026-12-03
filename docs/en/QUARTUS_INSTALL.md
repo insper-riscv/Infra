@@ -107,7 +107,7 @@ docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp/h \
   ghcr.io/insper-riscv/ci-elf:latest bash -c '
     export PATH=/opt/altera_lite/25.1std/quartus/bin:$PATH
     jtagconfig
-    cd platforms/sdram-bringup/quartus && quartus_sh --flow compile sdram_bringup'
+    cd "<Quartus project folder>" && quartus_sh --flow compile "<project>"'
 ```
 
 | Option | Why |

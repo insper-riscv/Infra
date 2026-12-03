@@ -158,13 +158,15 @@ The source lives in `/opt/riscv-foundation/riscv-gnu-toolchain`, next to
 the cache's `riscv32-elf`. If `SRC_DIR` does not exist yet, the script
 clones the repository's default branch; if it already exists from a
 previous run, it does a `pull` to bring in new commits, without needing to
-reclone:
+reclone. Before the `pull` it reverts the
+patches of section 3.2, so they cannot conflict with upstream:
 
 ```bash
 set -euo pipefail
 SRC_DIR=/opt/riscv-foundation/riscv-gnu-toolchain
 
 if [ -d "$SRC_DIR/.git" ]; then
+  git -C "$SRC_DIR" submodule foreach git checkout -- .
   git -C "$SRC_DIR" pull --ff-only
 else
   git clone https://github.com/riscv-collab/riscv-gnu-toolchain "$SRC_DIR"

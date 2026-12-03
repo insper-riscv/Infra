@@ -70,7 +70,7 @@ A base image has no file system besides its install directory, so it cannot be r
 
 The combination tag of a level names the start of the digest of the image below it and the components it adds. A component is named by its version when a release tag points at its commit (`6.0.0` for GHDL, `0.70` for Yosys, `2026.10.29` for the GCC when its commit is a dated release), and by the first 7 characters of its commit when none does (Spike, Sail, GTKWave and ACT4 follow a branch). A tag has at most 128 characters. Any change at any lower level therefore makes a new combination.
 
-Every image carries the labels `org.opencontainers.image.title`, `description`, `source`, `revision` (the commit of this repository that built it) and `created`, set by the workflow, and the commit labels of its components (`ghdl.commit`, `riscv-gnu-toolchain.commit`, `picolibc.commit`, `riscv-isa-sim.commit`, `yosys.commit`, `sby.commit`, `yices.commit`, `bitwuzla.commit`, `sail-riscv.commit`, `gtkwave.commit`, `act4.commit`, `uv.version`). The labels are set explicitly because an image built on the Ubuntu base would otherwise inherit the title, the description and the date of the Ubuntu image.
+Every image carries the labels `org.opencontainers.image.title`, `description`, `source`, `revision` (the commit of this repository that built it) and `created`, set by the workflow, and the labels of its components, listed in the page of each image; an assembled image inherits the ones of the levels below. The labels are set explicitly because an image built on the Ubuntu base would otherwise inherit the title, the description and the date of the Ubuntu image.
 
 ## 3. Using the CI images
 
@@ -93,7 +93,7 @@ jobs:
       - run: riscv32-unknown-elf-gcc --version
 ```
 
-For a reproducible result, use the `sha-<commit>` tag of the wanted publication instead of `latest`.
+The `sha-<commit>` tag names the Infra commit, not the content, and moves to the new image when the same commit is rebuilt. Only the digest (`<image>@sha256:...`) identifies a content, and the cleanup of section 6 deletes what `latest` does not reach.
 
 ## 4. Automatic updates
 
@@ -110,7 +110,7 @@ Each base image has a workflow that runs every day (UTC) with no field to fill i
 | `Spike image` | every day, 03:00 | the latest upstream commit with green CI (it can wait up to 60 minutes for a running one) |
 | `GCC image` | every day, 03:00 | the latest commit of `riscv-gnu-toolchain` whose `Build` succeeded |
 | `Sail image` | every day, 03:00 | the latest commit of the Sail `master` whose upstream `ci.yml` passed |
-| `CI images` | every day, 03:00, and when `GHDL image`, `Yosys image`, `Yices image`, `Bitwuzla image`, `GCC image`, `Picolibc image`, `Spike image` or `Sail image` finishes | the latest `uv` of series 0, the eight bases above, GTKWave, and the image of the level below at each level |
+| `CI images` | every day, 03:00, when `GHDL image`, `Yosys image`, `Yices image`, `Bitwuzla image`, `GCC image`, `Picolibc image`, `Spike image` or `Sail image` finishes, and when `Tools watch` sees a new release of Tools | the latest `uv` of series 0, Tools, the GHDL plugin, the static analysis tools, the eight bases above, GTKWave, and the image of the level below at each level |
 
 A run builds **only if the image for that version does not exist yet**; when nothing changed it ends in seconds with a notice.
 
@@ -122,7 +122,7 @@ Each level has a stage before it, and the stage says what it selected in an anno
 
 | Stage | Level | What it selects and reports |
 | :--- | :--- | :--- |
-| `plan-vhdl` | 1, `ci-vhdl` | the versions of uv, Python, cocotb, click and Tools and the commits of GHDL, Yosys, SBY, Yices, Bitwuzla and the GHDL plugin |
+| `plan-vhdl` | 1, `ci-vhdl` | the versions of uv, Python, cocotb, click, Tools and the static analysis tools and the commits of GHDL, Yosys, SBY, Yices, Bitwuzla and the GHDL plugin |
 | `plan-elf` | 2, `ci-elf` | the commits of the GCC, picolibc and Spike, and the number of library variants of the GCC |
 | `plan-act4` | 3, `ci-act4` | the commit of Sail and its version, and the commit of ACT4 |
 | `plan-dev_tools` | 4, `dev_tools` | the commit of GTKWave |
@@ -133,7 +133,7 @@ Each level has a stage before it, and the stage says what it selected in an anno
 4. Each level publishes only for a combination that does not exist yet. A level that is skipped for that reason does not stop the next one, because the image below it may have changed; a level that fails stops the ones above it.
 5. The number of library variants of the GCC is recorded in a label of `base-gcc` and of `base-picolibc`. `Picolibc image` builds again when the number in its image differs from the one of the GCC, even with the same commits in the tag, and `plan-elf` puts the number in the combination of `ci-elf`. So a `GCC image` run whose recipe changes the number of variants builds the same commit again, and it goes through the picolibc, the ELF image and the levels above it with no manual run in between.
 
-**A change of a `Dockerfile` or of a workflow builds nothing.** An image is built when a version changes, or when the number of GCC variants changes, not when its recipe changes, so a recipe change that is not a new version does not rebuild, for nothing, images that take up to an hour. A pull request that changes a recipe gets a comment (`Recipe PR warning`) listing the workflows to run, and rebuilding after the merge is a manual run (`force` in a component, `from_level` in `CI images`).
+**A change of a `Dockerfile` or of a workflow builds nothing**, unless the change alters something an image tag names or the number of GCC variants (such as a new major in `static-analysis.txt`), so a recipe change that is not a new version does not rebuild, for nothing, images that take up to an hour. A pull request that changes a recipe gets a comment (`Recipe PR warning`) listing the workflows to run, and rebuilding after the merge is a manual run (`force` in a component, `from_level` in `CI images`). The scripts `scripts/gcc-multilib.sh` and `scripts/cxx-libs.sh` raise no comment; after the merge, run with `force` `GCC image` and `Picolibc image` for the first and `Picolibc image` for the second.
 
 Each architecture is built on a runner of its own (`ubuntu-26.04` for `linux/amd64` and `ubuntu-26.04-arm` for `linux/arm64`), because the GCC and GHDL builds take hours under emulation. A final job joins the two images into one manifest with the tags, so `docker pull` gives each machine its own.
 
@@ -145,15 +145,15 @@ Every image workflow can be started in **Actions → Run workflow**. The `confir
 
 ## 5. Publishing and security
 
-The image workflows publish to `ghcr.io/<organization>/`, with the run's own `GITHUB_TOKEN`. The visibility of each package (public or private) is set in the package's settings on GitHub, not by the workflow. All the packages must be reachable by whoever will use them, and `Toolchain image` reads the component packages.
+The image workflows publish to `ghcr.io/<organization>/`, with the run's own `GITHUB_TOKEN`. The visibility of each package (public or private) is set in the package's settings on GitHub, not by the workflow. All the packages must be reachable by whoever will use them, and `CI images` reads the component packages.
 
-The manual run of any of the image workflows asks for the `confirm` field, which must equal the value of the `IMAGE_PUBLISH_SECRET` secret. It is the same second gate described in section 9 of [RUNNER_SETUP.md](../RUNNER_SETUP.md): write access to the repository already controls who can trigger the workflow, and the secret makes sure only someone who knows it publishes the image. The assembling workflows also run after what they build on finishes. A run that a schedule or another workflow starts does not ask for `confirm`: the gate for a push is branch protection, and a component's run already went through its own `confirm` or its push.
+The manual run of any of the image workflows asks for the `confirm` field, equal to the value of the `IMAGE_PUBLISH_SECRET` secret. Write access to the repository controls who triggers the workflow, and the secret controls who publishes. No `confirm` is asked of scheduled runs (their gate is the protection of `main`), of runs that follow the end of another workflow, or of the one `Tools watch` dispatches from `main`.
 
 To set it up, in the repository: **Settings → Secrets and variables → Actions → New repository secret**, named `IMAGE_PUBLISH_SECRET`, with any phrase as the value (for example `openssl rand -hex 32`).
 
 ## 6. Cleaning old versions
 
-Every publication adds versions to the package and none is removed by a workflow of ours. `scripts/cleanup-images.sh` deletes the old ones and keeps what the tag `latest` reaches: the manifest tagged `latest` and every manifest below it (the image of each architecture and its attestation). Those manifests have no tag of their own and are what keeps `latest` pullable, so a plain "delete the untagged versions" would break it. Everything else is deleted, tagged or not, including the tags of earlier commits.
+Every publication adds versions to the package and no workflow removes them on its own. `scripts/cleanup-images.sh` deletes the old ones and keeps what the tag `latest` reaches: the manifest tagged `latest` and every manifest below it (the image of each architecture and its attestation). Those manifests have no tag of their own and are what keeps `latest` pullable, so a plain "delete the untagged versions" would break it. Everything else is deleted, tagged or not, including the tags of earlier commits.
 
 ```bash
 scripts/cleanup-images.sh                        # every package, only listing
