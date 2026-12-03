@@ -1,0 +1,133 @@
+name: Flutter image
+
+# Builds ci-flutter (docker/ci/flutter/Dockerfile): the stable Flutter SDK with what builds a GTK
+# desktop application for Linux. linux/amd64 only, the architecture Flutter publishes the Linux SDK
+# for, so it does not use build-image.yml.
+#
+# - Runs every day (schedule): it takes the latest stable release of Flutter and builds it only if
+#   the image of that version does not exist yet.
+# - Run by hand to build a release now. A change of the Dockerfile or of this workflow does not
+#   build by itself: the Recipe PR warning workflow says it, and a run by hand with `force` rebuilds.
+on:
+  schedule:
+    - cron: "20 3 * * *"
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Repo secret IMAGE_PUBLISH_SECRET's value, to confirm you're allowed to publish the image"
+        required: true
+      force:
+        description: "Rebuild and republish even if the image of that version already exists"
+        type: boolean
+        default: false
+
+concurrency:
+  group: flutter-image
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/ci-flutter
+  RELEASES: https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Authorize manual run
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          SECRET: ${{ secrets.IMAGE_PUBLISH_SECRET }}
+        run: |
+          if [ "$CONFIRM" != "$SECRET" ]; then
+            echo "::error::confirmation does not match IMAGE_PUBLISH_SECRET, refusing to publish the image"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7.0.1
+
+      - uses: docker/setup-buildx-action@v4.4.1
+
+      - uses: docker/login-action@v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve the stable release of Flutter
+        id: pin
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          release=$(curl -fsSL "$RELEASES" | jq -c '
+            .current_release.stable as $hash
+            | [.releases[] | select(.hash == $hash and .channel == "stable")] | first')
+          version=$(jq -er .version <<< "$release")
+          sha=$(jq -er .sha256 <<< "$release")
+          printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::not a version: $version"; exit 1; }
+          printf '%s' "$sha" | grep -Eq '^[0-9a-f]{64}$' || { echo "::error::not a sha256: $sha"; exit 1; }
+          {
+            echo "version=$version"
+            echo "sha=$sha"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$FORCE" != "true" ] && docker buildx imagetools inspect "$IMAGE:$version" > /dev/null 2>&1; then
+            echo "::notice::$IMAGE:$version already exists; nothing to build."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Building Flutter $version."
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the image
+        if: steps.pin.outputs.build == 'true'
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: docker/ci/flutter/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: ci-image:flutter
+          build-args: |
+            FLUTTER_VERSION=${{ steps.pin.outputs.version }}
+            FLUTTER_SHA256=${{ steps.pin.outputs.sha }}
+
+      # Fail before publishing anything if the image lacks a piece.
+      - name: Check the image
+        if: steps.pin.outputs.build == 'true'
+        env:
+          VERSION: ${{ steps.pin.outputs.version }}
+        run: |
+          docker run --rm -e VERSION ci-image:flutter bash -euo pipefail -c '
+            test "$(cat /opt/flutter/.tag)" = "$VERSION"
+            test "$(id -u)" = 1001
+            cd /tmp && flutter create --platforms=linux probe > /dev/null
+            cd probe && flutter build linux --release'
+
+      - name: Publish the image
+        if: steps.pin.outputs.build == 'true'
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: docker/ci/flutter/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            FLUTTER_VERSION=${{ steps.pin.outputs.version }}
+            FLUTTER_SHA256=${{ steps.pin.outputs.sha }}
+          labels: |
+            flutter.version=${{ steps.pin.outputs.version }}
+            org.opencontainers.image.title=Insper RISC-V Flutter
+            org.opencontainers.image.description=The stable Flutter SDK with what builds a GTK desktop application, for linux/amd64.
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/ci-flutter:latest
+            ghcr.io/${{ github.repository_owner }}/ci-flutter:${{ steps.pin.outputs.version }}
