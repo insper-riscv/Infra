@@ -121,7 +121,7 @@ Cada nível tem um estágio antes dele, e o estágio diz o que escolheu numa ano
 
 | Estágio | Nível | O que escolhe e informa |
 | :--- | :--- | :--- |
-| `plan-vhdl` | 1, `ci-vhdl` | as versões de uv, Python, cocotb, click e Tools e os commits de GHDL, Yosys, SBY, Yices e Bitwuzla |
+| `plan-vhdl` | 1, `ci-vhdl` | as versões de uv, Python, cocotb, click e Tools e os commits de GHDL, Yosys, SBY, Yices, Bitwuzla e do plugin do GHDL |
 | `plan-elf` | 2, `ci-elf` | os commits do GCC, da picolibc e do Spike, e o número de variantes de biblioteca do GCC |
 | `plan-act4` | 3, `ci-act4` | o commit do Sail e a versão dele, e o commit do ACT4 |
 | `plan-dev_tools` | 4, `dev_tools` | o commit do GTKWave |

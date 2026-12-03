@@ -8,7 +8,7 @@
 | :--- | :--- | :--- |
 | GHDL | backend LLVM, vindo de `base-ghdl` | `/opt/ghdl` |
 | Yosys | lê o netlist Verilog que o GHDL sintetiza do VHDL, vindo de `base-yosys` | `/opt/yosys` |
-| Plugin GHDL do Yosys | o `ghdl.so` do `ghdl/ghdl-yosys-plugin`, na ponta da branch padrão, compilado contra o GHDL e o Yosys da imagem; carrega com `yosys -m ghdl` | `/opt/yosys/share/yosys/plugins` |
+| Plugin GHDL do Yosys | o `ghdl.so` do `ghdl/ghdl-yosys-plugin`, na release `ghdl-v6.x.y` mais recente, compilado contra o GHDL e o Yosys da imagem; carrega com `yosys -m ghdl`; `/opt/yosys/.ghdl-yosys-plugin.tag` guarda o commit, a versão e a data | `/opt/yosys/share/yosys/plugins` |
 | SBY | roda o Yosys e os solvers, vindo de `base-yosys` | `/opt/yosys` |
 | Yices | o solver `yices-smt2`, para o engine `smtbmc yices`, vindo de `base-yices` | `/opt/yices` |
 | Bitwuzla | o solver `bitwuzla`, para o engine `smtbmc bitwuzla`, vindo de `base-bitwuzla` | `/opt/bitwuzla` |
@@ -33,6 +33,7 @@ Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checko
 | Item | Versão | Muda quando |
 | :--- | :--- | :--- |
 | GHDL, Yosys, SBY | as da `base-ghdl` e da `base-yosys` | essas imagens ganham uma versão nova (automático) |
+| Plugin GHDL do Yosys | a release `ghdl-v6.x.y` mais recente | sai uma release dessa série (automático, consultado todo dia) |
 | Yices, Bitwuzla | as da `base-yices` e da `base-bitwuzla` | essas imagens ganham uma versão nova (automático) |
 | `uv` | a release estável mais recente da série 0 | o `uv` lança uma versão nova (automático, consultado todo dia) |
 | Python | o patch mais recente do 3.14 que o `uv` da imagem conhece | sai um `uv` novo (automático); o minor só muda editando `PYTHON_VERSION` |
@@ -50,8 +51,8 @@ A imagem é reconstruída só quando o GHDL, o Yosys, o SBY, o Yices, o Bitwuzla
 | :--- | :--- |
 | Receita | `docker/ci/vhdl/Dockerfile` |
 | Workflow | `CI images`, jobs `plan-vhdl` e `vhdl` |
-| Tags | `latest`, `sha-<commit do Infra>`, `ghdl-<versão>-yosys-<versão>-sby-<versão>-yices-<versão>-bitwuzla-<versão>-tools-<versão>-uv-<versão>-sa-<hash>` |
-| Rótulos | `ghdl.commit`, `yosys.commit`, `sby.commit`, `yices.commit`, `bitwuzla.commit`, `tools.commit`, `uv.version`, `python.version`, `cocotb.version`, `click.version` e `static-analysis.versions` |
+| Tags | `latest`, `sha-<commit do Infra>`, `ghdl-<versão>-yosys-<versão>-sby-<versão>-yices-<versão>-bitwuzla-<versão>-tools-<versão>-uv-<versão>-sa-<hash>-plugin-<versão>` |
+| Rótulos | `ghdl.commit`, `yosys.commit`, `sby.commit`, `yices.commit`, `bitwuzla.commit`, `tools.commit`, `uv.version`, `python.version`, `cocotb.version`, `click.version`, `static-analysis.versions` e `ghdl-yosys-plugin.commit` |
 | Agenda | todo dia, 03:00 UTC, e quando `GHDL image`, `Yosys image`, `Yices image`, ou `Bitwuzla image` termina (o primeiro nível do `CI images`) |
 
 O `uv` é o único componente sem imagem nossa. Todo run usa a release estável mais recente da série definida em `UV_SERIES` (`0`), ou o campo `uv_version` de um run manual. A versão entra na tag de combinação, então um run para uma versão já publicada não monta nada, e um `uv` novo é pego pelo primeiro run depois do lançamento.
@@ -85,6 +86,7 @@ docker build -f docker/ci/vhdl/Dockerfile -t ci-vhdl \
 | `BASE_IMAGE` | `ubuntu:26.04` | imagem base (multi-arquitetura) |
 | `GHDL_IMAGE` | `base-ghdl:latest` | de onde vem o GHDL |
 | `YOSYS_IMAGE` | `base-yosys:latest` | de onde vêm o Yosys e o SBY |
+| `GHDL_YOSYS_PLUGIN_REF` | vazio (a release `ghdl-v6.x.y` mais recente) | commit ou tag do plugin do GHDL a compilar |
 | `YICES_IMAGE` | `base-yices:latest` | de onde vem o Yices |
 | `BITWUZLA_IMAGE` | `base-bitwuzla:latest` | de onde vem o Bitwuzla |
 | `UV_VERSION` | nenhum (obrigatório) | versão do `uv`; o build falha com uma mensagem se faltar |

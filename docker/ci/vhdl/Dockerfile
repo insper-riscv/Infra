@@ -19,10 +19,12 @@ ARG BITWUZLA_IMAGE=ghcr.io/insper-riscv/base-bitwuzla:latest
 # workflow passes the commit of the latest stable release (Tools publishes it only after its CI succeeded); this
 # default is for local builds.
 ARG TOOLS_COMMIT=c20e29e7a589f34656de80775cec8145511a47f6
-# The ref of ghdl/ghdl-yosys-plugin to build: the head of its default branch, so the plugin follows the Yosys
-# and the GHDL of the images (it links libghdl and uses the Yosys C++ API, which changes between Yosys
-# releases). A local build can pass a commit or a tag to reproduce an older plugin.
-ARG GHDL_YOSYS_PLUGIN_REF=HEAD
+# The plugin follows the release tags ghdl-v<series>.N.P of ghdl/ghdl-yosys-plugin, of the same major as GHDL.
+# The CI images workflow passes the commit of the latest one as GHDL_YOSYS_PLUGIN_REF and its version; empty (a
+# local build), the build takes that tag itself.
+ARG GHDL_YOSYS_PLUGIN_SERIES=6
+ARG GHDL_YOSYS_PLUGIN_REF=
+ARG GHDL_YOSYS_PLUGIN_VERSION=
 
 FROM ${GHDL_IMAGE} AS ghdl
 FROM ${YOSYS_IMAGE} AS yosys
@@ -56,16 +58,29 @@ COPY --from=yosys /opt/yosys /opt/yosys
 # Builds ghdl.so against the GHDL and the Yosys above and installs it where `yosys -m ghdl` looks for
 # it. Only that file is copied to the final image.
 FROM toolchain AS ghdl-plugin
+ARG GHDL_YOSYS_PLUGIN_SERIES
 ARG GHDL_YOSYS_PLUGIN_REF
-RUN git init /plugin \
- && git -C /plugin fetch --depth 1 https://github.com/ghdl/ghdl-yosys-plugin "${GHDL_YOSYS_PLUGIN_REF}" \
- && git -C /plugin checkout FETCH_HEAD \
+ARG GHDL_YOSYS_PLUGIN_VERSION
+# The .tag of the plugin: the commit built, then its version, date and short commit.
+RUN repo=https://github.com/ghdl/ghdl-yosys-plugin \
+ && ref="${GHDL_YOSYS_PLUGIN_REF}" version="${GHDL_YOSYS_PLUGIN_VERSION}" \
+ && if [ -z "$ref" ]; then \
+      ref=$(git ls-remote --tags --refs "$repo" "ghdl-v${GHDL_YOSYS_PLUGIN_SERIES}.*" | sed 's|.*refs/tags/||' \
+            | grep -E "^ghdl-v${GHDL_YOSYS_PLUGIN_SERIES}\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1) \
+      && test -n "$ref" && version="${ref#ghdl-v}"; \
+    fi \
+ && git init /plugin \
+ && git -C /plugin fetch --depth 1 "$repo" "$ref" \
+ && git -C /plugin checkout "FETCH_HEAD^{commit}" \
+ && commit=$(git -C /plugin rev-parse HEAD) \
+ && { echo "$commit"; echo "${version:-unknown} $(git -C /plugin log -1 --format=%cs) ($(echo "$commit" | cut -c1-7))"; } > /ghdl-yosys-plugin.tag \
  && make -C /plugin -j"$(nproc)" GHDL=/opt/ghdl/bin/ghdl YOSYS_CONFIG=/opt/yosys/bin/yosys-config \
  && make -C /plugin install GHDL=/opt/ghdl/bin/ghdl YOSYS_CONFIG=/opt/yosys/bin/yosys-config
 
 FROM toolchain
 
 COPY --from=ghdl-plugin /opt/yosys/share/yosys/plugins/ghdl.so /opt/yosys/share/yosys/plugins/ghdl.so
+COPY --from=ghdl-plugin /ghdl-yosys-plugin.tag /opt/yosys/.ghdl-yosys-plugin.tag
 COPY --from=yices /opt/yices /opt/yices
 COPY --from=bitwuzla /opt/bitwuzla /opt/bitwuzla
 
