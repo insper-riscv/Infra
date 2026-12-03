@@ -57,6 +57,7 @@ As imagens base, uma por ferramenta:
 | `base-spike` | `/opt/riscv-foundation/spike` | [base-spike.md](base-spike.md) |
 | `base-sail` | `/opt/riscv-foundation/sail` | [base-sail.md](base-sail.md) |
 | `base-gtkwave` | `/opt/gtkwave` | [base-gtkwave.md](base-gtkwave.md) |
+| `ci-flutter` | `/opt/flutter` (o Flutter para aplicativos GTK, fora da cadeia dos níveis) | [ci-flutter.md](ci-flutter.md) |
 
 Uma imagem base não tem sistema de arquivos além do diretório de instalação, então não pode ser executada.
 

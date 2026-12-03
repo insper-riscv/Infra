@@ -36,6 +36,8 @@ jobs:
           # the workflows (by the name in Actions) that a file of the pull request makes stale
           workflows_of() {
             case "$1" in
+              # before docker/ci/*, which would also match it
+              docker/ci/flutter/*|.github/workflows/flutter-image.yml) echo "Flutter image" ;;
               docker/ci/*|docker/dev-tools/*|.github/workflows/ci-images.yml) echo "CI images" ;;
               docker/base/ghdl/*|.github/workflows/ghdl-image.yml) echo "GHDL image" ;;
               docker/base/gcc/*|.github/workflows/gcc-image.yml) echo "GCC image" ;;
