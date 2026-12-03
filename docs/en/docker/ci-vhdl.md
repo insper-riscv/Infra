@@ -17,7 +17,7 @@
 | Python | 3.14, installed by `uv` for every user, with `python3` and `python` on the `PATH` | `/opt/uv/python` |
 | cocotb | 2.1.0, installed in that Python | `/opt/uv/python` |
 | `click` | the latest 8.x, the Python library `sby` imports, installed by `uv` | `/opt/uv/python` |
-| Static analysis tools | `ruff`, `pycodestyle`, `pydocstyle`, `pylint`, `pyright`, `pyrefly`, `deptry`, `complexipy`, `codeclone` and `semgrep`, the ones the `python-static-analysis` job of the Tools `ci` workflow runs, with versions pinned in `docker/ci/vhdl/static-analysis.txt` | `/opt/static-analysis`, executables in `/usr/local/bin` |
+| Static analysis tools | `ruff`, `pycodestyle`, `pydocstyle`, `pylint`, `pyright`, `pyrefly`, `deptry`, `complexipy`, `codeclone` and `semgrep`, the ones the `python-static-analysis` job of the Tools `ci` workflow runs, each at the latest release of the major fixed in `docker/ci/vhdl/static-analysis.txt` | `/opt/static-analysis`, executables in `/usr/local/bin` |
 | `riscv-tools` | the CLI of the Tools repository, installed by `uv tool` from the commit the workflow chooses (`TOOLS_COMMIT`); its `.tag` has two lines, the commit and then the version of the release whose tag points at it with the date of the commit and the short commit (`1.16.1 2026-11-11 (b154b3f)`) | `/opt/riscv-tools`, executable in `/usr/local/bin` |
 
 The host `gcc` and `g++` are in the image too. The LLVM backend links the design it elaborates with `gcc`, and cocotb is compiled with `g++` on `arm64`, where it has no wheel for Linux; a project's `uv sync` compiles it there as well. The image has no `pip`; a project installs its other dependencies with `uv sync`, which finds this Python instead of downloading another.
@@ -38,7 +38,7 @@ Ubuntu also provides `git`, `make`, `curl`, `jq` and `ca-certificates` (the chec
 | Python | the latest patch of 3.14 that the `uv` of the image knows | a new `uv` is released (automatic); the minor changes only by editing `PYTHON_VERSION` |
 | cocotb | 2.1.0, fixed | `COCOTB_VERSION` is edited |
 | `click` | the latest 8.x on PyPI | a new 8.x is released (automatic, looked up on every run) |
-| Static analysis tools | the versions in `static-analysis.txt`, pinned | that file is edited |
+| Static analysis tools | the latest release of the major of each, fixed in `static-analysis.txt` | a release of that major is out (automatic, checked every day); another major is chosen by editing the file |
 | `riscv-tools` | the latest stable release of Tools (`vX.Y.Z`), published after its `ci` workflow (the tests and the static analysis) succeeded | Tools publishes a release (automatic, checked every day) |
 | The other Ubuntu packages | whatever Ubuntu 26.04 has when the image is built | the image is rebuilt for another reason |
 
@@ -50,13 +50,15 @@ The image is rebuilt only when GHDL, Yosys, SBY, Yices, Bitwuzla, the Tools rele
 | :--- | :--- |
 | Recipe | `docker/ci/vhdl/Dockerfile` |
 | Workflow | `CI images`, jobs `plan-vhdl` and `vhdl` |
-| Tags | `latest`, `sha-<Infra commit>`, `ghdl-<version>-yosys-<version>-sby-<version>-yices-<version>-bitwuzla-<version>-tools-<version>-uv-<version>` |
-| Labels | `ghdl.commit`, `yosys.commit`, `sby.commit`, `yices.commit`, `bitwuzla.commit`, `tools.commit`, `uv.version`, `python.version`, `cocotb.version` and `click.version` |
+| Tags | `latest`, `sha-<Infra commit>`, `ghdl-<version>-yosys-<version>-sby-<version>-yices-<version>-bitwuzla-<version>-tools-<version>-uv-<version>-sa-<hash>` |
+| Labels | `ghdl.commit`, `yosys.commit`, `sby.commit`, `yices.commit`, `bitwuzla.commit`, `tools.commit`, `uv.version`, `python.version`, `cocotb.version`, `click.version` and `static-analysis.versions` |
 | Schedule | every day, 03:00 UTC, and when `GHDL image`, `Yosys image`, `Yices image`, or `Bitwuzla image` finishes (the first level of `CI images`) |
 
 `uv` is the one component with no image of ours. Every run takes the latest stable release of the series set in `UV_SERIES` (`0`), or the `uv_version` field of a manual run. The version goes into the combination tag, so a run for a version that is already published assembles nothing, and a new `uv` is picked up by the first run after its release.
 
 Each `<version>` in the tag is the release version of the component, read from the tag that points at the pinned commit (`v0.70`, `1.8.12`, `Yices-2.6.5` or `yices-2.7.0`, always without the prefix). When the commit is not a release (Spike, Sail, GTKWave and ACT4 follow a branch), the first 7 characters of the commit are used.
+
+The `<hash>` of the tag stands for the versions of the static analysis tools resolved in the run, so a new release of any of them makes a new combination.
 
 Before publishing, the workflow checks that the commit each component left in the image (its `.tag` file) is the one pinned for it.
 

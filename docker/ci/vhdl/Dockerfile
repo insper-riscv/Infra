@@ -94,11 +94,15 @@ RUN uv python install "${PYTHON_VERSION}" \
  && ln -s "$python" /usr/local/bin/python \
  && chmod -R a+rX /opt/uv
 
-# The static analysis tools in their own virtual environment (versions in static-analysis.txt), with
-# the executables linked into /usr/local/bin. They do not see a project's dependencies: pylint, pyright
+# The static analysis tools in their own virtual environment, with the executables linked into
+# /usr/local/bin. STATIC_ANALYSIS_PINS is the list of exact versions the CI images workflow resolved;
+# empty (a local build), the latest release of the major static-analysis.txt fixes for each tool.
+# They do not see a project's dependencies: pylint, pyright
 # and deptry of a project still run with `uv run` in its environment.
+ARG STATIC_ANALYSIS_PINS=
 COPY docker/ci/vhdl/static-analysis.txt /tmp/static-analysis.txt
-RUN python="$(uv python find "${PYTHON_VERSION}")" \
+RUN if [ -n "${STATIC_ANALYSIS_PINS}" ]; then echo "${STATIC_ANALYSIS_PINS}" | tr ' ' '\n' > /tmp/static-analysis.txt; fi \
+ && python="$(uv python find "${PYTHON_VERSION}")" \
  && uv venv --python "$python" /opt/static-analysis \
  && uv pip install --python /opt/static-analysis/bin/python -r /tmp/static-analysis.txt \
  && for t in ruff pycodestyle pydocstyle pylint pyright pyrefly deptry complexipy codeclone semgrep; do \
