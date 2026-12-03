@@ -4,7 +4,7 @@ Uma workstation Linux registrada como vários runners self-hosted do GitHub Acti
 
 | Classe | Label | O que roda | Perfil de carga |
 | :--- | :--- | :--- | :--- |
-| Computação | `formal`, `build` e `cert` no mesmo runner | Provas `make formal` (SymbiYosys), o build `amd64` das imagens da Infra e a certificação ACT4 simulada | CPU alta, até cerca de 15 GiB de memória por plataforma base na certificação, longo |
+| Computação | `formal`, `build` e `cert` no mesmo runner | Provas `make formal` (SBY), o build `amd64` das imagens da Infra e a certificação ACT4 simulada | CPU alta, até cerca de 15 GiB de memória por plataforma base na certificação, longo |
 | Teste simulado | `sim` | cocotb, VSG, `check-tree`, estilo e testes de unidade | Leve a médio, curto |
 | Placa | O nome da placa, como `DE2-115` | Teste ou certificação na placa real, incluindo a compilação do Quartus | Um job por placa, em fila |
 

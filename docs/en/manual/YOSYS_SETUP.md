@@ -1,6 +1,6 @@
-# Building Yosys and SymbiYosys
+# Building Yosys and SBY
 
-Yosys and SymbiYosys (`sby`), built from source from the latest `v0.N` release of each repository, which are released in step, and installed in `/opt/yosys`. They prove properties of the Verilog netlist that GHDL synthesizes from the VHDL. The build produces:
+Yosys and SBY (`sby`), built from source from the latest `v0.N` release of each repository, which are released in step, and installed in `/opt/yosys`. They prove properties of the Verilog netlist that GHDL synthesizes from the VHDL. The build produces:
 
 | Component | Role |
 | :--- | :--- |
@@ -10,7 +10,7 @@ Yosys and SymbiYosys (`sby`), built from source from the latest `v0.N` release o
 | `yosys-witness` | Converts and inspects the witness traces of a proof |
 | `yosys-config` | Prints the flags to build Yosys plug-ins |
 | `yosys-filterlib` | Filters Liberty cell libraries |
-| `sby` | SymbiYosys: runs Yosys and the solvers (`yices`, `bitwuzla`) to prove properties of a block |
+| `sby` | SBY: runs Yosys and the solvers (`yices`, `bitwuzla`) to prove properties of a block |
 
 ## 1. Dependencies
 
@@ -72,7 +72,7 @@ cmake -B build . -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
 cmake --build build --parallel "$(nproc)"
 cmake --install build --strip
 
-# SymbiYosys, the release with the same version
+# SBY, the release with the same version
 git clone --depth 1 --branch "$TAG" https://github.com/YosysHQ/sby "$BUILD_DIR/sby"
 make -C "$BUILD_DIR/sby" install PREFIX="$PREFIX" YOSYS_RELEASE_VERSION="SBY $TAG"
 

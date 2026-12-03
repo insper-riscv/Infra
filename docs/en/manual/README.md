@@ -7,7 +7,7 @@ Step by step to install the tools of the infrastructure directly on a machine, w
 | [GCC_SETUP.md](GCC_SETUP.md) | The RISC-V GCC, binutils, GDB and picolibc, for the variants of the images | `/opt/riscv-foundation/riscv32-elf` |
 | [SPIKE_SETUP.md](SPIKE_SETUP.md) | `uv` globally and the RISC-V reference simulator | `/opt/riscv-foundation/spike` |
 | [GHDL_SETUP.md](GHDL_SETUP.md) | GHDL with the LLVM backend | `/opt/ghdl` |
-| [YOSYS_SETUP.md](YOSYS_SETUP.md) | Yosys and SymbiYosys | `/opt/yosys` |
+| [YOSYS_SETUP.md](YOSYS_SETUP.md) | Yosys and SBY | `/opt/yosys` |
 | [PYTHON_SETUP.md](PYTHON_SETUP.md) | `uv`, Python, cocotb and `click` | `/usr/local/bin`, `/opt/uv/python` |
 | [SAIL_SETUP.md](SAIL_SETUP.md) | The Sail RISC-V model | `/opt/riscv-foundation/sail` |
 | [ACT4_SETUP.md](ACT4_SETUP.md) | Ruby, Bundler and the dependencies of ACT4 | `/opt/act-bundle`, `/opt/act-uv-cache`, `/opt/act-cache` |
