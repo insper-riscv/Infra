@@ -26,8 +26,9 @@ As imagens são de três tipos, descritos na [visão geral das imagens](docs/pt-
 | `ci-elf` | a anterior mais o GCC RISC-V com picolibc e o Spike, para gerar ELFs (compilar assembly e C) e rodá-los no Spike |
 | `ci-act4` | a anterior mais o Sail e as dependências do ACT4, para a certificação ACT4 |
 | `dev_tools` | a anterior mais o GTKWave e o usuário `dev`, para o Dev Container |
+| `ci-flutter` | o Flutter estável e o que constrói um aplicativo GTK, para o CI do PlatformApp (fora da cadeia acima, só `linux/amd64`) |
 
-Toda imagem é publicada em `ghcr.io/insper-riscv` para `linux/amd64` e `linux/arm64`, e um workflow diário de cada imagem base procura uma versão nova da ferramenta dela.
+Toda imagem é publicada em `ghcr.io/insper-riscv` para `linux/amd64` e `linux/arm64`, salvo a `ci-flutter`, e um workflow diário de cada imagem base procura uma versão nova da ferramenta dela.
 
 ## 3. O repositório
 
