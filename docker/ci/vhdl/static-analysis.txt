@@ -9,6 +9,6 @@ pylint==4.*
 pyright[nodejs]==1.*
 pyrefly==1.*
 deptry==0.*
-complexipy==8.*
+complexipy==9.*
 codeclone==2.*
 semgrep==1.*
