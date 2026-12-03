@@ -4,7 +4,7 @@ A Linux workstation registered as several self-hosted runners of GitHub Actions,
 
 | Class | Label | What it runs | Load profile |
 | :--- | :--- | :--- | :--- |
-| Compute | `formal`, `build` and `cert` on the same runner | `make formal` proofs (SymbiYosys), the `amd64` build of the Infra images and the simulated ACT4 certification | High CPU, up to about 15 GiB of memory per base platform in the certification, long |
+| Compute | `formal`, `build` and `cert` on the same runner | `make formal` proofs (SBY), the `amd64` build of the Infra images and the simulated ACT4 certification | High CPU, up to about 15 GiB of memory per base platform in the certification, long |
 | Simulated test | `sim` | cocotb, VSG, `check-tree`, style and unit tests | Light to medium, short |
 | Board | The name of the board, such as `DE2-115` | Test or certification on the real board, including the Quartus compilation | One job per board, queued |
 

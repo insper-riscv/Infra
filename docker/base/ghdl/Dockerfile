@@ -3,10 +3,10 @@
 # the same GHDL on every machine. The published image holds just the install directory, and the
 # complete image (Dockerfile) copies it from there.
 #
-# The commit of ghdl/ghdl to build has no default:
+# The commit of ghdl/ghdl to build has no default (the workflow takes the one of the latest 6.x.y release):
 #
 #   docker build -f docker/base/ghdl/Dockerfile -t base-ghdl \
-#     --build-arg GHDL_COMMIT="$(git ls-remote https://github.com/ghdl/ghdl HEAD | cut -f1)" .
+#     --build-arg GHDL_COMMIT="$(git ls-remote https://github.com/ghdl/ghdl 'refs/tags/v6.1.0^{}' 'refs/tags/v6.1.0' | tail -n 1 | cut -f1)" .
 
 ARG BASE_IMAGE=ubuntu:26.04
 
@@ -28,7 +28,7 @@ RUN git init /src \
  && git -C /src checkout FETCH_HEAD
 
 # The version in the .tag is GHDL_VERSION (the release whose tag points at the commit) or, for a commit that is
-# not a release, the one the commit declares in configure (7.0.0-dev on the default branch).
+# not a release, the one the commit declares in configure.
 RUN version="${GHDL_VERSION:-$(sed -n 's/^ghdl_version="\(.*\)"/\1/p' /src/configure)}" \
  && test -n "${version}" \
  && mkdir /build \

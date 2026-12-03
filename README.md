@@ -21,7 +21,7 @@ As imagens são de três tipos, descritos na [visão geral das imagens](docs/pt-
 
 | Imagem | Contém |
 | :--- | :--- |
-| `base-*` | uma ferramenta cada: GHDL, Yosys com SymbiYosys, GCC RISC-V, picolibc, Spike, Sail e GTKWave |
+| `base-*` | uma ferramenta cada: GHDL, Yosys com SBY, GCC RISC-V, picolibc, Spike, Sail e GTKWave |
 | `ci-vhdl` | GHDL, Yosys, `uv`, Python e cocotb, para os testes VHDL |
 | `ci-elf` | a anterior mais o GCC RISC-V com picolibc e o Spike, para gerar ELFs (compilar assembly e C) e rodá-los no Spike |
 | `ci-act4` | a anterior mais o Sail e as dependências do ACT4, para a certificação ACT4 |

@@ -1,4 +1,4 @@
-# Level 1 of the images: GHDL, Yosys with SymbiYosys, the GHDL plugin for Yosys, the SMT solvers Yices
+# Level 1 of the images: GHDL, Yosys with SBY, the GHDL plugin for Yosys, the SMT solvers Yices
 # and Bitwuzla, uv, Python with cocotb, the static analysis tools and riscv-tools, for
 # linux/amd64 and linux/arm64. GHDL, Yosys and the solvers are copied from base-ghdl, base-yosys,
 # base-yices and base-bitwuzla. See docs/en/docker/ci-vhdl.md.

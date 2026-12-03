@@ -141,7 +141,7 @@ jobs:
       image: ghcr.io/${{ github.repository_owner }}/base-bitwuzla
       dockerfile: docker/base/bitwuzla/Dockerfile
       title: Bitwuzla
-      description: Bitwuzla, the SMT solver SymbiYosys runs as smtbmc bitwuzla, built from source. Only the install directory, /opt/bitwuzla.
+      description: Bitwuzla, the SMT solver SBY runs as smtbmc bitwuzla, built from source. Only the install directory, /opt/bitwuzla.
       timeout-minutes: 60
       build-args: |
         BITWUZLA_COMMIT=${{ needs.pin.outputs.commit }}

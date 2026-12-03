@@ -1,13 +1,13 @@
 # base-yosys
 
-`ghcr.io/<organization>/base-yosys` holds Yosys and SymbiYosys (`sby`), in `/opt/yosys`. [`ci-vhdl`](ci-vhdl.md) copies that directory. The overview of the images is in [README.md](README.md).
+`ghcr.io/<organization>/base-yosys` holds Yosys and SBY (`sby`), in `/opt/yosys`. [`ci-vhdl`](ci-vhdl.md) copies that directory. The overview of the images is in [README.md](README.md).
 
 ## 1. What it holds
 
 | Item | Detail |
 | :--- | :--- |
 | Yosys | built from source; reads the Verilog netlist GHDL synthesizes from the VHDL |
-| SymbiYosys (`sby`) | built with Yosys; runs Yosys and the solvers |
+| SBY (`sby`) | built with Yosys; runs Yosys and the solvers |
 | `/opt/yosys/.tag` and `/opt/yosys/.sby.tag` | two lines each. The first is the commit the install was built from, and the second is the version of the release whose tag points at it the date of the commit and the short commit (`0.70 2026-10-13 (28ba3cb)`) |
 
 The SMT solvers come from [`base-yices`](base-yices.md) and [`base-bitwuzla`](base-bitwuzla.md) and are copied into `ci-vhdl`, which also installs the libraries Yosys links against (`libreadline8t64`, `libtcl8.6` and `libffi8`) and the `click` that `sby` imports.

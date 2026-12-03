@@ -1,6 +1,6 @@
 # Instalando o uv, o Python e o cocotb
 
-`uv` e um Python para todos os usuários da máquina, com o cocotb, a biblioteca que os testbenches usam, e o `click`, que o SymbiYosys importa. A instalação gera:
+`uv` e um Python para todos os usuários da máquina, com o cocotb, a biblioteca que os testbenches usam, e o `click`, que o SBY importa. A instalação gera:
 
 | Componente | Papel |
 | :--- | :--- |

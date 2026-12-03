@@ -1,6 +1,6 @@
 name: Yosys image
 
-# Builds Yosys and SymbiYosys (sby) from source, alone, and publishes them as base-yosys for
+# Builds Yosys and SBY (sby) from source, alone, and publishes them as base-yosys for
 # linux/amd64 and linux/arm64, tagged with the two commits and as latest.
 #
 # The two projects are released in step (Yosys v0.N and sby v0.N), so the image holds one of each
@@ -160,8 +160,8 @@ jobs:
     with:
       image: ghcr.io/${{ github.repository_owner }}/base-yosys
       dockerfile: docker/base/yosys/Dockerfile
-      title: Yosys and SymbiYosys
-      description: Yosys, the open synthesis framework, and SymbiYosys (sby), its formal verification front-end, built from source. Only the install directory, /opt/yosys.
+      title: Yosys and SBY
+      description: Yosys, the open synthesis framework, and SBY (sby), its formal verification front-end, built from source. Only the install directory, /opt/yosys.
       timeout-minutes: 120
       build-args: |
         YOSYS_COMMIT=${{ needs.pin.outputs.commit }}

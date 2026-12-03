@@ -144,7 +144,7 @@ jobs:
       image: ghcr.io/${{ github.repository_owner }}/base-yices
       dockerfile: docker/base/yices/Dockerfile
       title: Yices
-      description: Yices 2, the SMT solver SymbiYosys runs as smtbmc yices, built from source. Only the install directory, /opt/yices.
+      description: Yices 2, the SMT solver SBY runs as smtbmc yices, built from source. Only the install directory, /opt/yices.
       timeout-minutes: 60
       build-args: |
         YICES_COMMIT=${{ needs.pin.outputs.commit }}

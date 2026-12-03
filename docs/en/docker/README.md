@@ -4,7 +4,7 @@ The project's Docker images hold what the RISC-V test flow needs. There are thre
 
 | Kind | Name | What it is |
 | :--- | :--- | :--- |
-| Base | `base-*` | one tool per image (GHDL, Yosys with SymbiYosys, the SMT solvers Yices and Bitwuzla, the GCC, picolibc, Spike, Sail, GTKWave) and nothing else; they exist to be copied from |
+| Base | `base-*` | one tool per image (GHDL, Yosys with SBY, the SMT solvers Yices and Bitwuzla, the GCC, picolibc, Spike, Sail, GTKWave) and nothing else; they exist to be copied from |
 | CI | `ci-*` | the images a project's CI runs in; each is the one before it plus more tools, in levels |
 | Final | `dev_tools` | the last level, for the Dev Container |
 
@@ -36,7 +36,7 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
 
 | Level | Image | For | Adds to the level before |
 | :--- | :--- | :--- | :--- |
-| 1 | [`ci-vhdl`](ci-vhdl.md) | VHDL tests (cocotb, formal proofs) | GHDL, Yosys with SymbiYosys, the Yices and Bitwuzla solvers, `uv`, Python 3.14, cocotb, static analysis tools, `riscv-tools` |
+| 1 | [`ci-vhdl`](ci-vhdl.md) | VHDL tests (cocotb, formal proofs) | GHDL, Yosys with SBY, the Yices and Bitwuzla solvers, `uv`, Python 3.14, cocotb, static analysis tools, `riscv-tools` |
 | 2 | [`ci-elf`](ci-elf.md) | building ELFs (compiling assembly and C) and running them on Spike | the RISC-V GCC with picolibc, Spike |
 | 3 | [`ci-act4`](ci-act4.md) | ACT4 certification | Sail, Ruby, Bundler, the dependencies of one ACT4 commit |
 | 4 | [`dev_tools`](dev-tools.md) | Dev Container | GTKWave, the user `dev` |
@@ -48,7 +48,7 @@ The base images, one per tool:
 | Image | Holds | File |
 | :--- | :--- | :--- |
 | `base-ghdl` | `/opt/ghdl` | [base-ghdl.md](base-ghdl.md) |
-| `base-yosys` | `/opt/yosys` (Yosys and SymbiYosys) | [base-yosys.md](base-yosys.md) |
+| `base-yosys` | `/opt/yosys` (Yosys and SBY) | [base-yosys.md](base-yosys.md) |
 | `base-yices` | `/opt/yices` (the Yices 2 solver) | [base-yices.md](base-yices.md) |
 | `base-bitwuzla` | `/opt/bitwuzla` (the Bitwuzla solver) | [base-bitwuzla.md](base-bitwuzla.md) |
 | `base-gcc` | `/opt/riscv-foundation/riscv32-elf` (binutils, the GCC and libgcc) | [base-gcc.md](base-gcc.md) |
@@ -121,7 +121,7 @@ Each level has a stage before it, and the stage says what it selected in an anno
 
 | Stage | Level | What it selects and reports |
 | :--- | :--- | :--- |
-| `plan-vhdl` | 1, `ci-vhdl` | the versions of uv, Python, cocotb, click and Tools and the commits of GHDL, Yosys, SymbiYosys, Yices and Bitwuzla |
+| `plan-vhdl` | 1, `ci-vhdl` | the versions of uv, Python, cocotb, click and Tools and the commits of GHDL, Yosys, SBY, Yices and Bitwuzla |
 | `plan-elf` | 2, `ci-elf` | the commits of the GCC, picolibc and Spike, and the number of library variants of the GCC |
 | `plan-act4` | 3, `ci-act4` | the commit of Sail and its version, and the commit of ACT4 |
 | `plan-dev_tools` | 4, `dev_tools` | the commit of GTKWave |

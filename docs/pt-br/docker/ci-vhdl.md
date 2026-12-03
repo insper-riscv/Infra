@@ -9,7 +9,7 @@
 | GHDL | backend LLVM, vindo de `base-ghdl` | `/opt/ghdl` |
 | Yosys | lê o netlist Verilog que o GHDL sintetiza do VHDL, vindo de `base-yosys` | `/opt/yosys` |
 | Plugin GHDL do Yosys | o `ghdl.so` do `ghdl/ghdl-yosys-plugin`, na ponta da branch padrão, compilado contra o GHDL e o Yosys da imagem; carrega com `yosys -m ghdl` | `/opt/yosys/share/yosys/plugins` |
-| SymbiYosys (`sby`) | roda o Yosys e os solvers, vindo de `base-yosys` | `/opt/yosys` |
+| SBY (`sby`) | roda o Yosys e os solvers, vindo de `base-yosys` | `/opt/yosys` |
 | Yices | o solver `yices-smt2`, para o engine `smtbmc yices`, vindo de `base-yices` | `/opt/yices` |
 | Bitwuzla | o solver `bitwuzla`, para o engine `smtbmc bitwuzla`, vindo de `base-bitwuzla` | `/opt/bitwuzla` |
 | `abc` | os engines `abc bmc3` e `abc pdr`, que rodam pelo `yosys-abc`, vindo de `base-yosys` | `/opt/yosys` |
@@ -32,7 +32,7 @@ Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checko
 
 | Item | Versão | Muda quando |
 | :--- | :--- | :--- |
-| GHDL, Yosys, SymbiYosys | as da `base-ghdl` e da `base-yosys` | essas imagens ganham uma versão nova (automático) |
+| GHDL, Yosys, SBY | as da `base-ghdl` e da `base-yosys` | essas imagens ganham uma versão nova (automático) |
 | Yices, Bitwuzla | as da `base-yices` e da `base-bitwuzla` | essas imagens ganham uma versão nova (automático) |
 | `uv` | a release estável mais recente da série 0 | o `uv` lança uma versão nova (automático, consultado todo dia) |
 | Python | o patch mais recente do 3.14 que o `uv` da imagem conhece | sai um `uv` novo (automático); o minor só muda editando `PYTHON_VERSION` |
@@ -42,7 +42,7 @@ Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checko
 | `riscv-tools` | a release estável mais recente do Tools (`vX.Y.Z`), publicada depois que o workflow `ci` (os testes e a análise estática) passou | o Tools publica uma release (automático, consultado todo dia) |
 | Os demais pacotes do Ubuntu | o que o Ubuntu 26.04 tem quando a imagem é construída | a imagem é reconstruída por outro motivo |
 
-A imagem é reconstruída só quando o GHDL, o Yosys, o SymbiYosys, o Yices, o Bitwuzla, a release do Tools ou o `uv` mudam. O commit do Tools é o da release estável mais recente do Tools (a maior tag `vX.Y.Z`), que o workflow de release do Tools só publica depois que o workflow `ci` terminou com sucesso nesse commit. O Tools não dispara o workflow, então uma release nova entra na próxima execução agendada. O patch do Python acompanha o `uv`, porque um `uv` novo traz o patch novo, e o `click` é o 8.x mais recente do PyPI no momento do build, mas o cocotb não o acompanha: fica na versão que o `docker/ci/vhdl/Dockerfile` fixa até alguém editar o argumento de build e rodar o workflow à mão com `from_level` em `vhdl`. As versões de Python, cocotb e `click` estão nos rótulos de toda imagem, e não entram na decisão de construir.
+A imagem é reconstruída só quando o GHDL, o Yosys, o SBY, o Yices, o Bitwuzla, a release do Tools ou o `uv` mudam. O commit do Tools é o da release estável mais recente do Tools (a maior tag `vX.Y.Z`), que o workflow de release do Tools só publica depois que o workflow `ci` terminou com sucesso nesse commit. O Tools não dispara o workflow, então uma release nova entra na próxima execução agendada. O patch do Python acompanha o `uv`, porque um `uv` novo traz o patch novo, e o `click` é o 8.x mais recente do PyPI no momento do build, mas o cocotb não o acompanha: fica na versão que o `docker/ci/vhdl/Dockerfile` fixa até alguém editar o argumento de build e rodar o workflow à mão com `from_level` em `vhdl`. As versões de Python, cocotb e `click` estão nos rótulos de toda imagem, e não entram na decisão de construir.
 
 ## 2. Publicação
 
@@ -82,7 +82,7 @@ docker build -f docker/ci/vhdl/Dockerfile -t ci-vhdl \
 | :--- | :--- | :--- |
 | `BASE_IMAGE` | `ubuntu:26.04` | imagem base (multi-arquitetura) |
 | `GHDL_IMAGE` | `base-ghdl:latest` | de onde vem o GHDL |
-| `YOSYS_IMAGE` | `base-yosys:latest` | de onde vêm o Yosys e o SymbiYosys |
+| `YOSYS_IMAGE` | `base-yosys:latest` | de onde vêm o Yosys e o SBY |
 | `YICES_IMAGE` | `base-yices:latest` | de onde vem o Yices |
 | `BITWUZLA_IMAGE` | `base-bitwuzla:latest` | de onde vem o Bitwuzla |
 | `UV_VERSION` | nenhum (obrigatório) | versão do `uv`; o build falha com uma mensagem se faltar |
@@ -97,7 +97,7 @@ O build imprime uma linha por componente, com a versão e o commit, e falha se o
 
 ### 5.1. Verificação formal
 
-O GHDL transforma uma entidade VHDL num netlist Verilog, que o Yosys lê e sobre o qual o SymbiYosys prova propriedades. As propriedades são escritas em SystemVerilog em volta do netlist, então o plugin do GHDL para o Yosys não é necessário; ele está na imagem para quem prefere sintetizar direto com `yosys -m ghdl`:
+O GHDL transforma uma entidade VHDL num netlist Verilog, que o Yosys lê e sobre o qual o SBY prova propriedades. As propriedades são escritas em SystemVerilog em volta do netlist, então o plugin do GHDL para o Yosys não é necessário; ele está na imagem para quem prefere sintetizar direto com `yosys -m ghdl`:
 
 ```bash
 ghdl -a --std=08 --workdir=work meu_bloco.vhd

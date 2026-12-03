@@ -1,6 +1,6 @@
 # Installing uv, Python and cocotb
 
-`uv` and a Python for every user of the machine, with cocotb, the library the testbenches use, and `click`, which SymbiYosys imports. The install produces:
+`uv` and a Python for every user of the machine, with cocotb, the library the testbenches use, and `click`, which SBY imports. The install produces:
 
 | Component | Role |
 | :--- | :--- |

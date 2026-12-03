@@ -1,4 +1,4 @@
-# Yosys and SymbiYosys (sby) built from source, alone: the formal tools that prove properties of
+# Yosys and SBY (sby) built from source, alone: the formal tools that prove properties of
 # the Verilog netlist GHDL synthesizes from the VHDL. The published image holds just the install
 # directory, and the complete image (Dockerfile) copies it from there.
 #

@@ -2,7 +2,7 @@ name: CI images
 
 # Assembles the four levels of the images that sit on the component images, in order, for
 # linux/amd64 and linux/arm64:
-#   1. ci-vhdl (docker/ci/vhdl/Dockerfile): GHDL, Yosys with SymbiYosys, the SMT solvers Yices,
+#   1. ci-vhdl (docker/ci/vhdl/Dockerfile): GHDL, Yosys with SBY, the SMT solvers Yices,
 #      and Bitwuzla, uv, Python, cocotb, the static analysis tools and riscv-tools;
 #   2. ci-elf (docker/ci/elf/Dockerfile): level 1 plus the RISC-V GCC, picolibc and Spike;
 #   3. ci-act4 (docker/ci/act4/Dockerfile): level 2 plus Sail, Ruby and the dependencies of ACT4;
@@ -76,7 +76,7 @@ env:
 jobs:
   plan-vhdl:
     # Stage 1. Chooses what goes in the VHDL image (level 1): the versions of uv, Python, cocotb,
-    # click and Tools and the commits of GHDL, Yosys, SymbiYosys, Yices and Bitwuzla. It
+    # click and Tools and the commits of GHDL, Yosys, SBY, Yices and Bitwuzla. It
     # says them in an annotation and in the summary of the run, and it decides two things: whether
     # there is anything to assemble now (`skip`, which stops every stage) and whether this level is
     # built (`build`).
@@ -284,7 +284,7 @@ jobs:
           sby_name=$(name_of https://github.com/YosysHQ/sby "$sby")
           yices_name=$(name_of https://github.com/SRI-CSL/yices2 "$yices")
           bitwuzla_name=$(name_of https://github.com/bitwuzla/bitwuzla "$bitwuzla")
-          # the release GHDL declares in its configure (7.0.0-dev on the default branch, where no tag points), or the
+          # the release GHDL declares in its configure (of a commit built by hand that no tag points at), or the
           # release whose tag points at the commit
           ghdl_release=$(curl -fsSL "https://raw.githubusercontent.com/ghdl/ghdl/$ghdl/configure" 2>/dev/null \
                          | sed -n 's/^ghdl_version="\(.*\)"/\1/p') || true
@@ -387,7 +387,7 @@ jobs:
           elif [ "$BUILD" = "true" ]; then decision="the image is built";
           else decision="the image of this combination is reused"; fi
           ghdl="${GHDL_RELEASE:+$GHDL_RELEASE }$GHDL_DATE (${GHDL_COMMIT:0:7})"
-          echo "::notice title=Stage 1, VHDL::uv $UV, Python $PYTHON, cocotb $COCOTB, click $CLICK, Tools $TOOLS, GHDL $ghdl, Yosys $YOSYS, SymbiYosys $SBY, Yices $YICES, Bitwuzla $BITWUZLA. ${decision^}."
+          echo "::notice title=Stage 1, VHDL::uv $UV, Python $PYTHON, cocotb $COCOTB, click $CLICK, Tools $TOOLS, GHDL $ghdl, Yosys $YOSYS, SBY $SBY, Yices $YICES, Bitwuzla $BITWUZLA. ${decision^}."
           {
             echo "### Stage 1, VHDL"
             echo
@@ -400,7 +400,7 @@ jobs:
             summary_row "Tools" "$TOOLS"
             summary_row "GHDL" "$ghdl"
             summary_row "Yosys" "$YOSYS"
-            summary_row "SymbiYosys" "$SBY"
+            summary_row "SBY" "$SBY"
             summary_row "Yices" "$YICES"
             summary_row "Bitwuzla" "$BITWUZLA"
             echo
@@ -420,7 +420,7 @@ jobs:
       image: ghcr.io/${{ github.repository_owner }}/ci-vhdl
       dockerfile: docker/ci/vhdl/Dockerfile
       title: Insper RISC-V VHDL tests
-      description: GHDL, Yosys with SymbiYosys, the SMT solvers Yices and Bitwuzla, uv, Python and cocotb, for linux/amd64 and linux/arm64.
+      description: GHDL, Yosys with SBY, the SMT solvers Yices and Bitwuzla, uv, Python and cocotb, for linux/amd64 and linux/arm64.
       timeout-minutes: 60
       build-args: |
         GHDL_IMAGE=ghcr.io/${{ github.repository_owner }}/base-ghdl:${{ needs.plan-vhdl.outputs.ghdl }}
