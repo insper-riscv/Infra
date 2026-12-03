@@ -284,7 +284,7 @@ jobs:
           sby_name=$(name_of https://github.com/YosysHQ/sby "$sby")
           yices_name=$(name_of https://github.com/SRI-CSL/yices2 "$yices")
           bitwuzla_name=$(name_of https://github.com/bitwuzla/bitwuzla "$bitwuzla")
-          # the release GHDL declares in its configure (7.0.0-dev on the default branch, where no tag points), or the
+          # the release GHDL declares in its configure (of a commit built by hand that no tag points at), or the
           # release whose tag points at the commit
           ghdl_release=$(curl -fsSL "https://raw.githubusercontent.com/ghdl/ghdl/$ghdl/configure" 2>/dev/null \
                          | sed -n 's/^ghdl_version="\(.*\)"/\1/p') || true

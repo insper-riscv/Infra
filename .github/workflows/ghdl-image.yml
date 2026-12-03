@@ -4,13 +4,10 @@ name: GHDL image
 # architectures) alone and publishes it as base-ghdl for linux/amd64 and linux/arm64, tagged with
 # the ghdl/ghdl commit and as latest.
 #
-# - Run by hand to update GHDL: it builds the commit given, or the latest commit of the upstream
-#   default branch whose CI is green (waiting for a run that is still going), unless that image
-#   already exists. The image follows the 7.0.0-dev line: the GHDL plugin for Yosys needs an API of
-#   GHDL that the 6.0.0 release does not have, and the plugin follows the Yosys of its image. The
-#   commit is the latest one on which upstream's Pipeline workflow passed (.github/scripts/green-commit.sh).
-# - Runs every day (schedule): it takes the latest commit of the upstream default branch whose CI is
-#   green and builds it only if that image does not exist yet.
+# - Run by hand to update GHDL: it builds the commit given, or the commit of the latest release tag of
+#   the series set in SERIES, unless that image already exists.
+# - Runs every day (schedule): it takes the commit of the latest release tag of the series set in
+#   SERIES and builds it only if that image does not exist yet.
 #   A change of Dockerfile or of this workflow does not build by itself, so a recipe
 #   change that is not a new version does not rebuild an image for nothing: the Recipe
 #   changed workflow warns about it, and a run by hand with `force` rebuilds.
@@ -25,12 +22,8 @@ on:
         description: "Repo secret IMAGE_PUBLISH_SECRET's value, to confirm you're allowed to publish the image"
         required: true
       commit:
-        description: "ghdl commit to build (empty: the latest commit of its default branch whose CI is green)"
+        description: "ghdl commit to build (empty: the latest release tag of the series set in SERIES)"
         required: false
-      ignore_ci:
-        description: "With no commit given, take the head of the default branch whatever its CI says"
-        type: boolean
-        default: false
       force:
         description: "Rebuild and republish even if the image for that commit already exists"
         type: boolean
@@ -44,6 +37,9 @@ env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-ghdl
   UPSTREAM: https://github.com/ghdl/ghdl
   LABEL: ghdl.commit
+  # the major version the image follows (vN.M.P: the minor and the patch move to the latest release); a new major
+  # is chosen by editing this line
+  SERIES: "6"
 
 jobs:
   pin:
@@ -87,39 +83,37 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Test the choice of the commit
-        # The selection (wait for a running commit, skip a failed one, accept a re-run) against
-        # canned answers of the GitHub API: no network.
-        run: bash .github/scripts/test-green-commit.sh
-
       - name: Resolve the commit
         id: pin
         env:
-          EVENT: ${{ github.event_name }}
           INPUT_COMMIT: ${{ inputs.commit }}
-          INPUT_IGNORE_CI: ${{ inputs.ignore_ci }}
           INPUT_FORCE: ${{ inputs.force }}
-          GH_TOKEN: ${{ github.token }}
         run: |
-          upstream_commit() {
-            if [ "$INPUT_IGNORE_CI" = "true" ]; then
-              git ls-remote "$UPSTREAM" HEAD | cut -f1
-            else
-              # the latest commit on which upstream's workflow succeeded; it waits for a run that is
-              # still going and goes back past a commit that failed
-              UPSTREAM_REPO=ghdl/ghdl \
-                REQUIRED_WORKFLOWS="Pipeline.yml" \
-                .github/scripts/green-commit.sh
-            fi
+          # the commit a tag points at: an annotated tag has a second line, peeled to the commit
+          # (^{}); a lightweight one is the commit
+          tag_commit() {
+            git ls-remote "$UPSTREAM" "refs/tags/$1" "refs/tags/$1^{}" | tail -n 1 | cut -f1
+          }
+          # the latest stable release tag of the series SERIES (vN.M.P), not of a moving branch, and
+          # not of a newer series: moving to the next one is an edit of SERIES
+          latest_tag() {
+            git ls-remote --tags --refs "$UPSTREAM" "v${SERIES}.*" | sed 's|.*refs/tags/||' \
+              | grep -E "^v${SERIES}\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1
           }
 
           force="$INPUT_FORCE"
           commit="${INPUT_COMMIT:-}"
+          tag=""
           if [ -z "$commit" ]; then
-            commit=$(upstream_commit)
+            tag=$(latest_tag)
+            if [ -z "$tag" ]; then
+              echo "::error::no release tag of the series ${SERIES} in $UPSTREAM"
+              exit 1
+            fi
+            commit=$(tag_commit "$tag")
           fi
           if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "::error::not a full commit hash: $commit"
+            echo "::error::not a full commit hash: '$commit' (is there a $tag tag in $UPSTREAM?)"
             exit 1
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
@@ -132,7 +126,7 @@ jobs:
             echo "::notice::$IMAGE:$commit already exists; nothing to build (run again with force to rebuild)."
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
-            echo "Building $commit."
+            echo "Building ghdl $commit${tag:+ ($tag)}."
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
 

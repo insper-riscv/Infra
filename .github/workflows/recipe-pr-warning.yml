@@ -1,7 +1,7 @@
 name: Recipe PR warning
 
 # An image is built when a version changes (a new release of a component, a new commit of the green CI
-# of Spike, Sail, GHDL or the GCC), not when its Dockerfile or workflow changes: a change of the recipe
+# of Spike, Sail or the GCC), not when its Dockerfile or workflow changes: a change of the recipe
 # that is not a new version would otherwise rebuild, for nothing, images that take most of an hour. So
 # the merge of a recipe change builds nothing, and the pull request is where that is said: this workflow
 # lists the files of the pull request, finds the images they affect, and keeps one comment on the pull
@@ -47,7 +47,7 @@ jobs:
               docker/base/gtkwave/*|.github/workflows/gtkwave-image.yml) echo "GTKWave image" ;;
               docker/base/sail/*|.github/workflows/sail-image.yml) echo "Sail image" ;;
               # the script that picks the latest green commit of an upstream branch
-              .github/scripts/green-commit.sh) printf '%s\n' "GHDL image" "GCC image" "Spike image" "Sail image" ;;
+              .github/scripts/green-commit.sh) printf '%s\n' "GCC image" "Spike image" "Sail image" ;;
               # the reusable workflow every image is built with
               .github/workflows/build-image.yml)
                 printf '%s\n' "GHDL image" "GCC image" "Picolibc image" "Spike image" "Yosys image" \
