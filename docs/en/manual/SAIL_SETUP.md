@@ -36,7 +36,7 @@ The `curl` command is already provided by `curl-minimal`, which Rocky installs, 
 sudo dnf install -y ca-certificates git jq
 ```
 
-## 2. Build and install
+## 2. Install
 
 Run the script as root (for example with `sudo -i`): it writes into `/opt` and, where noted, into `/usr/local/bin` and `/etc/profile.d`.
 
@@ -70,8 +70,7 @@ echo "$VERSION" > "$PREFIX/.tag"
 ```
 
 - The release names its tarballs by the architecture of the machine (`x86_64`, `aarch64`), and GitHub publishes the SHA-256 of each asset, which the script checks before extracting.
-- The build runs in `/var/tmp`, not in `/tmp`, which is often a tmpfs too small for the build tree, and the directory is deleted at the end.
-- `.tag` is written last: an interrupted build leaves the install without `.tag`, so the next run rebuilds instead of trusting an incomplete install, and a run at the version already installed does nothing.
+- `.tag` is written last: an interrupted run leaves the install without `.tag`, so the next one installs again instead of trusting an incomplete install, and a run at the version already installed does nothing.
 
 To update, run the script of section 2 again.
 

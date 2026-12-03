@@ -36,7 +36,7 @@ O comando `curl` já é fornecido pelo `curl-minimal`, que o Rocky instala, e o 
 sudo dnf install -y ca-certificates git jq
 ```
 
-## 2. Compilar e instalar
+## 2. Instalar
 
 Rode o script como root (por exemplo com `sudo -i`): ele escreve em `/opt` e, onde indicado, em `/usr/local/bin` e `/etc/profile.d`.
 
@@ -70,8 +70,7 @@ echo "$VERSION" > "$PREFIX/.tag"
 ```
 
 - A release nomeia os tarballs pela arquitetura da máquina (`x86_64`, `aarch64`), e o GitHub publica o SHA-256 de cada arquivo, que o script confere antes de extrair.
-- O build roda em `/var/tmp`, e não em `/tmp`, que costuma ser um tmpfs pequeno demais para a árvore de build, e o diretório é apagado ao final.
-- O `.tag` é gravado por último: um build interrompido deixa a instalação sem `.tag`, então a próxima execução recompila em vez de confiar numa instalação incompleta, e uma execução na versão já instalada não faz nada.
+- O `.tag` é gravado por último: uma execução interrompida deixa a instalação sem `.tag`, então a próxima reinstala em vez de confiar numa instalação incompleta, e uma execução na versão já instalada não faz nada.
 
 Para atualizar, rode de novo o script da seção 2.
 
