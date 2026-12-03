@@ -1,4 +1,4 @@
-# Yices 2 built from source, alone: the SMT solver that SBY (sby) runs as `smtbmc yices`
+# Yices 2 built from source, alone: the SMT solver that SBY runs as `smtbmc yices`
 # (the `yices-smt2` executable). The published image holds just the install directory, and the
 # complete image (docker/ci/vhdl/Dockerfile) copies it from there.
 #

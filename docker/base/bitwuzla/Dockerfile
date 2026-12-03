@@ -1,5 +1,5 @@
 # Bitwuzla built from source, alone: the SMT solver for bit-vectors, floating point and arrays that
-# SBY (sby) runs as `smtbmc bitwuzla`. The published image holds just the install directory,
+# SBY runs as `smtbmc bitwuzla`. The published image holds just the install directory,
 # and the complete image (docker/ci/vhdl/Dockerfile) copies it from there.
 #
 # The commit of bitwuzla/bitwuzla to build has no default:
