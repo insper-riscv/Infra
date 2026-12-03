@@ -31,10 +31,9 @@ Todo `README` e todo `CONTRIBUTING` e `AUTHORS` mantêm versões espelhadas em p
 
 ## 3. Verificação Obrigatória Antes de Abrir Pull Request
 
-Qualquer alteração em código, configuração ou documentação deve passar sem erros pelos comandos abaixo antes do envio:
+Qualquer alteração em código, configuração ou documentação deve passar sem erros pelo comando abaixo antes do envio. A imagem de uma receita alterada também precisa construir, com o comando da seção "Construindo localmente" da página dela em [docs/pt-br/docker](docs/pt-br/docker/README.md):
 
 ```bash
-docker build -f docker/<tipo>/<receita>/Dockerfile -t <receita> .  # Constrói a imagem da receita alterada
 riscv-tools --root . check-tree --kind infra                       # Árvore do repositório
 ```
 

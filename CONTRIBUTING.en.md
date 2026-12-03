@@ -31,10 +31,9 @@ Every `README`, `CONTRIBUTING`, and `AUTHORS` maintains mirrored versions in Por
 
 ## 3. Mandatory Verification Before Opening a Pull Request
 
-Any change to code, configuration, or documentation must pass all commands below without errors before submission:
+Any change to code, configuration, or documentation must pass the command below without errors before submission. The image of a changed recipe must also build, with the command of the "Building locally" section of its page in [docs/en/docker](docs/en/docker/README.md):
 
 ```bash
-docker build -f docker/<kind>/<recipe>/Dockerfile -t <recipe> .  # Builds the image of the changed recipe
 riscv-tools --root . check-tree --kind infra                     # Repository tree
 ```
 
