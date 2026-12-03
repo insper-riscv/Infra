@@ -18,7 +18,7 @@ The LLVM backend runs on `amd64` and `arm64`, unlike `mcode`, which is x86 only;
 | Recipe | `docker/base/ghdl/Dockerfile` |
 | Workflow | `GHDL image` |
 | Tags | `<commit>` and `latest` |
-| Label | `ghdl.commit` |
+| Labels | `ghdl.commit` and `ghdl.version` |
 | Schedule | every day, 03:00 UTC |
 
 The workflow takes the commit of the latest release of the `6.x.y` series of GHDL; moving to another series is an edit of `SERIES` in the workflow. The scheduled run builds only if the image for that commit does not exist.

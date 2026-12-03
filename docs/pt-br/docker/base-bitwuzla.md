@@ -18,7 +18,7 @@ O executável é estático, então quem copia o diretório não instala nenhuma 
 | Receita | `docker/base/bitwuzla/Dockerfile` |
 | Workflow | `Bitwuzla image` |
 | Tags | `<commit>` e `latest` |
-| Rótulo | `bitwuzla.commit` |
+| Rótulos | `bitwuzla.commit` e `bitwuzla.version` |
 | Agenda | todo dia, 03:00 UTC |
 
 O workflow segue a série 0 (`SERIES`) e usa a tag `0.N.P` mais recente. O build só termina se o executável resolver uma consulta pequena sobre vetores de bits.

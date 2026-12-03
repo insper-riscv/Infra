@@ -18,7 +18,7 @@
 | Recipe | `docker/base/yices/Dockerfile` |
 | Workflow | `Yices image` |
 | Tags | `<commit>` and `latest` |
-| Label | `yices.commit` |
+| Labels | `yices.commit` and `yices.version` |
 | Schedule | every day, 03:00 UTC |
 
 The workflow follows series 2 (`SERIES`) and takes the latest `Yices-2.N.P` or `yices-2.N.P` version tag (the upstream writes the name with a capital `Y` up to 2.6.5 and in lower case from 2.7.0), sorting by the version number only. The build only finishes if the executable solves a small query over bit-vectors.

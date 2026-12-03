@@ -18,7 +18,7 @@ O `yices-smt2` liga dinamicamente com a `libgmp` e a `libc` do sistema, então q
 | Receita | `docker/base/yices/Dockerfile` |
 | Workflow | `Yices image` |
 | Tags | `<commit>` e `latest` |
-| Rótulo | `yices.commit` |
+| Rótulos | `yices.commit` e `yices.version` |
 | Agenda | todo dia, 03:00 UTC |
 
 O workflow segue a série 2 (`SERIES`) e usa a tag de versão `Yices-2.N.P` ou `yices-2.N.P` mais recente (o upstream escreve o nome com `Y` maiúsculo até a 2.6.5 e em minúsculas a partir da 2.7.0), ordenando só pelo número da versão. O build só termina se o executável resolver uma consulta pequena sobre vetores de bits.

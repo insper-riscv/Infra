@@ -207,7 +207,7 @@ Each image is built once, on `linux/amd64`, and published for `linux/amd64` and 
 docker build -f docker/base/picolibc/Dockerfile -t base-picolibc \
   --build-arg GCC_IMAGE=base-gcc \
   --build-arg PICOLIBC_COMMIT="$(git ls-remote https://github.com/picolibc/picolibc 'refs/tags/1.8.12^{}' | cut -f1)" \
-  --build-arg GCC_COMMIT="$(git ls-remote https://github.com/riscv-collab/riscv-gnu-toolchain HEAD | cut -f1)" .
+  --build-arg GCC_COMMIT="$(docker image inspect base-gcc --format '{{index .Config.Labels "riscv-gnu-toolchain.commit"}}')" .
 ```
 
 The 64-bit image comes from the same recipe:

@@ -19,7 +19,7 @@ Os solvers SMT vêm de [`base-yices`](base-yices.md) e [`base-bitwuzla`](base-bi
 | Receita | `docker/base/yosys/Dockerfile` |
 | Workflow | `Yosys image` |
 | Tags | `<commit do Yosys>-<commit do sby>` e `latest` |
-| Rótulos | `yosys.commit` e `sby.commit` |
+| Rótulos | `yosys.commit`, `yosys.version`, `sby.commit` e `sby.version` |
 | Agenda | todo dia, 03:00 UTC |
 
 O workflow segue a série 0 (`SERIES`) e usa a release `v0.N` mais recente do Yosys, com a tag do `sby` de mesma versão, porque os dois são lançados em passo (`v0.N` de um com `v0.N` do outro).
@@ -30,7 +30,7 @@ O workflow segue a série 0 (`SERIES`) e usa a release `v0.N` mais recente do Yo
 | :--- | :--- |
 | `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit do Yosys; vazio, o da release mais recente |
-| `sby_commit` | o commit do `sby`; vazio, a tag do `sby` com a mesma versão da release do Yosys |
+| `sby_commit` | o commit do `sby`; vazio, a tag do `sby` da release mais recente da série, mesmo com `commit` informado, então um `commit` antigo pede também o `sby_commit` |
 | `force` | reconstrói e republica mesmo que a imagem dessa combinação já exista |
 
 ## 4. Construindo localmente
