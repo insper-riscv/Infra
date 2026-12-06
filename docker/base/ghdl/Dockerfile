@@ -1,9 +1,9 @@
-# GHDL with the LLVM backend, built from source, alone. The same recipe builds linux/amd64 and
-# linux/arm64 (the mcode backend of the ghdl/ghdl images is x86 only), so the complete image runs
-# the same GHDL on every machine. The published image holds just the install directory, and the
-# complete image (Dockerfile) copies it from there.
+# GHDL com o backend LLVM, construído a partir do código-fonte, sozinho. A mesma receita constrói
+# linux/amd64 e linux/arm64 (o backend mcode das imagens ghdl/ghdl é só x86), então a imagem completa
+# roda o mesmo GHDL em qualquer máquina. A imagem publicada contém só o diretório de instalação, e a
+# imagem completa (Dockerfile) o copia dali.
 #
-# The commit of ghdl/ghdl to build has no default (the workflow takes the one of the latest 6.x.y release):
+# O commit do ghdl/ghdl a construir não tem valor padrão (o workflow usa o da release 6.x.y mais recente):
 #
 #   docker build -f docker/base/ghdl/Dockerfile -t base-ghdl \
 #     --build-arg GHDL_COMMIT="$(git ls-remote https://github.com/ghdl/ghdl 'refs/tags/v6.1.0^{}' 'refs/tags/v6.1.0' | tail -n 1 | cut -f1)" .
@@ -17,7 +17,7 @@ ARG GHDL_VERSION=
 RUN test -n "${GHDL_COMMIT}" \
  || { echo "pass --build-arg GHDL_COMMIT=<commit>"; exit 1; }
 
-# clang is the C++ compiler the LLVM backend of GHDL is built with.
+# clang é o compilador C++ com que o backend LLVM do GHDL é construído.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates git make gcc g++ clang gnat llvm-dev zlib1g-dev libedit-dev \
@@ -27,8 +27,8 @@ RUN git init /src \
  && git -C /src fetch --depth 1 https://github.com/ghdl/ghdl "${GHDL_COMMIT}" \
  && git -C /src checkout FETCH_HEAD
 
-# The version in the .tag is GHDL_VERSION (the release whose tag points at the commit) or, for a commit that is
-# not a release, the one the commit declares in configure.
+# A versão do .tag é GHDL_VERSION (a release cuja tag aponta para o commit) ou, para um commit que
+# não é release, a que o commit declara no configure.
 RUN version="${GHDL_VERSION:-$(sed -n 's/^ghdl_version="\(.*\)"/\1/p' /src/configure)}" \
  && test -n "${version}" \
  && mkdir /build \
@@ -39,8 +39,8 @@ RUN version="${GHDL_VERSION:-$(sed -n 's/^ghdl_version="\(.*\)"/\1/p' /src/confi
  && { echo "${GHDL_COMMIT}"; echo "${version} $(git -C /src log -1 --format=%cs) ($(echo "${GHDL_COMMIT}" | cut -c1-7))"; } > /opt/ghdl/.tag \
  && rm -rf /build /src
 
-# Fail the build, before anything is published, if GHDL cannot analyze, elaborate and run a
-# VHDL-2008 design (the projects use it) with the packages it was installed with.
+# Falha o build, antes de publicar qualquer coisa, se o GHDL não consegue analisar, elaborar e rodar
+# um projeto VHDL-2008 (que os projetos usam) com os pacotes com que foi instalado.
 RUN set -e; d="$(mktemp -d)"; cd "$d"; \
     printf '%s\n' \
       'library ieee; use ieee.std_logic_1164.all;' \

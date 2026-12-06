@@ -1,23 +1,23 @@
 name: GCC image
 
-# Builds the RISC-V GCC (the 384 variants, 192 of RV32 and 192 of RV64, rv32i/ilp32 the default: binutils, the compiler and libgcc, with no C library) alone
-# and publishes it as base-gcc for linux/amd64 and linux/arm64, tagged with the riscv-gnu-toolchain
-# commit and as latest. The Picolibc image workflow compiles picolibc with it.
+# Constrói o GCC RISC-V (as 384 variantes, 192 de RV32 e 192 de RV64, rv32i/ilp32 a padrão: binutils, o compilador e a libgcc, sem biblioteca C), sozinho,
+# e o publica como base-gcc para linux/amd64 e linux/arm64, com as tags do commit do riscv-gnu-toolchain
+# e `latest`. O workflow Picolibc image compila a picolibc com ele.
 #
-# - Run by hand to update the GCC: it builds the commit given, or the latest commit of the upstream
-#   default branch on which the upstream Build workflow succeeded, unless that image already
-#   exists. With `ignore_ci`, the head of the branch whatever its CI says.
-# - Runs every day (schedule): it takes the latest commit on which the upstream Build workflow
-#   succeeded (.github/scripts/green-commit.sh) and builds it only if that image does not exist
-#   yet, or exists with another number of library variants than the recipe builds now (the
-#   commit alone does not say it). The upstream Build takes hours, so the commit is usually about
-#   a day behind the head, and a commit still running is skipped, not waited for.
-#   A change of Dockerfile or of this workflow does not build by itself, so a recipe
-#   change that is not a new version, or a new number of variants, does not rebuild an image for
-#   nothing: a run by hand with `force` rebuilds.
+# - Rode à mão para atualizar o GCC: constrói o commit informado, ou o commit mais recente da branch padrão do
+#   upstream em que o workflow Build do upstream passou, a menos que essa imagem já
+#   exista. Com `ignore_ci`, a ponta da branch, qualquer que seja o resultado do CI dela.
+# - Roda todo dia (schedule): pega o commit mais recente em que o workflow Build do upstream
+#   passou (.github/scripts/green-commit.sh) e o constrói só se essa imagem ainda não existe,
+#   ou existe com outro número de variantes de biblioteca que o da receita atual (o
+#   commit sozinho não o diz). O Build do upstream leva horas, então o commit costuma estar cerca de
+#   um dia atrás da ponta, e um commit ainda em execução é pulado, não esperado.
+#   Uma mudança no Dockerfile ou neste workflow não constrói por si só, então uma mudança de receita
+#   que não é uma versão nova, nem um número novo de variantes, não reconstrói uma imagem à toa:
+#   um run manual com `force` reconstrói.
 #
-# The Picolibc image workflow then builds picolibc with it, and the CI images workflow assembles a
-# new image.
+# O workflow Picolibc image então constrói a picolibc com ele, e o workflow CI images monta uma
+# imagem nova.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -48,8 +48,8 @@ env:
 
 jobs:
   pin:
-    # Only decides what to build: the published image, tagged by commit, is what a later run
-    # checks to skip the build.
+    # Só decide o que construir: a imagem publicada, com tag do commit, é o que um run posterior
+    # confere para pular o build.
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -64,12 +64,12 @@ jobs:
 
     steps:
       - name: Authorize manual run
-        # Only applies to workflow_dispatch: repo write access already gates
-        # who can trigger this, but on a repo shared with people who
-        # shouldn't publish the image, this adds a second check: only
-        # someone who separately knows IMAGE_PUBLISH_SECRET can run it. A
-        # scheduled run skips this: branch protection on main is the gate for
-        # that path instead.
+        # Só vale para workflow_dispatch: o acesso de escrita ao repositório já controla
+        # quem pode disparar isto, mas num repositório compartilhado com pessoas que
+        # não devem publicar a imagem, isto acrescenta uma segunda checagem: só
+        # quem conhece separadamente o IMAGE_PUBLISH_SECRET pode rodá-lo. Um
+        # run agendado pula isto: a proteção da branch main é o portão
+        # desse caminho.
         if: github.event_name == 'workflow_dispatch'
         env:
           CONFIRM: ${{ inputs.confirm }}
@@ -103,8 +103,8 @@ jobs:
             commit=$(git ls-remote "$UPSTREAM" HEAD | cut -f1)
           fi
           if [ -z "$commit" ]; then
-            # the Build workflow of the upstream takes hours, so a commit still running is not
-            # waited for: the newest one that already succeeded is taken
+            # o workflow Build do upstream leva horas, então um commit ainda em execução não é
+            # esperado: pega-se o mais novo que já passou
             commit=$(UPSTREAM_REPO=riscv-collab/riscv-gnu-toolchain UPSTREAM_BRANCH=master \
                      REQUIRED_WORKFLOWS="build.yaml" WAIT_MINUTES=0 .github/scripts/green-commit.sh)
           fi
@@ -113,20 +113,20 @@ jobs:
             exit 1
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          # the release the commit belongs to (the release tag that points at it, or the nearest earlier one with
-          # -dev), which the image writes in its .tag
+          # a release a que o commit pertence (a tag de release que aponta para ele, ou a anterior mais próxima com
+          # -dev), que a imagem grava no .tag
           . .github/scripts/name-of.sh
           echo "release=$(release_of "$UPSTREAM" "$commit")" >> "$GITHUB_OUTPUT"
-          # the GCC version the commit bundles (with -dev when its gcc is not a release), which the image writes
-          # in its .tag
+          # a versão do GCC que o commit traz (com -dev quando o gcc dele não é uma release), que a imagem grava
+          # no .tag
           echo "gcc_version=$(gcc_version_of "$commit")" >> "$GITHUB_OUTPUT"
-          # the number of library variants the recipe builds: it goes in a label of the image, which
-          # the picolibc and the CI images workflows compare, so a change of it reaches them
+          # o número de variantes de biblioteca que a receita constrói: vai num rótulo da imagem, que
+          # os workflows Picolibc image e CI images comparam, então uma mudança dele chega a eles
           variants=$(bash scripts/gcc-multilib.sh --count)
           echo "variants=$variants" >> "$GITHUB_OUTPUT"
 
-          # the image of the commit is up to date only when it also has this number of variants: the
-          # commit alone does not say it, so a recipe that builds another number rebuilds the same commit
+          # a imagem do commit está atualizada só quando tem também este número de variantes: o
+          # commit sozinho não o diz, então uma receita que constrói outro número reconstrói o mesmo commit
           published=""
           if docker buildx imagetools inspect "$IMAGE:$commit" > /dev/null 2>&1; then
             published=$(docker buildx imagetools inspect "$IMAGE:$commit" --format '{{json .Image}}' 2>/dev/null \
@@ -147,8 +147,8 @@ jobs:
           fi
 
   image:
-    # linux/amd64 and linux/arm64, each built on a runner of its own architecture, then one
-    # manifest (build-image.yml).
+    # linux/amd64 e linux/arm64, cada um construído num runner da própria arquitetura, depois um
+    # manifesto (build-image.yml).
     needs: pin
     if: needs.pin.outputs.build == 'true'
     permissions:

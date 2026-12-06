@@ -1,12 +1,12 @@
-# Sail RISC-V, the formal model of the RISC-V ISA, alone: the executable `sail_riscv_sim`, built
-# from one commit of riscv/sail-riscv. The ACT4 test generator runs it to compute the expected
-# result of every test. The published image holds just the install directory, and the ACT4 image
-# (docker/ci/act4/Dockerfile) copies it from there.
+# Sail RISC-V, o modelo formal da ISA RISC-V, sozinho: o executável `sail_riscv_sim`, construído
+# de um commit do riscv/sail-riscv. O gerador de testes do ACT4 o roda para calcular o resultado
+# esperado de cada teste. A imagem publicada contém só o diretório de instalação, e a imagem do ACT4
+# (docker/ci/act4/Dockerfile) o copia dali.
 #
-# The commit has no default (the Sail image workflow passes the latest one whose upstream CI
-# succeeded). SAIL_VERSION is the release number that commit declares (cmake/project_version.cmake),
-# which is what `sail_riscv_sim --version` prints and what ACT4 compares against its own requirement;
-# the build fails if the two differ.
+# O commit não tem valor padrão (o workflow da imagem Sail passa o mais recente cujo CI upstream
+# passou). SAIL_VERSION é o número de release que esse commit declara (cmake/project_version.cmake),
+# que é o que `sail_riscv_sim --version` imprime e o que o ACT4 compara com o seu requisito;
+# o build falha se os dois diferem.
 #
 #   docker build -f docker/base/sail/Dockerfile -t base-sail \
 #     --build-arg SAIL_COMMIT=<40 hex digits> --build-arg SAIL_VERSION=0.16 .
@@ -21,44 +21,44 @@ ARG SAIL_VERSION
 RUN printf '%s' "${SAIL_COMMIT}" | grep -Eq '^[0-9a-f]{40}$' && test -n "${SAIL_VERSION}" \
  || { echo "pass --build-arg SAIL_COMMIT=<40 hex digits> and SAIL_VERSION"; exit 1; }
 
-# cmake, ninja and g++ build the model; libgmp-dev brings the static libgmp the static link needs;
-# git fetches the commit; curl and ca-certificates download the Sail compiler.
+# cmake, ninja e g++ constroem o modelo; libgmp-dev traz a libgmp estática de que a ligação estática precisa;
+# git busca o commit; curl e ca-certificates baixam o compilador Sail.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates curl git cmake ninja-build g++ pkg-config libgmp-dev \
  && rm -rf /var/lib/apt/lists/*
 
-# Exactly the commit asked for, checked out by its hash.
+# Exatamente o commit pedido, obtido pelo hash.
 RUN git init /src \
  && git -C /src fetch --depth 1 https://github.com/riscv/sail-riscv "${SAIL_COMMIT}" \
  && git -C /src checkout --quiet FETCH_HEAD \
  && test "$(git -C /src rev-parse HEAD)" = "${SAIL_COMMIT}"
 
-# The Sail compiler that commit requires (cmake/sail_required_version.txt), as the binary release of
-# rems-project/sail, named by the architecture of the machine (x86_64, aarch64).
+# O compilador Sail que esse commit exige (cmake/sail_required_version.txt), como o binário da release do
+# rems-project/sail, nomeado pela arquitetura da máquina (x86_64, aarch64).
 RUN case "${TARGETARCH}" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) echo "no Sail binary for ${TARGETARCH}"; exit 1 ;; esac \
  && compiler="$(tr -d '[:space:]' < /src/cmake/sail_required_version.txt)" \
  && curl -fsSL "https://github.com/rems-project/sail/releases/download/${compiler}-binary/sail-Linux-${arch}.tar.gz" \
     | tar -xz -C /usr/local --strip-components=1 \
  && sail --version
 
-# Static, as the upstream release builds it, so the executable runs in images that do not have libgmp.
-# The version the executable prints comes from `git describe --tags --match "[0-9]*.[0-9]*"`, which cmake runs in its
-# working directory; outside a repository it falls back to "<release>-unknown". So cmake runs inside /src, and the
-# commit carries the release number it declares as a (lightweight) tag, which makes `--version` print exactly that number.
+# Estático, como o upstream constrói a release, para o executável rodar em imagens sem libgmp.
+# A versão que o executável imprime vem de `git describe --tags --match "[0-9]*.[0-9]*"`, que o cmake roda no seu
+# diretório de trabalho; fora de um repositório ele cai em "<release>-unknown". Por isso o cmake roda dentro de /src,
+# e o commit leva o número de release que declara como tag (leve), o que faz `--version` imprimir exatamente esse número.
 RUN git -C /src tag "${SAIL_VERSION}" \
  && cd /src \
  && cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTATIC=TRUE -DENABLE_LTO=TRUE \
       -DENABLE_RISCV_TESTS=FALSE \
  && cmake --build /build
 
-# Only the executable is installed. `cmake --install` also installs files of the dependencies that a
-# given commit may not have where its install rules look for them, and ACT4 needs just the executable.
+# Só o executável é instalado. O `cmake --install` também instala arquivos das dependências que um
+# dado commit pode não ter onde as regras de instalação os procuram, e o ACT4 precisa só do executável.
 RUN install -D /build/c_emulator/sail_riscv_sim /opt/riscv-foundation/sail/bin/sail_riscv_sim \
  && { echo "${SAIL_COMMIT}"; echo "${SAIL_VERSION} $(git -C /src log -1 --format=%cs) ($(echo "${SAIL_COMMIT}" | cut -c1-7))"; } > /opt/riscv-foundation/sail/.tag
 
-# Fail the build, before anything is published, if the binary does not run, prints a version other
-# than the one declared, or lacks a library that this image does not install.
+# Falha o build, antes de publicar qualquer coisa, se o executável não roda, imprime uma versão diferente
+# da declarada, ou precisa de uma biblioteca que esta imagem não instala.
 RUN test "$(/opt/riscv-foundation/sail/bin/sail_riscv_sim --version)" = "${SAIL_VERSION}" \
  && ! ldd /opt/riscv-foundation/sail/bin/sail_riscv_sim | grep "not found"
 

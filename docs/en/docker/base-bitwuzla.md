@@ -1,13 +1,13 @@
 # base-bitwuzla
 
-`ghcr.io/<organization>/base-bitwuzla` holds Bitwuzla, in `/opt/bitwuzla`: the SMT solver for bit-vectors and arrays that `sby` runs as `smtbmc bitwuzla`. The overview of the images is in [README.md](README.md).
+`ghcr.io/<organization>/base-bitwuzla` holds Bitwuzla, in `/opt/bitwuzla`: the SMT solver for bit-vectors, floating point and arrays that `sby` runs as `smtbmc bitwuzla`. The overview of the images is in [README.md](README.md).
 
 ## 1. What it holds
 
 | Item | Detail |
 | :--- | :--- |
 | Bitwuzla | built from source; only the `bitwuzla` executable, without headers or libraries |
-| `/opt/bitwuzla/.tag` | two lines. The first is the commit the install was built from, and the second is the version of the release whose tag points at it the date of the commit and the short commit (`0.9.1 2026-05-21 (8d1eb01)`) |
+| `/opt/bitwuzla/.tag` | two lines. The first is the commit the install was built from, and the second is the version of the release whose tag points at it, the date of the commit and the short commit (`0.9.1 2026-05-21 (8d1eb01)`) |
 
 The executable is static, so whoever copies the directory installs no library.
 
@@ -18,8 +18,9 @@ The executable is static, so whoever copies the directory installs no library.
 | Recipe | `docker/base/bitwuzla/Dockerfile` |
 | Workflow | `Bitwuzla image` |
 | Tags | `<commit>` and `latest` |
-| Labels | `bitwuzla.commit` and `bitwuzla.version` |
+| Labels | `bitwuzla.commit` and `bitwuzla.version`, besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
 | Schedule | every day, 03:00 UTC |
+| Platforms | `linux/amd64` and `linux/arm64` |
 
 The workflow follows series 0 (`SERIES`) and takes the latest `0.N.P` tag. The build only finishes if the executable solves a small query over bit-vectors.
 
@@ -42,6 +43,7 @@ docker build -f docker/base/bitwuzla/Dockerfile -t base-bitwuzla \
 | :--- | :--- | :--- |
 | `BASE_IMAGE` | `ubuntu:26.04` | base image (multi-architecture) |
 | `BITWUZLA_COMMIT` | none | the Bitwuzla commit to build |
+| `BITWUZLA_VERSION` | empty | the release version, on line 2 of the `.tag`; empty, it writes `unknown` |
 
 ---
 

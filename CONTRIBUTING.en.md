@@ -10,8 +10,8 @@ This document defines the mandatory coding, structural organization, documentati
 | :--- | :--- |
 | Recipes | One image per tool, each in its own `docker/base/<tool>/Dockerfile`, `docker/ci/<level>/Dockerfile` or `docker/dev-tools/Dockerfile` |
 | Build | Multi-stage, discarding compilers and sources from the final image |
-| User | Unprivileged (non-root) final process with fixed UID/GID |
-| Versions | Pinned tool and base image versions; no floating tag such as `latest` in recipes |
+| User | Unprivileged (non-root) final process with fixed UID/GID in `dev_tools` and `ci-flutter`; the `FROM scratch` images (files only) and the CI images, which run as root inside the job, are left out |
+| Versions | Pinned versions of external tools and base images; only the internal `ghcr.io/insper-riscv/*:latest` images (`*_IMAGE` arguments) and the majors of `docker/ci/vhdl/static-analysis.txt` float, so the automatic rebuild reaches the levels above |
 | Secrets | Never in image layers or in `ARG`/`ENV`; use build secrets |
 | Comments | In **Portuguese**, describing what each step produces |
 

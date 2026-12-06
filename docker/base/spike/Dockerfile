@@ -1,8 +1,8 @@
-# Spike with its debug module moved out of address 0 (docs/en/manual/SPIKE_SETUP.md,
-# sections 1 to 3), alone. The published image holds just the install
-# directory, and the complete image (Dockerfile) copies it from there.
+# Spike com o módulo de depuração movido do endereço 0 (docs/pt-br/manual/SPIKE_SETUP.md,
+# seções 1 a 3), sozinho. A imagem publicada contém só o diretório de instalação, e a imagem
+# completa (Dockerfile) o copia dali.
 #
-# The commit of riscv-software-src/riscv-isa-sim to build has no default:
+# O commit do riscv-software-src/riscv-isa-sim a construir não tem valor padrão:
 #
 #   docker build -f docker/base/spike/Dockerfile -t base-spike \
 #     --build-arg RISCV_ISA_SIM_COMMIT="$(git ls-remote https://github.com/riscv-software-src/riscv-isa-sim HEAD | cut -f1)" .
@@ -11,7 +11,7 @@ ARG BASE_IMAGE=ubuntu:26.04
 
 FROM ${BASE_IMAGE} AS build
 ARG RISCV_ISA_SIM_COMMIT
-# The release the commit belongs to (the nearest release tag with -dev), written in the .tag before the date.
+# A release a que o commit pertence (a tag de release mais próxima com -dev), escrita no .tag antes da data.
 ARG RISCV_ISA_SIM_RELEASE=
 
 RUN test -n "${RISCV_ISA_SIM_COMMIT}" \
@@ -37,8 +37,8 @@ RUN mkdir /build \
  && { echo "${RISCV_ISA_SIM_COMMIT}-debug-start"; echo "${RISCV_ISA_SIM_RELEASE:+${RISCV_ISA_SIM_RELEASE} }$(git -C /src log -1 --format=%cs) ($(echo "${RISCV_ISA_SIM_COMMIT}" | cut -c1-7))"; } > /opt/riscv-foundation/spike/.tag \
  && rm -rf /build /src
 
-# Fail the build, before anything is published, if the debug module still
-# overlaps a ROM at address 0.
+# Falha o build, antes de publicar qualquer coisa, se o módulo de depuração ainda
+# se sobrepõe a uma ROM no endereço 0.
 RUN out=$(/opt/riscv-foundation/spike/bin/spike --isa=rv32i -m0x0:0x10000 --pc=0 --disable-dtb /dev/null 2>&1 || true) \
  && if echo "$out" | grep -q overlap; then echo "Spike still places its debug module at address 0"; exit 1; fi
 

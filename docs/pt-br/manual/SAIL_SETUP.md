@@ -47,7 +47,7 @@ VERSION=$(git ls-remote --tags --refs https://github.com/riscv/sail-riscv | sed 
           | grep -E '^0\.[0-9]+$' | sort -V | tail -n 1)
 
 if [ "$(cat "$PREFIX/.tag" 2>/dev/null)" = "$VERSION" ]; then
-  echo "Sail is already at $VERSION, nothing to do"
+  echo "O Sail já está em $VERSION, nada a fazer"
   exit 0
 fi
 
@@ -57,7 +57,7 @@ case "$(uname -m)" in
   *) echo "no Sail release for $(uname -m)"; exit 1 ;;
 esac
 
-# GitHub publishes the SHA-256 of each asset of a release
+# o GitHub publica o SHA-256 de cada arquivo de uma release
 sum=$(curl -fsSL "https://api.github.com/repos/riscv/sail-riscv/releases/tags/$VERSION" \
       | jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest')
 curl -fsSL -o /tmp/sail.tar.gz "https://github.com/riscv/sail-riscv/releases/download/$VERSION/$asset"
@@ -69,8 +69,9 @@ rm /tmp/sail.tar.gz
 echo "$VERSION" > "$PREFIX/.tag"
 ```
 
-- A release nomeia os tarballs pela arquitetura da máquina (`x86_64`, `aarch64`), e o GitHub publica o SHA-256 de cada arquivo, que o script confere antes de extrair.
-- O `.tag` é gravado por último: uma execução interrompida deixa a instalação sem `.tag`, então a próxima reinstala em vez de confiar numa instalação incompleta, e uma execução na versão já instalada não faz nada.
+- O tarball é escolhido pela arquitetura da máquina (`x86_64` ou `aarch64`), e o script confere o SHA-256 que o GitHub publica para ele antes de extrair.
+- O `.tag` é gravado por último, e uma execução na versão já instalada não faz nada.
+- A imagem [`base-sail`](../docker/base-sail.md) compila um commit do `riscv/sail-riscv` e instala só o `sail_riscv_sim`; este guia instala a release estável, com `include` e `share`.
 
 Para atualizar, rode de novo o script da seção 2.
 

@@ -51,7 +51,7 @@ PREFIX=/opt/gtkwave
 COMMIT=$(git ls-remote https://github.com/gtkwave/gtkwave refs/heads/lts | cut -f1)
 
 if [ "$(cat "$PREFIX/.tag" 2>/dev/null)" = "$COMMIT" ]; then
-  echo "GTKWave is already at $COMMIT, nothing to do"
+  echo "O GTKWave já está em $COMMIT, nada a fazer"
   exit 0
 fi
 
@@ -68,11 +68,11 @@ make install
 echo "$COMMIT" > "$PREFIX/.tag"
 ```
 
-- `--enable-gtk3` compila a árvore GTK 3, `--disable-tcl` deixa o Tcl de fora, que não é necessário para ver uma forma de onda, e `--disable-mime-update` deixa a base MIME para o sistema.
-- As `CFLAGS` mantêm três diagnósticos de um GCC atual (14 em diante) como avisos, porque o código dessa árvore usa assinaturas de callback que essas versões rejeitam por padrão.
-- Uma janela precisa de uma tela: no Wayland, `libegl1`, `libegl-mesa0`, `libgl1`, `libgl1-mesa-dri`, `adwaita-icon-theme` e `shared-mime-info` são os pacotes de execução; uma instalação de desktop já os tem.
-- O build roda em `/var/tmp`, e não em `/tmp`, que costuma ser um tmpfs pequeno demais para a árvore de build, e o diretório é apagado ao final.
-- O `.tag` é gravado por último: um build interrompido deixa a instalação sem `.tag`, então a próxima execução recompila em vez de confiar numa instalação incompleta, e uma execução na versão já instalada não faz nada.
+- `--enable-gtk3` compila a árvore GTK 3, `--disable-tcl` deixa o Tcl de fora e `--disable-mime-update` deixa a base MIME para o sistema.
+- As `CFLAGS` mantêm como avisos três diagnósticos que o GCC 14 e os seguintes tratam como erro.
+- Os pacotes de execução da janela são `libegl1`, `libegl-mesa0`, `libgl1`, `libgl1-mesa-dri`, `adwaita-icon-theme` e `shared-mime-info`; uma instalação de desktop já os tem.
+- O build roda em `/var/tmp` e o diretório é apagado ao final.
+- O `.tag` é gravado por último, e uma execução na versão já instalada não faz nada.
 
 Para atualizar, rode de novo o script da seção 2.
 

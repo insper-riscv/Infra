@@ -53,7 +53,7 @@ With the configuration `config/sail/sail-rv32-max` of ACT4 and only those two co
 | Labels | `act4.commit`, `act4.version` and `sail-riscv.commit` |
 | Schedule | in the same run as `ci-elf`, right after it: every day, 03:00 UTC, and when `Sail image` finishes |
 
-The ACT4 commit whose dependencies are installed is the latest commit of the `act4` branch of `riscv/riscv-arch-test` on which its `ACT Regression` workflow succeeded, looked up on every run, so the image follows the suite and a new commit makes a new tag. The commit is accepted only if the Sail of the image is the version it requires. When it is not, the run keeps the ACT4 commit of the published `ci-act4` and warns, and it fails if that commit does not match the Sail either. A project that uses ACT4 as a submodule takes the commit from the label `act4.commit`.
+The ACT4 commit whose dependencies are installed is the latest commit of the `act4` branch of `riscv/riscv-arch-test` on which its `ACT Regression` workflow (`regress.yml`) succeeded, looked up on every run (a newer commit still running is waited for up to 5 minutes), so the image follows the suite and a new commit makes a new tag. The commit is accepted only if the Sail of the image is the version it requires. When it is not, the run keeps the ACT4 commit of the published `ci-act4` and warns, and it fails if that commit does not match the Sail either. A project that uses ACT4 as a submodule takes the commit from the label `act4.commit`.
 
 | Manual run field | Meaning |
 | :--- | :--- |
@@ -74,6 +74,7 @@ docker build -f docker/ci/act4/Dockerfile -t ci-act4 \
 | `ELF_IMAGE` | `ci-elf:latest` | the level below |
 | `SAIL_IMAGE` | `base-sail:latest` | where Sail comes from |
 | `ACT4_COMMIT` | none | the `riscv/riscv-arch-test` commit whose dependencies go in |
+| `ACT4_VERSION` | empty | version written in the second line of the `.tag`; empty, the release in the `CHANGELOG.md` of the commit |
 | `BUNDLER_VERSION` | `4.0.23` | the Bundler the `Gemfile.lock` of ACT4 records |
 
 The build ends by checking `ruby --version`, `bundle --version` and `sail_riscv_sim --version`, and that Sail has no missing library.

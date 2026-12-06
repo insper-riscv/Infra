@@ -1,6 +1,6 @@
 # Instalando o ambiente do ACT4
 
-As dependências para rodar a suíte ACT4 (riscv-arch-test, os Architectural Certification Tests): Ruby, Bundler, as gems Ruby do UDB e os pacotes Python de um commit do ACT4. O GCC RISC-V ([GCC_SETUP.md](GCC_SETUP.md)), o `uv` e o Python ([PYTHON_SETUP.md](PYTHON_SETUP.md)) e o Sail ([SAIL_SETUP.md](SAIL_SETUP.md)) são instalados antes. A instalação gera:
+As dependências para rodar a suíte ACT4 (riscv-arch-test, os Architectural Certification Tests), que são o Ruby, o Bundler, as gems Ruby do UDB e os pacotes Python de um commit do ACT4. O GCC RISC-V ([GCC_SETUP.md](GCC_SETUP.md)), o `uv` e o Python ([PYTHON_SETUP.md](PYTHON_SETUP.md)) e o Sail ([SAIL_SETUP.md](SAIL_SETUP.md)) são instalados antes. A instalação gera:
 
 | Componente | Papel |
 | :--- | :--- |
@@ -47,13 +47,12 @@ Rode o script como root (por exemplo com `sudo -i`): ele escreve em `/opt` e, on
 
 ```bash
 set -euo pipefail
-ACT4_COMMIT=<commit of riscv/riscv-arch-test that the project pins>
+ACT4_COMMIT=<commit do riscv/riscv-arch-test que o projeto fixa>
 BUNDLER_VERSION=4.0.23
 
 gem install --no-document bundler -v "$BUNDLER_VERSION"
 
-# fixed directories that any user can write, so a project's own checkout of ACT4 finds the
-# gems and the Python packages and can still add what its commit needs
+# diretórios fixos em que qualquer usuário pode escrever
 cat > /etc/profile.d/act4.sh <<'EOF'
 export BUNDLE_PATH=/opt/act-bundle
 export UV_CACHE_DIR=/opt/act-uv-cache
@@ -74,8 +73,8 @@ git -C "$BUILD_DIR/act4" checkout FETCH_HEAD
 chmod -R a+rwX "$BUNDLE_PATH" "$UV_CACHE_DIR" "$XDG_CACHE_HOME"
 ```
 
-- Defina `ACT4_COMMIT` como o commit do `riscv/riscv-arch-test` que o projeto fixa, para que as dependências instaladas sejam as que esse commit registra.
-- `/etc/profile.d/act4.sh` aponta `BUNDLE_PATH`, `UV_CACHE_DIR` e `XDG_CACHE_HOME` para os três diretórios, em todo shell; os diretórios podem ser escritos por qualquer usuário, então o checkout próprio do ACT4 de um projeto encontra o que foi instalado e ainda pode acrescentar o que o commit dele precisa.
+- Defina `ACT4_COMMIT` como o commit do `riscv/riscv-arch-test` que o projeto fixa.
+- `/etc/profile.d/act4.sh` aponta `BUNDLE_PATH`, `UV_CACHE_DIR` e `XDG_CACHE_HOME` para os três diretórios em todo shell, e qualquer usuário pode escrever neles.
 
 Para atualizar, rode de novo o script da seção 2.
 

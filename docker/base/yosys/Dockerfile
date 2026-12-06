@@ -1,16 +1,16 @@
-# Yosys and SBY built from source, alone: the formal tools that prove properties of
-# the Verilog netlist GHDL synthesizes from the VHDL. The published image holds just the install
-# directory, and the complete image (Dockerfile) copies it from there.
+# Yosys e SBY construídos a partir do código-fonte, sozinhos: as ferramentas formais que provam
+# propriedades do netlist Verilog que o GHDL sintetiza do VHDL. A imagem publicada contém só o diretório
+# de instalação, e a imagem completa (Dockerfile) o copia dali.
 #
-# The two repositories are released in step (Yosys v0.N and sby v0.N), so the image holds one of
-# each with the same version. The commits to build have no default:
+# Os dois repositórios são lançados em passo (Yosys v0.N e sby v0.N), então a imagem tem um de cada
+# com a mesma versão. Os commits a construir não têm valor padrão:
 #
 #   docker build -f docker/base/yosys/Dockerfile -t base-yosys \
-#     --build-arg YOSYS_COMMIT="$(git ls-remote https://github.com/YosysHQ/yosys 'refs/tags/v0.69^{}' | cut -f1)" \
-#     --build-arg SBY_COMMIT="$(git ls-remote https://github.com/YosysHQ/sby 'refs/tags/v0.69^{}' | cut -f1)" .
+#     --build-arg YOSYS_COMMIT="$(git ls-remote https://github.com/YosysHQ/yosys 'refs/tags/v0.70^{}' | cut -f1)" \
+#     --build-arg SBY_COMMIT="$(git ls-remote https://github.com/YosysHQ/sby 'refs/tags/v0.70^{}' | cut -f1)" .
 #
-# The SystemVerilog front-end based on Slang (the largest part of the build) is left out: the
-# properties are read with the built-in `read_verilog -formal -sv`.
+# O front-end SystemVerilog baseado em Slang (a maior parte do build) fica de fora: as
+# propriedades são lidas com o `read_verilog -formal -sv` embutido.
 
 ARG BASE_IMAGE=ubuntu:26.04
 
@@ -23,9 +23,9 @@ ARG SBY_VERSION=
 RUN test -n "${YOSYS_COMMIT}" && test -n "${SBY_COMMIT}" \
  || { echo "pass --build-arg YOSYS_COMMIT=<commit> --build-arg SBY_COMMIT=<commit>"; exit 1; }
 
-# cmake, a C++20 compiler (build-essential), flex and bison build Yosys; readline, libffi, Tcl
-# and zlib are the optional libraries it uses when they are there. python3 runs the build
-# scripts, and python3-click is only for the check at the end of this stage (sby imports it).
+# cmake, um compilador C++20 (build-essential), flex e bison constroem o Yosys; readline, libffi, Tcl
+# e zlib são as bibliotecas opcionais que ele usa quando existem. python3 roda os scripts do build,
+# e python3-click serve só à verificação no fim deste estágio (o sby o importa).
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential cmake git ca-certificates python3 pkg-config gawk bison flex \
@@ -33,8 +33,8 @@ RUN apt-get update \
       python3-click \
  && rm -rf /var/lib/apt/lists/*
 
-# The submodules a build without Slang needs: ABC (logic optimization), symfpu (the floating-point
-# cells) and the three libraries Yosys bundles.
+# Os submódulos de que um build sem Slang precisa: ABC (otimização lógica), symfpu (as células de
+# ponto flutuante) e as três bibliotecas que o Yosys embute.
 RUN git init /yosys \
  && git -C /yosys fetch --depth 1 https://github.com/YosysHQ/yosys "${YOSYS_COMMIT}" \
  && git -C /yosys checkout FETCH_HEAD \
@@ -52,9 +52,10 @@ RUN cd /yosys \
  && { echo "${YOSYS_COMMIT}"; echo "${YOSYS_VERSION:-unknown} $(git -C /yosys log -1 --format=%cs) ($(echo "${YOSYS_COMMIT}" | cut -c1-7))"; } > /opt/yosys/.tag \
  && rm -rf /yosys
 
-# sby is Python: it installs next to Yosys, into the same share/yosys/python3. Its version string comes
-# from `git describe`, which a clone of one commit cannot answer, so it is given: the highest release tag
-# that points at the commit (two releases can share one), or the short commit when there is none.
+# O sby é Python: instala-se ao lado do Yosys, no mesmo share/yosys/python3. A string de versão dele
+# vem do `git describe`, que um clone de um só commit não responde, então ela é informada: a maior tag
+# de release que aponta para o commit (duas releases podem compartilhar um), ou o commit curto quando
+# não há nenhuma.
 RUN git init /sby \
  && git -C /sby fetch --depth 1 https://github.com/YosysHQ/sby "${SBY_COMMIT}" \
  && git -C /sby checkout FETCH_HEAD \
@@ -63,9 +64,9 @@ RUN git init /sby \
  && { echo "${SBY_COMMIT}"; echo "${SBY_VERSION:-unknown} $(git -C /sby log -1 --format=%cs) ($(echo "${SBY_COMMIT}" | cut -c1-7))"; } > /opt/yosys/.sby.tag \
  && rm -rf /sby
 
-# Fail the build, before anything is published, if the two do not work together: a small proof with the
-# abc engine (pdr), which runs inside Yosys and needs no SMT solver. The property has to be one abc can
-# see: with an always true one (a 2-bit counter below 4) the engine finds no output and ends in an error.
+# Falha o build, antes de publicar qualquer coisa, se os dois não funcionam juntos: uma prova pequena com o
+# motor abc (pdr), que roda dentro do Yosys e não precisa de solver SMT. A propriedade tem de ser uma que o abc
+# enxergue: com uma sempre verdadeira (um contador de 2 bits abaixo de 4) o motor não acha saída e termina em erro.
 RUN set -e; d="$(mktemp -d)"; cd "$d"; export PATH=/opt/yosys/bin:$PATH; \
     yosys -V; \
     printf '%s\n' \

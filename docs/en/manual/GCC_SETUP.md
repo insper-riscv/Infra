@@ -24,18 +24,11 @@ cache `/opt/riscv-foundation`, on Debian-like (`apt`) and RHEL-like
 | `gcc-ar`, `gcc-nm`, `gcc-ranlib` | LTO-aware variants of `ar`/`nm`/`ranlib` |
 | `gcov`, `gcov-dump`, `gcov-tool` | Code coverage |
 | `lto-dump` | Inspects LTO information inside an object |
-| `gdb` | Debugger: single-steps, breakpoints, reads registers and memory, against a remote target (simulator or hardware via JTAG/debug module) |
-| `gdb-add-index` | Generates a symbol index for `gdb` to load faster |
-| `gstack` | Prints the stack trace of a running process, via `gdb` |
-| `run` | The only native host binary (not RISC-V) in the list: runs a compiled RISC-V binary under a simulator, relaying picolibc's semihosting I/O |
 | picolibc (`libc.a` + headers) | Bare-metal C library, built for each variant of section 3.1: covers `printf`, `scanf`, `malloc` and `free` without depending on an operating system |
 
 ## 1. Dependencies
 
-The build needs a C/C++ compiler, GNU build tools, the development
-libraries GCC itself uses (GMP, MPFR, MPC), and `meson`, which builds
-picolibc. The toolchain's submodules (binutils, gcc, picolibc, gdb) are
-downloaded in section 2, so `git` and `curl` are also needed.
+The toolchain's submodules (binutils, gcc, picolibc) are downloaded in section 2.
 
 ### 1.1. Debian-like (`apt`)
 
@@ -43,25 +36,15 @@ downloaded in section 2, so `git` and `curl` are also needed.
 sudo apt-get install -y autoconf automake autotools-dev curl python3 \
   libmpc-dev libmpfr-dev libgmp-dev gawk build-essential bison flex texinfo \
   gperf libtool patchutils bc zlib1g-dev libexpat1-dev meson ninja-build git \
-  cmake libglib2.0-dev expect device-tree-compiler libslirp-dev libzstd-dev \
-  libncurses-dev
+  ca-certificates
 ```
 
 Check what is already installed:
 ```bash
 dpkg -s autoconf automake autotools-dev curl python3 libmpc-dev libmpfr-dev \
   libgmp-dev gawk build-essential bison flex texinfo gperf libtool \
-  patchutils bc zlib1g-dev libexpat1-dev meson ninja-build git cmake \
-  libglib2.0-dev expect device-tree-compiler libslirp-dev libzstd-dev \
-  libncurses-dev
+  patchutils bc zlib1g-dev libexpat1-dev meson ninja-build git ca-certificates
 ```
-
-The `expat` package usually shows up as `libexpat-dev` in the
-riscv-gnu-toolchain documentation, but on Debian-based distros the one
-that actually provides that file is `libexpat1-dev` (`libexpat-dev` is
-just a virtual name it provides); `dpkg -s libexpat-dev` will not find the
-package even with it installed, which is why the check above already uses
-the real name.
 
 ### 1.2. RHEL-like (`dnf`/`yum`)
 
@@ -71,13 +54,12 @@ equivalent.
 ```bash
 sudo dnf install -y autoconf automake curl git python3 libmpc-devel \
   mpfr-devel gmp-devel gawk bison flex texinfo patchutils gcc gcc-c++ \
-  zlib-devel expat-devel libslirp-devel ncurses-devel meson ninja-build cmake
+  zlib-devel expat-devel meson ninja-build ca-certificates
 ```
 
 If any `-devel`, `texinfo`, `meson` or `ninja-build` package is not found,
-the repository that holds it is disabled (`ninja-build`, in particular,
-may require EPEL): enable `crb` (RHEL, Rocky, Alma 9) or `powertools` (8)
-and retry:
+enable `crb` (RHEL, Rocky, Alma 9) or `powertools` (8), and EPEL for
+`ninja-build`, and retry:
 ```bash
 sudo dnf config-manager --set-enabled crb   # or powertools
 ```
@@ -86,35 +68,22 @@ Check what is already installed:
 ```bash
 rpm -q autoconf automake curl git python3 libmpc-devel mpfr-devel gmp-devel \
   gawk bison flex texinfo patchutils gcc gcc-c++ zlib-devel expat-devel \
-  libslirp-devel ncurses-devel meson ninja-build cmake
+  meson ninja-build ca-certificates
 ```
 
 ## 2. Create the cache directory and the source
 
-`/opt/riscv-foundation` is a single cache directory, so nobody needs to
-keep their own copy of the large RISC-V toolchains. `/opt` itself is
-standard FHS (Filesystem Hierarchy Standard) for manually installed/add-on
-software, outside the distro's package manager; the `riscv-foundation`
-subfolder name is a suggested convention, adjust it to your machine's
-setup. GCC lives in `/opt/riscv-foundation/riscv32-elf`, and the `.tag`
+`/opt/riscv-foundation` is the shared cache directory of the RISC-V tools; adjust the name to your machine. GCC lives in `/opt/riscv-foundation/riscv32-elf`, and the `.tag`
 file inside it holds the commit hash of the
 [riscv-collab/riscv-gnu-toolchain](https://github.com/riscv-collab/riscv-gnu-toolchain)
-that produced its contents; that is the file that decides whether the
-cache is up to date.
+that produced its contents.
 
-Who creates and maintains this directory changes depending on the
-machine. On a workstation that has the `runner` user (see
-[RUNNER_SETUP.md](../RUNNER_SETUP.md), section 3), the cache is shared by
-the users of the machine and belongs to `runner`, so it can be updated
-without `sudo`. On a test machine, without that
-user, the path is still `/opt/riscv-foundation`, just created and
-maintained a different way (section 2.2).
+On a workstation with the `runner` user (see
+[RUNNER_SETUP.md](../RUNNER_SETUP.md), section 3), follow section 2.1; on a test machine, without that user, follow section 2.2.
 
 ### 2.1. Workstation with a runner
 
-The directory needs to exist owned by `runner:runner` and setgid, so the
-`runner` user and anyone in its group can write to it without `sudo`. On a
-machine that already has the runner configured it already exists;
+The directory belongs to `runner:runner` and has setgid. On a machine that already has the runner configured it already exists;
 otherwise:
 
 ```bash
@@ -125,13 +94,7 @@ sudo chmod 2775 /opt/riscv-foundation
 
 ### 2.2. Test machine, without the `runner` user
 
-Without `runner` to own the directory, and without another concurrent
-process writing to it, the group/setgid scheme from section 2.1 has
-nothing to solve: since it is a global binary, the build always runs via
-`sudo` (never as a regular user), so the owner already comes out
-`root:root` from `mkdir` itself, with no need for `chown`. `755` (owner
-can write, everyone can read and execute) already leaves the installed
-toolchain usable by any user on the machine:
+The build runs via `sudo`, and the directory has owner `root:root` and mode `755`:
 
 ```bash
 sudo mkdir -p /opt/riscv-foundation
@@ -144,12 +107,11 @@ This script and the one in section 3 run as whichever owner was chosen in
 sections 2.1/2.2:
 
 - **Workstation (section 2.1)**: as the `runner` user (or someone in its
-  group), so the cache's owner stays consistent:
+  group):
   ```bash
   sudo -u runner bash -c '<script>'
   ```
-- **Test machine (section 2.2)**: since the directory is owned by `root`,
-  via `sudo`:
+- **Test machine (section 2.2)**: via `sudo`:
   ```bash
   sudo bash -c '<script>'
   ```
@@ -172,13 +134,11 @@ else
   git clone https://github.com/riscv-collab/riscv-gnu-toolchain "$SRC_DIR"
 fi
 git -C "$SRC_DIR" submodule sync --recursive
-git -C "$SRC_DIR" submodule update --init --depth 1 binutils gcc gdb picolibc
+git -C "$SRC_DIR" submodule update --init --depth 1 binutils gcc picolibc
 ```
 
-Only the four submodules used by the build are downloaded, each with
-`--depth 1`, without the full history. The rest (newlib, glibc, musl, llvm,
-qemu, spike, pk, dejagnu, uclibc-ng) are left out. The result takes about
-2.9 GB and stays on disk permanently in `SRC_DIR`.
+Only the three submodules used by the build are downloaded, each with
+`--depth 1`, and they stay on disk in `SRC_DIR`.
 
 ## 3. Build and install into the cache
 
@@ -239,9 +199,9 @@ rm -rf "$CACHE_DIR" && mkdir -p "$CACHE_DIR"
 # patch of libgcc for RV64E, applied once to the source (git apply --check tells if it is already applied)
 git -C "$SRC_DIR/gcc" apply --check "$INFRA_DIR/docker/base/gcc/patches/riscv-rv64e-save-restore.patch" && git -C "$SRC_DIR/gcc" apply "$INFRA_DIR/docker/base/gcc/patches/riscv-rv64e-save-restore.patch" || true
 
-# binutils and GDB, with the Makefile of riscv-gnu-toolchain
+# binutils, with the Makefile of riscv-gnu-toolchain
 "$SRC_DIR/configure" --prefix="$CACHE_DIR" --with-arch=rv32i --with-abi=ilp32 --enable-picolibc
-make -j"$(nproc)" stamps/build-binutils-picolibc stamps/build-gdb-picolibc
+make -j"$(nproc)" stamps/build-binutils-picolibc
 
 # the compiler, and libgcc for every variant
 mkdir gcc && cd gcc
@@ -304,25 +264,22 @@ The script has five stages.
 
 | Stage | What it does |
 | :--- | :--- |
-| binutils and GDB | The Makefile of riscv-gnu-toolchain builds and installs them for the `riscv32-unknown-elf` target; `--with-arch=rv32i` makes it derive that target and the `ilp32` ABI, and without it the default target is RV64GC (`riscv64-unknown-elf-*`) |
-| compiler | `gcc/configure` is run directly, because the picolibc rule of the Makefile disables multilib; `--with-multilib-generator` takes the variants as `<arch>-<abi>--` separated by `;` and implies multilib, and `--with-arch`/`--with-abi` set the default variant |
+| binutils | The Makefile of riscv-gnu-toolchain builds and installs them for the `riscv32-unknown-elf` target; `--with-arch=rv32i` selects that target and the `ilp32` ABI |
+| compiler | `gcc/configure` is run directly; `--with-multilib-generator` takes the variants as `<arch>-<abi>--` separated by `;` and implies multilib, and `--with-arch`/`--with-abi` set the default variant |
 | `libgcc` | Built with the compiler of the previous stage, once for each variant |
 | picolibc | Built by `meson` with that compiler, once for each width; `-Dmultilib-list` picks the variants of the width, and each one becomes a library installed into the sysroot |
 | `libsupc++` and `libstdc++` | Built by `scripts/cxx-libs.sh` with the installed compiler, against picolibc, for the variants of each width, in batches of 12 |
 
-- The build runs out-of-tree from the source, in `/var/tmp`: this allows reconfiguring/rebuilding without
-  dirtying `SRC_DIR`; `/tmp` is often tmpfs, too small for the build tree.
-- `.tag` is written last: an interrupted build leaves the cache without `.tag`, so the next run rebuilds
-  instead of trusting an incomplete cache.
-- The code model `medlow` is the default of the compiler for the RV32 variants, and `--with-specs` adds `-mcmodel=medany` to the RV64 ones (ABIs `lp64*`), which need it above 2 GiB; picolibc and libstdc++ use the same models.
+- The build runs out-of-tree, in `/var/tmp`.
+- `.tag` is written last.
+- The code model `medlow` is the default of the compiler for the RV32 variants, and `--with-specs` adds `-mcmodel=medany` to the RV64 ones (ABIs `lp64*`); picolibc and libstdc++ use the same models.
 
 The build adds the compilation tree, deleted at the end in `/var/tmp`. To adopt a new riscv-gnu-toolchain
 release, run the commands from sections 2.3 and 3.2 again.
 
 ### 3.3. Reduce the size (optional)
 
-The host programs of the install (compiler, linker and the rest) carry their symbols, which are most of its
-size. Removing them takes the install from about 2.3 GB to under 0.5 GB and does not change what the
+This command removes the symbols of the host programs of the install (compiler, linker and the rest), which does not change what the
 toolchain produces:
 
 ```bash

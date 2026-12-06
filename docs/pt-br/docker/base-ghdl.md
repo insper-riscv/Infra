@@ -18,8 +18,9 @@ O backend LLVM roda em `amd64` e `arm64`, ao contrário do `mcode`, que é só x
 | Receita | `docker/base/ghdl/Dockerfile` |
 | Workflow | `GHDL image` |
 | Tags | `<commit>` e `latest` |
-| Rótulos | `ghdl.commit` e `ghdl.version` |
+| Rótulos | `ghdl.commit` e `ghdl.version`, além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
 | Agenda | todo dia, 03:00 UTC |
+| Plataformas | `linux/amd64` e `linux/arm64` |
 
 O workflow usa o commit da release mais recente da série `6.x.y` do GHDL; passar para outra série é editar `SERIES` no workflow. O run agendado constrói só se a imagem para esse commit não existir.
 
@@ -42,6 +43,7 @@ docker build -f docker/base/ghdl/Dockerfile -t base-ghdl \
 | :--- | :--- | :--- |
 | `BASE_IMAGE` | `ubuntu:26.04` | imagem base (multi-arquitetura) |
 | `GHDL_COMMIT` | nenhum | o commit do `ghdl/ghdl` a construir |
+| `GHDL_VERSION` | vazio | a versão da release, na linha 2 do `.tag`; vazio, a versão que o commit declara no `configure` |
 
 ---
 

@@ -1,20 +1,20 @@
 name: GTKWave image
 
-# Builds GTKWave (the 3.3 maintenance branch, GTK 3 tree) alone and publishes it as
-# base-gtkwave, tagged with the gtkwave/gtkwave commit and as latest, for linux/amd64 and linux/arm64.
+# Constrói o GTKWave (a branch de manutenção 3.3, árvore GTK 3), sozinho, e o publica como
+# base-gtkwave, com as tags do commit do gtkwave/gtkwave e `latest`, para linux/amd64 e linux/arm64.
 #
-# - Run by hand to update GTKWave: it builds the commit given, or the head of the upstream's
-#   maintenance branch of the 3.3 line (BRANCH), unless that image already exists. The upstream has
-#   tagged no release since v3.3.116 (2023), while the branch keeps getting fixes, security ones
-#   included, so the branch is what the image follows.
-# - Runs every day (schedule): it takes the head of BRANCH and builds it only if that image does
-#   not exist yet.
-#   A change of Dockerfile or of this workflow does not build by itself, so a recipe
-#   change that is not a new version does not rebuild an image for nothing: the Recipe
-#   changed workflow warns about it, and a run by hand with `force` rebuilds.
+# - Rode à mão para atualizar o GTKWave: constrói o commit informado, ou a ponta da branch de
+#   manutenção do upstream da linha 3.3 (BRANCH), a menos que essa imagem já exista. O upstream
+#   não marca release desde a v3.3.116 (2023), enquanto a branch continua recebendo correções, de segurança
+#   inclusive, então a branch é o que a imagem segue.
+# - Roda todo dia (schedule): pega a ponta de BRANCH e a constrói só se essa imagem
+#   ainda não existe.
+#   Uma mudança no Dockerfile ou neste workflow não constrói por si só, então uma mudança
+#   de receita que não é uma versão nova não reconstrói uma imagem à toa: o workflow Recipe
+#   changed avisa disso, e um run manual com `force` reconstrói.
 #
-# The CI images workflow takes it at its next run (every day at 03:00 UTC), which assembles the
-# Dev tools image with it.
+# O workflow CI images a pega no próximo run dele (todo dia às 03:00 UTC), e monta com ela a
+# imagem Dev tools.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -38,15 +38,14 @@ concurrency:
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-gtkwave
   UPSTREAM: https://github.com/gtkwave/gtkwave
-  LABEL: gtkwave.commit
-  # the upstream branch the image follows: the maintenance line of GTKWave 3.3 (master is the 4.0
-  # pre-alpha); a different line is chosen by editing this line
+  # a branch do upstream que a imagem segue: a linha de manutenção do GTKWave 3.3 (a master é a 4.0
+  # pré-alfa); uma linha diferente se escolhe editando esta linha
   BRANCH: lts
 
 jobs:
   pin:
-    # Only decides what to build: the published image, tagged by commit, is what a later run
-    # checks to skip the build.
+    # Só decide o que construir: a imagem publicada, com tag do commit, é o que um run posterior
+    # confere para pular o build.
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -58,12 +57,12 @@ jobs:
 
     steps:
       - name: Authorize manual run
-        # Only applies to workflow_dispatch: repo write access already gates
-        # who can trigger this, but on a repo shared with people who
-        # shouldn't publish the image, this adds a second check: only
-        # someone who separately knows IMAGE_PUBLISH_SECRET can run it. A
-        # scheduled run skips this: branch protection on main is the gate for
-        # that path instead.
+        # Só vale para workflow_dispatch: o acesso de escrita ao repositório já controla
+        # quem pode disparar isto, mas num repositório compartilhado com pessoas que
+        # não devem publicar a imagem, isto acrescenta uma segunda checagem: só
+        # quem conhece separadamente o IMAGE_PUBLISH_SECRET pode rodá-lo. Um
+        # run agendado pula isto: a proteção da branch main é o portão
+        # desse caminho.
         if: github.event_name == 'workflow_dispatch'
         env:
           CONFIRM: ${{ inputs.confirm }}
@@ -92,7 +91,7 @@ jobs:
           INPUT_FORCE: ${{ inputs.force }}
         run: |
           upstream_commit() {
-            # the head of the branch BRANCH, not of a release tag: there is no tag after v3.3.116
+            # a ponta da branch BRANCH, não de uma tag de release: não há tag depois da v3.3.116
             git ls-remote "$UPSTREAM" "refs/heads/${BRANCH}" | cut -f1
           }
 
@@ -116,8 +115,8 @@ jobs:
           fi
 
   image:
-    # linux/amd64 and linux/arm64, each built on a runner of its own architecture, then one
-    # manifest (build-image.yml).
+    # linux/amd64 e linux/arm64, cada um construído num runner da própria arquitetura, depois um
+    # manifesto (build-image.yml).
     needs: pin
     if: needs.pin.outputs.build == 'true'
     permissions:

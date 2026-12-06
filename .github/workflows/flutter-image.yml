@@ -111,6 +111,11 @@ jobs:
             cd /tmp && flutter create --platforms=linux probe > /dev/null
             cd probe && flutter build linux --release'
 
+      - name: When the image is built
+        if: steps.pin.outputs.build == 'true'
+        id: created
+        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Publish the image
         if: steps.pin.outputs.build == 'true'
         uses: docker/build-push-action@v7.4.0
@@ -128,6 +133,7 @@ jobs:
             org.opencontainers.image.description=The stable Flutter SDK with what builds a GTK desktop application, for linux/amd64.
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.created.outputs.value }}
           tags: |
             ghcr.io/${{ github.repository_owner }}/ci-flutter:latest
             ghcr.io/${{ github.repository_owner }}/ci-flutter:${{ steps.pin.outputs.version }}

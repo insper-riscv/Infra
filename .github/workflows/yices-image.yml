@@ -1,17 +1,17 @@
 name: Yices image
 
-# Builds Yices 2 from source, alone, and publishes it as base-yices for linux/amd64 and
-# linux/arm64, tagged with the commit and as latest.
+# Constrói o Yices 2 a partir do código-fonte, sozinho, e o publica como base-yices para linux/amd64 e
+# linux/arm64, com as tags do commit e `latest`.
 #
-# - Run by hand to update it: it builds the commit given, or the commit of the latest release tag of
-#   the series set in SERIES, unless that image already exists.
-# - Runs every day (schedule): it takes the commit of the latest release tag of the series set in
-#   SERIES and builds it only if that image does not exist yet.
-#   A change of Dockerfile or of this workflow does not build by itself, so a recipe
-#   change that is not a new version does not rebuild an image for nothing: the Recipe
-#   changed workflow warns about it, and a run by hand with `force` rebuilds.
+# - Rode à mão para atualizar: constrói o commit informado, ou o da tag de release mais recente da
+#   série definida em SERIES, a menos que essa imagem já exista.
+# - Roda todo dia (schedule): pega o commit da tag de release mais recente da série definida em
+#   SERIES e o constrói só se essa imagem ainda não existe.
+#   Uma mudança no Dockerfile ou neste workflow não constrói por si só, então uma mudança
+#   de receita que não é uma versão nova não reconstrói uma imagem à toa: o workflow Recipe
+#   changed avisa disso, e um run manual com `force` reconstrói.
 #
-# The CI images workflow then assembles a new image.
+# O workflow CI images então monta uma imagem nova.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -35,14 +35,14 @@ concurrency:
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-yices
   UPSTREAM: https://github.com/SRI-CSL/yices2
-  # the major version the image follows (Yices-2.N.P or yices-2.N.P: the minor and the patch move to the latest
-  # release); a new major is chosen by editing this line
+  # a versão major que a imagem segue (Yices-2.N.P ou yices-2.N.P: a minor e o patch acompanham a
+  # release mais recente); uma nova major se escolhe editando esta linha
   SERIES: "2"
 
 jobs:
   pin:
-    # Only decides what to build: the published image, tagged by commit, is what a later run
-    # checks to skip the build.
+    # Só decide o que construir: a imagem publicada, com tag do commit, é o que um run posterior
+    # confere para pular o build.
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -55,12 +55,12 @@ jobs:
 
     steps:
       - name: Authorize manual run
-        # Only applies to workflow_dispatch: repo write access already gates
-        # who can trigger this, but on a repo shared with people who
-        # shouldn't publish the image, this adds a second check: only
-        # someone who separately knows IMAGE_PUBLISH_SECRET can run it. A
-        # scheduled run skips this: branch protection on main is the gate for
-        # that path instead.
+        # Só vale para workflow_dispatch: o acesso de escrita ao repositório já controla
+        # quem pode disparar isto, mas num repositório compartilhado com pessoas que
+        # não devem publicar a imagem, isto acrescenta uma segunda checagem: só
+        # quem conhece separadamente o IMAGE_PUBLISH_SECRET pode rodá-lo. Um
+        # run agendado pula isto: a proteção da branch main é o portão
+        # desse caminho.
         if: github.event_name == 'workflow_dispatch'
         env:
           CONFIRM: ${{ inputs.confirm }}
@@ -87,16 +87,16 @@ jobs:
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_FORCE: ${{ inputs.force }}
         run: |
-          # the commit a tag points at: an annotated tag has a second line, peeled to the commit
-          # (^{}); a lightweight one is the commit
+          # o commit para o qual uma tag aponta: uma tag anotada tem uma segunda linha, resolvida para o commit
+          # (^{}); uma tag leve é o próprio commit
           tag_commit() {
             git ls-remote "$UPSTREAM" "refs/tags/$1" "refs/tags/$1^{}" | tail -n 1 | cut -f1
           }
-          # the latest stable release tag of the series SERIES (Yices-2.N.P or yices-2.N.P: the
-          # upstream wrote the name with a capital Y up to 2.6.5 and in lower case from 2.7.0), not
-          # of a moving branch, and not of a newer series: moving to the next one is an edit of
-          # SERIES. The sort looks only at the version after the first hyphen, so the case of the
-          # name does not decide which tag is the latest.
+          # a tag de release estável mais recente da série SERIES (Yices-2.N.P ou yices-2.N.P: o
+          # upstream escreveu o nome com Y maiúsculo até a 2.6.5 e em minúsculas a partir da 2.7.0), não
+          # de uma branch em movimento, nem de uma série mais nova: passar para a próxima é editar
+          # SERIES. A ordenação olha só a versão depois do primeiro hífen, então a caixa do
+          # nome não decide qual tag é a mais recente.
           latest_tag() {
             git ls-remote --tags --refs "$UPSTREAM" | sed 's|.*refs/tags/||' \
               | grep -iE "^yices-${SERIES}\.[0-9]+\.[0-9]+$" | sort -t- -k2,2V | tail -n 1
@@ -118,8 +118,8 @@ jobs:
             exit 1
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          # the version of the release whose tag points at the commit (empty for a commit that is not a release),
-          # which the image writes in its .tag
+          # a versão da release cuja tag aponta para o commit (vazia para um commit que não é release),
+          # que a imagem grava no .tag
           . .github/scripts/name-of.sh
           echo "version=$(version_of "$UPSTREAM" "$commit")" >> "$GITHUB_OUTPUT"
 
@@ -132,8 +132,8 @@ jobs:
           fi
 
   image:
-    # linux/amd64 and linux/arm64, each built on a runner of its own architecture, then one
-    # manifest (build-image.yml).
+    # linux/amd64 e linux/arm64, cada um construído num runner da própria arquitetura, depois um
+    # manifesto (build-image.yml).
     needs: pin
     if: needs.pin.outputs.build == 'true'
     permissions:

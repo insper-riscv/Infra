@@ -13,17 +13,17 @@
 
 ### 1.1. Variantes
 
-| Base e ponto flutuante | `-march` de RV32 e de RV64 (cada um sem multiplicação, `_zmmul` e `m`) | `-mabi` de RV32 | `-mabi` de RV64 |
+| Base e ponto flutuante | `-march` de RV32 (cada um sem multiplicação, `_zmmul` e `m`), e os mesmos três com o prefixo `rv64` | `-mabi` de RV32 | `-mabi` de RV64 |
 | :--- | :--- | :--- | :--- |
-| I, sem ponto flutuante | `rv32i`, `rv32i_zmmul`, `rv32im` e os mesmos três com o prefixo `rv64` | `ilp32` | `lp64` |
-| I com F | `rv32if`, `rv32if_zmmul`, `rv32imf` e os mesmos três com o prefixo `rv64` | `ilp32`, `ilp32f` | `lp64`, `lp64f` |
-| I com F e D | `rv32ifd`, `rv32ifd_zmmul`, `rv32imfd` e os mesmos três com o prefixo `rv64` | `ilp32`, `ilp32f`, `ilp32d` | `lp64`, `lp64f`, `lp64d` |
-| E, sem ponto flutuante | `rv32e`, `rv32e_zmmul`, `rv32em` e os mesmos três com o prefixo `rv64` | `ilp32e` | `lp64e` |
-| E com F | `rv32ef`, `rv32ef_zmmul`, `rv32emf` e os mesmos três com o prefixo `rv64` | `ilp32e` | `lp64e` |
+| I, sem ponto flutuante | `rv32i`, `rv32i_zmmul`, `rv32im` | `ilp32` | `lp64` |
+| I com F | `rv32if`, `rv32if_zmmul`, `rv32imf` | `ilp32`, `ilp32f` | `lp64`, `lp64f` |
+| I com F e D | `rv32ifd`, `rv32ifd_zmmul`, `rv32imfd` | `ilp32`, `ilp32f`, `ilp32d` | `lp64`, `lp64f`, `lp64d` |
+| E, sem ponto flutuante | `rv32e`, `rv32e_zmmul`, `rv32em` | `ilp32e` | `lp64e` |
+| E com F | `rv32ef`, `rv32ef_zmmul`, `rv32emf` | `ilp32e` | `lp64e` |
 
 `_zmmul` é multiplicação em hardware e divisão em software, `m` é as duas em hardware, e o nome sem nenhum dos dois tem as duas em software. O RV32E e o RV64E permitem só o ABI `ilp32e` e `lp64e` (soft-float, então `float` passa em registradores inteiros mesmo com F), e esses ABIs não suportam o D, então não há variante E com D. Os ABIs hard-float (`ilp32f`, `ilp32d`, `lp64f` e `lp64d`) existem só para o I. A extensão Q não tem ABI nem em RV32 nem em RV64, então não tem variante.
 
-As 24 combinações de base, multiplicação e ponto flutuante de cada largura são construídas cada uma sem ou com mais três escolhas, o que dá 24 × 2 × 2 × 2 = 192 variantes por largura e 384 no total, com `rv32i/ilp32` como padrão (a raiz do diretório de bibliotecas). O `scripts/gcc-multilib.sh` lista as duas larguras, `--width 32` ou `--width 64` lista uma só, e `--count` imprime quantas variantes a lista tem.
+As 24 combinações de base, multiplicação, ponto flutuante e ABI de cada largura são construídas cada uma sem ou com mais três escolhas, o que dá 24 × 2 × 2 × 2 = 192 variantes por largura e 384 no total, com `rv32i/ilp32` como padrão (a raiz do diretório de bibliotecas). O `scripts/gcc-multilib.sh` lista as duas larguras, `--width 32` ou `--width 64` lista uma só, e `--count` imprime quantas variantes a lista tem.
 
 | Eixo | Escolhas |
 | :--- | :--- |
@@ -39,7 +39,7 @@ O nome de uma variante acrescenta as letras `a` e `c` e o sufixo `_zba_zbb_zbs` 
 
 Como o compilador escolhe entre as variantes está na seção 3 de [base-picolibc.md](base-picolibc.md). A `libgcc` é construída para cada variante. O compilador escreve os nomes das variantes de forma normalizada, que a seção 2.4 desse documento descreve, e `-print-multi-lib` os lista.
 
-O build instala o binutils e o primeiro compilador da configuração da picolibc, e depois constrói a libgcc com ele; o segundo estágio do `riscv-gnu-toolchain`, que refaria o compilador e a libgcc contra a picolibc, não é executado. O `cc1` liga com `libmpc3` e `libmpfr6`, instaladas na `ci-elf`. A imagem não tem biblioteca C nem libstdc++, que vêm da `base-picolibc` (32 bits) e da `base-picolibc-rv64` (64 bits). Os executáveis se chamam `riscv32-unknown-elf-*`, sem conflito com o `gcc` do host.
+O compilador é configurado com `--with-isa-spec=20191213`, e as bibliotecas do alvo são compiladas com `-Os` e o modelo de código `medlow`, com `-mcmodel=medany` acrescentado automaticamente para os ABIs `lp64*`. O build instala o binutils e o primeiro compilador da configuração da picolibc, e depois constrói a libgcc com ele; o segundo estágio do `riscv-gnu-toolchain`, que refaria o compilador e a libgcc contra a picolibc, não é executado. O `cc1` liga com `libmpc3` e `libmpfr6`, instaladas na `ci-elf`. A imagem não tem biblioteca C nem libstdc++, que vêm da `base-picolibc` (32 bits) e da `base-picolibc-rv64` (64 bits). Os executáveis se chamam `riscv32-unknown-elf-*`, sem conflito com o `gcc` do host.
 
 ### 1.2. Patch no libgcc
 
@@ -54,8 +54,9 @@ O build falha com uma mensagem que cita o patch se ele deixar de aplicar. Isso i
 | Receita | `docker/base/gcc/Dockerfile` |
 | Workflow | `GCC image` |
 | Tags | `<commit do GCC>` e `latest` |
-| Rótulos | `riscv-gnu-toolchain.commit` e `riscv-gnu-toolchain.variants` (o número de variantes de biblioteca) |
+| Rótulos | `riscv-gnu-toolchain.commit` e `riscv-gnu-toolchain.variants` (o número de variantes de biblioteca), além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
 | Agenda | todo dia, 03:00 UTC |
+| Plataformas | `linux/amd64` e `linux/arm64` |
 
 O GCC não tem release a seguir, então o run agendado usa o commit mais recente da branch `master` do `riscv-gnu-toolchain` em que o workflow `Build` dele passou, e constrói só se a imagem para esse commit não existe ou existe com outro número de variantes de biblioteca que o da receita. O `Build` do upstream leva horas, então esse commit costuma estar cerca de um dia atrás da ponta, e um commit ainda em execução é pulado, não esperado. Um commit cujo `Build` falhou ou foi cancelado também é pulado. O número de variantes de biblioteca fica num rótulo porque o commit sozinho não o diz: o run compara o rótulo da imagem do commit com o número que a receita constrói, e reconstrói o mesmo commit quando diferem. O `Picolibc image` e o `CI images` seguem, como o `README.md` descreve.
 
@@ -65,7 +66,7 @@ O GCC não tem release a seguir, então o run agendado usa o commit mais recente
 | :--- | :--- |
 | `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit do `riscv-gnu-toolchain`; vazio, o mais recente cujo `Build` do upstream passou |
-| `ignore_ci` | sem `commit`, usa a ponta da branch `master`, qualquer que seja o resultado do CI dela |
+| `ignore_ci` | sem `commit`, usa a ponta da branch padrão, qualquer que seja o resultado do CI dela |
 | `force` | reconstrói e republica mesmo que a imagem desse commit já exista |
 
 ## 4. Construindo localmente
@@ -81,6 +82,8 @@ O build leva de dezenas de minutos a mais de uma hora, conforme a máquina.
 | :--- | :--- | :--- |
 | `BASE_IMAGE` | `ubuntu:26.04` | imagem base (multi-arquitetura) |
 | `RISCV_GNU_TOOLCHAIN_COMMIT` | nenhum | o commit do `riscv-gnu-toolchain` |
+| `RISCV_GNU_TOOLCHAIN_RELEASE` | vazio | a release a que o commit pertence; uma release com nome de data dá a data da linha 2 do `.tag`, e sem ela vale a data do commit |
+| `RISCV_GNU_TOOLCHAIN_GCC_VERSION` | vazio | a versão do GCC da linha 2 do `.tag`; vazio, lê o `BASE-VER` do GCC construído |
 | `MULTILIB` | a lista de `scripts/gcc-multilib.sh` (as 384 variantes) | as variantes, no formato da opção `--with-multilib-generator` do GCC |
 
 ---

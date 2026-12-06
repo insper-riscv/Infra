@@ -22,7 +22,7 @@ The commands were run on Ubuntu 26.04.
 ```bash
 sudo apt-get install -y build-essential cmake git ca-certificates python3 pkg-config gawk \
   bison flex libreadline-dev libffi-dev libfl-dev tcl-dev zlib1g-dev python3-click \
-  autoconf gperf libgmp-dev libmpfr-dev meson ninja-build curl wget m4
+  autoconf gperf libgmp-dev libmpfr-dev meson ninja-build
 ```
 
 ### 1.2. RHEL-like (`dnf`/`yum`)
@@ -41,7 +41,7 @@ On RHEL itself, `epel-release` is not in the base repositories: enable EPEL as d
 ```bash
 sudo dnf install -y gcc gcc-c++ make cmake git ca-certificates python3 pkgconf-pkg-config \
   gawk bison flex flex-devel readline-devel libffi-devel tcl-devel zlib-devel python3-click \
-  autoconf gperf gmp-devel mpfr-devel meson ninja-build curl wget m4
+  autoconf gperf gmp-devel mpfr-devel meson ninja-build
 ```
 
 ## 2. Build and install
@@ -102,10 +102,10 @@ echo "$TAG" > "$PREFIX/.tag"
 
 - `-DYOSYS_WITHOUT_SLANG=ON` leaves out the SystemVerilog front end based on Slang, the largest part of the build; the properties are read with the built-in `read_verilog -formal -sv`.
 - `-DYOSYS_USE_BUNDLED_LIBS=ON` uses the libraries Yosys carries as submodules (`cxxopts`, `fmt`, `tomlplusplus`), and `abc` and `symfpu` are the other submodules a build without Slang needs.
-- `sby` is Python and installs next to Yosys; `python3-click` is the library it imports, and `YOSYS_RELEASE_VERSION` gives it the version string a clone without history cannot compute.
+- `sby` is Python and installs next to Yosys; `python3-click` is the library it imports, and `YOSYS_RELEASE_VERSION` sets its version string.
 - The solvers that `sby` runs (`yices-smt2` and `bitwuzla`) are built from the latest release of each series and installed in `$PREFIX`, next to Yosys; `sby` calls them through the `PATH`.
-- The build runs in `/var/tmp`, not in `/tmp`, which is often a tmpfs too small for the build tree, and the directory is deleted at the end.
-- `.tag` is written last: an interrupted build leaves the install without `.tag`, so the next run rebuilds instead of trusting an incomplete install, and a run at the version already installed does nothing.
+- The build runs in `/var/tmp` and the directory is deleted at the end.
+- `.tag` is written last, and a run at the version already installed does nothing.
 
 To update, run the script of section 2 again. `.tag` records only the Yosys release; to get new solvers at the same release, delete `/opt/yosys/.tag` first.
 

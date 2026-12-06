@@ -35,7 +35,7 @@ Every image is published to `ghcr.io/insper-riscv` for `linux/amd64` and `linux/
 | Path | Content |
 | :--- | :--- |
 | `docker/` | the recipe (`Dockerfile`) of each image, in `base/` for the tools, `ci/` for the levels and `dev-tools/` |
-| `.github/workflows/` | one workflow per image, the shared build, `Tools watch`, the warning about changed recipes, the check of the tree and the cleanup of old versions |
+| `.github/workflows/` | one workflow per base image and `Flutter image`, `CI images` for the four levels (`ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools`), the shared build, `Tools watch`, the warning about changed recipes, the check of the tree and the cleanup of old versions |
 | `.github/scripts/` | the choice of the latest upstream commit whose CI passed, with its test, the version names and the summary of the runs |
 | `scripts/` | the list of GCC variants, the build of the C++ libraries and the cleanup of old versions of the packages |
 | `docs/` | the guides, in `en/` and `pt-br/` |

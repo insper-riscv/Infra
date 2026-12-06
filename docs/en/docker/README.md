@@ -1,14 +1,17 @@
 # Docker images: overview
 
-The project's Docker images hold what the RISC-V test flow needs. There are three kinds.
+🌐 [Português](../../pt-br/docker/README.md) · [English](../../en/docker/README.md)
+
+The project's Docker images hold what the RISC-V test flow needs. There are four kinds.
 
 | Kind | Name | What it is |
 | :--- | :--- | :--- |
 | Base | `base-*` | one tool per image (GHDL, Yosys with SBY, the SMT solvers Yices and Bitwuzla, the GCC, picolibc, Spike, Sail, GTKWave) and nothing else; they exist to be copied from |
 | CI | `ci-*` | the images a project's CI runs in; each is the one before it plus more tools, in levels |
 | Final | `dev_tools` | the last level, for the Dev Container |
+| Standalone | `ci-flutter` | Flutter for GTK applications, for the PlatformApp CI, outside the chain of levels |
 
-The `Dockerfile`s are in the `docker` folder of this repository (`base/`, `ci/` and `dev-tools/`), and one workflow per image publishes them to the GitHub Container Registry, under `ghcr.io/<organization>/`. Every image is published for `linux/amd64` and `linux/arm64`, with the same versions of the same tools; GHDL has the LLVM backend on both, so a simulation behaves the same on a PC and on an ARM machine such as a Mac.
+The `Dockerfile`s are in the `docker` folder of this repository (`base/`, `ci/` and `dev-tools/`), and one workflow per base image and for `ci-flutter`, plus a single one (`CI images`) for the four assembled images, publishes them to the GitHub Container Registry, under `ghcr.io/<organization>/`. Every image is published for `linux/amd64` and `linux/arm64`, except `ci-flutter` (`linux/amd64` only), with the same versions of the same tools; GHDL has the LLVM backend on both, so a simulation behaves the same on a PC and on an ARM machine such as a Mac.
 
 ## 1. The levels
 
@@ -57,7 +60,6 @@ The base images, one per tool:
 | `base-spike` | `/opt/riscv-foundation/spike` | [base-spike.md](base-spike.md) |
 | `base-sail` | `/opt/riscv-foundation/sail` | [base-sail.md](base-sail.md) |
 | `base-gtkwave` | `/opt/gtkwave` | [base-gtkwave.md](base-gtkwave.md) |
-| `ci-flutter` | `/opt/flutter` (Flutter for GTK applications, outside the chain of levels) | [ci-flutter.md](ci-flutter.md) |
 
 A base image has no file system besides its install directory, so it cannot be run.
 
@@ -66,7 +68,8 @@ A base image has no file system besides its install directory, so it cannot be r
 | Image | Tags |
 | :--- | :--- |
 | `base-*` | the commit (or version) of the tool, and `latest`; the exact format is in each image's file |
-| `ci-*` and `dev_tools` | `latest`, `sha-<Infra commit>` and a combination tag that names everything in the image |
+| `ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools` | `latest`, `sha-<Infra commit>` and a combination tag that names everything in the image |
+| `ci-flutter` | the Flutter version and `latest` |
 
 The combination tag of a level names the start of the digest of the image below it and the components it adds. A component is named by its version when a release tag points at its commit (`6.0.0` for GHDL, `0.70` for Yosys, `2026.10.29` for the GCC when its commit is a dated release), and by the first 7 characters of its commit when none does (Spike, Sail, GTKWave and ACT4 follow a branch). A tag has at most 128 characters. Any change at any lower level therefore makes a new combination.
 
@@ -111,10 +114,12 @@ Each base image has a workflow that runs every day (UTC) with no field to fill i
 | `GCC image` | every day, 03:00 | the latest commit of `riscv-gnu-toolchain` whose `Build` succeeded |
 | `Sail image` | every day, 03:00 | the latest commit of the Sail `master` whose upstream `ci.yml` passed |
 | `CI images` | every day, 03:00, when `GHDL image`, `Yosys image`, `Yices image`, `Bitwuzla image`, `GCC image`, `Picolibc image`, `Spike image` or `Sail image` finishes, and when `Tools watch` sees a new release of Tools | the latest `uv` of series 0, Tools, the GHDL plugin, the static analysis tools, the eight bases above, GTKWave, and the image of the level below at each level |
+| `Flutter image` | every day, 03:20 | the latest stable release of Flutter |
+| `Tools watch` | every 20 minutes | the latest `vX.Y.Z` release of Tools, compared with the `tools.commit` label of `ci-vhdl:latest`; if they differ, it dispatches `CI images` with `from_level` set to `vhdl`. It does not dispatch while a `CI images` run is queued or running, nor for three hours after a failed run |
 
 A run builds **only if the image for that version does not exist yet**; when nothing changed it ends in seconds with a notice.
 
-The components that follow a commit instead of a release (`GCC image`, `Spike image` and `Sail image`) choose the newest commit on which the upstream workflows they require succeeded. The summary of their run shows, for the commit it looked at, the upstream workflows required, the commits examined with the date and the result of each (`green`, `failed`, `pending` or `none`), and the commit chosen. `Spike image` requires `continuous-integration.yml` (Continuous Integration) and `debug-smoke.yml` (Debug Quick Test) of the upstream.
+The components that follow a commit instead of a release (`GCC image`, `Spike image`, `Sail image` and, in `CI images`, ACT4) choose the newest commit on which the upstream workflows they require succeeded. The summary of their run shows, for the commit it looked at, the upstream workflows required, the commits examined with the date and the result of each (`green`, `failed`, `pending` or `none`), and the commit chosen. `Spike image` requires `continuous-integration.yml` (Continuous Integration) and `debug-smoke.yml` (Debug Quick Test) of the upstream, and waits up to 60 minutes for a newer commit that is still running. `Sail image` and ACT4 (which requires `regress.yml`, ACT Regression, of the `act4` branch) wait up to 5 minutes, and `GCC image` does not wait.
 
 The rules that hold for the assembled images (`ci-*` and `dev_tools`), which `CI images` applies at each level:
 

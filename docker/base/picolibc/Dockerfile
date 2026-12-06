@@ -1,39 +1,39 @@
-# picolibc and the C++ libraries (libsupc++ and libstdc++) for the RISC-V GCC of
-# docker/base/gcc/Dockerfile, for the library variants of one width (WIDTH 32 or 64), alone. The
-# published image holds just the files picolibc and libstdc++ install into that GCC's sysroot; ci-elf
-# copies the images of both widths over the GCC's prefix. They are compiled with the GCC of base-gcc,
-# so the image carries the commit of that GCC. See docs/en/docker/base-picolibc.md.
+# picolibc e as bibliotecas C++ (libsupc++ e libstdc++) para o GCC RISC-V de
+# docker/base/gcc/Dockerfile, para as variantes de biblioteca de uma largura (WIDTH 32 ou 64), sozinhas. A
+# imagem publicada contém só os arquivos que a picolibc e a libstdc++ instalam no sysroot desse GCC; a ci-elf
+# copia as imagens das duas larguras sobre o prefixo do GCC. Elas são compiladas com o GCC da base-gcc,
+# então a imagem leva o commit desse GCC. Veja docs/pt-br/docker/base-picolibc.md.
 #
 #   docker build -f docker/base/picolibc/Dockerfile -t base-picolibc \
 #     --build-arg GCC_IMAGE=base-gcc --build-arg WIDTH=32 \
 #     --build-arg PICOLIBC_COMMIT="$(git ls-remote https://github.com/picolibc/picolibc 'refs/tags/1.8.12^{}' | cut -f1)" \
 #     --build-arg GCC_COMMIT=<the riscv-gnu-toolchain.commit label of base-gcc> .
 #
-# WIDTH=64 builds base-picolibc-rv64 from the same recipe.
+# WIDTH=64 constrói a base-picolibc-rv64 a partir da mesma receita.
 #
-# The result is identical for every platform (see scripts/cxx-libs.sh, which makes the archives
-# deterministic), so one build serves linux/amd64 and linux/arm64: add --platform linux/amd64,linux/arm64.
+# O resultado é idêntico em toda plataforma (veja scripts/cxx-libs.sh, que torna os arquivos .a
+# determinísticos), então um build serve linux/amd64 e linux/arm64: acrescente --platform linux/amd64,linux/arm64.
 
 ARG BASE_IMAGE=ubuntu:26.04
 ARG GCC_IMAGE=ghcr.io/insper-riscv/base-gcc:latest
 
-# Both stages run on the architecture of the builder (BUILDPLATFORM), never under emulation: picolibc
-# and libstdc++ are libraries of the RISC-V target, so their content does not depend on the host
-# architecture. The final stage only copies the files, and buildx assembles it for linux/amd64 and
-# linux/arm64 without running anything.
+# Os dois estágios rodam na arquitetura do construtor (BUILDPLATFORM), nunca sob emulação: a picolibc
+# e a libstdc++ são bibliotecas do alvo RISC-V, então o conteúdo delas não depende da arquitetura do
+# host. O estágio final só copia os arquivos, e o buildx o monta para linux/amd64 e
+# linux/arm64 sem executar nada.
 FROM --platform=$BUILDPLATFORM ${GCC_IMAGE} AS gcc
 
 FROM --platform=$BUILDPLATFORM ${BASE_IMAGE} AS build
 ARG PICOLIBC_COMMIT
-# The riscv-gnu-toolchain commit of the GCC: its gcc source builds the C++ libraries.
+# O commit do riscv-gnu-toolchain do GCC: o fonte gcc dele constrói as bibliotecas C++.
 ARG GCC_COMMIT
-# 32 or 64: which variants of the GCC this image builds (rv32 and the root of the library directory,
-# or rv64).
+# 32 ou 64: quais variantes do GCC esta imagem constrói (rv32 e a raiz do diretório de bibliotecas,
+# ou rv64).
 ARG WIDTH=32
-# How many variants of libstdc++ are built before the build tree is deleted (about 0.65 GB each).
+# Quantas variantes da libstdc++ são construídas antes de a árvore de construção ser apagada (cerca de 0,65 GB cada).
 ARG CXX_BATCH=12
-# How many batches are built at the same time: a number, or auto for one for every 7 cores of the
-# builder (4 cores build one at a time; 28 cores build four, each with make -j7).
+# Quantos lotes são construídos ao mesmo tempo: um número, ou auto para um a cada 7 núcleos do
+# construtor (4 núcleos constroem um por vez; 28 núcleos constroem quatro, cada um com make -j7).
 ARG CXX_JOBS=auto
 
 RUN test -n "${PICOLIBC_COMMIT}" \
@@ -42,9 +42,9 @@ RUN test -n "${GCC_COMMIT}" \
  || { echo "pass --build-arg GCC_COMMIT=<commit>"; exit 1; }
 RUN case "${WIDTH}" in 32|64) ;; *) echo "WIDTH must be 32 or 64"; exit 1 ;; esac
 
-# meson and ninja build picolibc, with a host C compiler that meson looks for even in a cross build;
-# libmpc3 and libmpfr6 are what cc1 of the RISC-V GCC links against; the rest is what configuring
-# the target libraries of the GCC source asks of the host.
+# meson e ninja constroem a picolibc, com um compilador C do host que o meson procura até num build cruzado;
+# libmpc3 e libmpfr6 são o que o cc1 do GCC RISC-V liga; o resto é o que a configuração
+# das bibliotecas do alvo no fonte do GCC pede ao host.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates git python3 meson ninja-build build-essential libmpc-dev libmpfr-dev libgmp-dev \
@@ -57,22 +57,22 @@ RUN git init /src \
  && git -C /src fetch --depth 1 https://github.com/picolibc/picolibc "${PICOLIBC_COMMIT}" \
  && git -C /src checkout FETCH_HEAD
 
-# picolibc tests the macro of the RV32E base (__riscv_32e) where it also has to test the RV64E one
-# (__riscv_64e): the crt0 of the semihost build saves 32 registers, and rv64e does not assemble. The
-# patch adds the macro of RV64E to those tests. If it stops applying, picolibc changed those lines:
-# check whether it already handles RV64E and remove the patch.
+# A picolibc testa o macro da base RV32E (__riscv_32e) onde também precisa testar o da RV64E
+# (__riscv_64e): o crt0 do build semihost salva 32 registradores, e rv64e não monta. O
+# patch acrescenta o macro da RV64E a esses testes. Se ele deixar de aplicar, a picolibc mudou essas linhas:
+# confira se ela já trata a RV64E e remova o patch.
 COPY docker/base/picolibc/patches/riscv-rv64e-macros.patch /tmp/riscv-rv64e-macros.patch
 RUN git -C /src apply --check /tmp/riscv-rv64e-macros.patch \
  || { echo "docker/base/picolibc/patches/riscv-rv64e-macros.patch no longer applies to picolibc: check if it already handles RV64E and remove the patch"; exit 1; } \
  && git -C /src apply /tmp/riscv-rv64e-macros.patch \
  && rm /tmp/riscv-rv64e-macros.patch
 
-# The cross file and the options of riscv-gnu-toolchain's picolibc rule: the code model of the GCC
-# (medlow), picolibc's own -msave-restore and -fno-common, minimum size, and a sysroot install
-# into riscv32-unknown-elf. DESTDIR keeps the result apart from the GCC's files. picolibc has no
-# option that selects a width, so multilib-list names the variants of the GCC that belong to it: the
-# root and rv32 for width 32, rv64 for width 64. The headers are installed once, by the first
-# variant it builds.
+# O arquivo cross e as opções da regra de picolibc do riscv-gnu-toolchain: o modelo de código do GCC
+# (medlow), o -msave-restore e o -fno-common da própria picolibc, tamanho mínimo, e uma instalação no sysroot
+# de riscv32-unknown-elf. DESTDIR mantém o resultado separado dos arquivos do GCC. A picolibc não tem
+# opção que selecione uma largura, então multilib-list nomeia as variantes do GCC que pertencem a ela: a
+# raiz e rv32 para a largura 32, rv64 para a largura 64. Os cabeçalhos são instalados uma vez, pela primeira
+# variante que ela constrói.
 RUN set -e; \
     prefix=/opt/riscv-foundation/riscv32-elf; tuple=riscv32-unknown-elf; tool=$prefix/bin/$tuple; \
     if [ "${WIDTH}" = 32 ]; then pick='^(\.|rv32)'; else pick='^rv64'; fi; \
@@ -110,9 +110,9 @@ RUN set -e; \
     DESTDIR=/out ninja -C /build/out install; \
     echo "${PICOLIBC_COMMIT}" > /out$prefix/.picolibc.tag
 
-# Fail the build, before anything is published, if the GCC cannot use what was built: for each
-# variant of the width a program compiles against it with picolibc.specs and has libc.a. The result
-# is copied into the GCC's prefix, where the C++ libraries are built against it.
+# Falha o build, antes de publicar qualquer coisa, se o GCC não consegue usar o que foi construído: para cada
+# variante da largura, um programa compila contra ela com picolibc.specs e existe o libc.a. O resultado
+# é copiado para o prefixo do GCC, onde as bibliotecas C++ são construídas contra ele.
 RUN set -e; d="$(mktemp -d)"; cd "$d"; \
     cp -r /out/opt/riscv-foundation/riscv32-elf/. /opt/riscv-foundation/riscv32-elf/; \
     export PATH=/opt/riscv-foundation/riscv32-elf/bin:$PATH; \
@@ -127,10 +127,10 @@ RUN set -e; d="$(mktemp -d)"; cd "$d"; \
     grep -h "__PICOLIBC_VERSION__" /opt/riscv-foundation/riscv32-elf/riscv32-unknown-elf/include/picolibc.h | head -n 1; \
     cd /; rm -rf "$d"
 
-# The C++ libraries: the gcc source of the commit of the GCC (a shallow clone of just that submodule),
-# which must be the version of the installed compiler, then libsupc++ and libstdc++ for each variant
-# of the width, in batches (scripts/cxx-libs.sh). The headers go to the sysroot, and a variant
-# without the library does not compile C++.
+# As bibliotecas C++: o fonte gcc do commit do GCC (um clone raso só desse submódulo),
+# que tem de ser a versão do compilador instalado, depois libsupc++ e libstdc++ para cada variante
+# da largura, em lotes (scripts/cxx-libs.sh). Os cabeçalhos vão para o sysroot, e uma variante
+# sem a biblioteca não compila C++.
 COPY scripts/cxx-libs.sh /usr/local/bin/cxx-libs.sh
 RUN set -e; \
     git init /gcc-src; \
@@ -142,9 +142,9 @@ RUN set -e; \
     bash /usr/local/bin/cxx-libs.sh "${WIDTH}" /gcc-src/gcc /opt/riscv-foundation/riscv32-elf /out "${CXX_BATCH}" "${CXX_JOBS}"; \
     rm -rf /gcc-src
 
-# Fail the build if a variant of the width lacks libstdc++, libsupc++ or a C++ header set, or if a
-# C++ program with a container, an exception and a global constructor does not compile for it; then
-# write the tag, with the picolibc version and the number of variants.
+# Falha o build se uma variante da largura não tem libstdc++, libsupc++ ou um conjunto de cabeçalhos C++, ou se um
+# programa C++ com um contêiner, uma exceção e um construtor global não compila para ela; depois
+# escreve a tag, com a versão da picolibc e o número de variantes.
 RUN set -e; d="$(mktemp -d)"; cd "$d"; \
     cp -r /out/opt/riscv-foundation/riscv32-elf/. /opt/riscv-foundation/riscv32-elf/; \
     export PATH=/opt/riscv-foundation/riscv32-elf/bin:$PATH; \
