@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints the commit of an upstream repository to build: the latest commit of its branch on which the
-# upstream workflows we depend on succeeded. The projects that use it (Spike, the RISC-V GCC) have no
-# recent release and their branch moves every day, so the image takes a commit their own CI vouches
+# upstream workflows we depend on succeeded. The projects that use it (Spike, the RISC-V GCC, Sail and
+# ACT4) have no recent release and their branch moves every day, so the image takes a commit their own CI vouches
 # for.
 #
 # For each recent commit, newest first, every workflow in REQUIRED_WORKFLOWS is looked up on that

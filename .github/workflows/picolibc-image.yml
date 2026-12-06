@@ -1,25 +1,25 @@
 name: Picolibc image
 
-# Builds picolibc and the C++ libraries (libsupc++ and libstdc++) for the RISC-V GCC of the GCC image
-# (every variant of that GCC), alone, once for each width: base-picolibc has the RV32 variants and
-# base-picolibc-rv64 the RV64 ones. Each is published for linux/amd64 and linux/arm64, tagged with
-# the picolibc commit and the commit of the GCC it was compiled with, and as latest.
+# Constrói a picolibc e as bibliotecas C++ (libsupc++ e libstdc++) para o GCC RISC-V da imagem GCC
+# (toda variante desse GCC), sozinhas, uma vez para cada largura: a base-picolibc tem as variantes RV32 e a
+# base-picolibc-rv64 as RV64. Cada uma é publicada para linux/amd64 e linux/arm64, com as tags do
+# commit da picolibc e do commit do GCC com que foi compilada, e `latest`.
 #
-# picolibc is compiled by the cross compiler, so it is built with the GCC of the latest GCC image.
-# The GCC image does not depend on this one, so a new GCC makes a new picolibc build and a new
-# picolibc never makes a new GCC build.
+# A picolibc é compilada pelo cross compiler, então é construída com o GCC da imagem GCC mais recente.
+# A imagem GCC não depende desta, então um GCC novo gera um build novo da picolibc e uma
+# picolibc nova nunca gera um build novo do GCC.
 #
-# - Run by hand to update picolibc: it builds the commit given, or the commit of the latest release
-#   tag of the series set in SERIES (1.x.y), with the GCC the latest GCC image holds, unless that
-#   image already exists.
-# - Runs every day (schedule) and when the GCC image workflow finishes: it takes the commit of the
-#   latest release tag of the series set in SERIES and builds it only if the image for it and for
-#   the latest GCC does not exist yet. The schedule waits for a GCC image run that is going.
-#   A change of Dockerfile or of this workflow does not build by itself, so a recipe
-#   change that is not a new version does not rebuild an image for nothing: the Recipe
-#   changed workflow warns about it, and a run by hand with `force` rebuilds.
+# - Rode à mão para atualizar a picolibc: constrói o commit informado, ou o da tag de release mais recente
+#   da série definida em SERIES (1.x.y), com o GCC que a imagem GCC mais recente tem, a menos que essa
+#   imagem já exista.
+# - Roda todo dia (schedule) e quando o workflow GCC image termina: pega o commit da
+#   tag de release mais recente da série definida em SERIES e o constrói só se a imagem dele e do
+#   GCC mais recente ainda não existe. O run agendado espera um run da GCC image que esteja em andamento.
+#   Uma mudança no Dockerfile ou neste workflow não constrói por si só, então uma mudança
+#   de receita que não é uma versão nova não reconstrói uma imagem à toa: o workflow Recipe
+#   changed avisa disso, e um run manual com `force` reconstrói.
 #
-# The CI images workflow then assembles a new image.
+# O workflow CI images então monta uma imagem nova.
 on:
   schedule:
     - cron: "10 3 * * *"
@@ -49,14 +49,14 @@ env:
   IMAGE_RV64: ghcr.io/${{ github.repository_owner }}/base-picolibc-rv64
   GCC_IMAGE: ghcr.io/${{ github.repository_owner }}/base-gcc
   UPSTREAM: https://github.com/picolibc/picolibc
-  # the major version of picolibc the image follows (1.x.y: the minor and the patch move to the
-  # latest release); a new major is chosen by editing this line
+  # a versão major da picolibc que a imagem segue (1.x.y: a minor e o patch acompanham a
+  # release mais recente); uma nova major se escolhe editando esta linha
   SERIES: "1"
 
 jobs:
   pin:
-    # Only decides what to build: the published image, tagged by the two commits, is what a later
-    # run checks to skip the build.
+    # Só decide o que construir: a imagem publicada, com tag dos dois commits, é o que um run
+    # posterior confere para pular o build.
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -73,12 +73,12 @@ jobs:
 
     steps:
       - name: Authorize manual run
-        # Only applies to workflow_dispatch: repo write access already gates
-        # who can trigger this, but on a repo shared with people who
-        # shouldn't publish the image, this adds a second check: only
-        # someone who separately knows IMAGE_PUBLISH_SECRET can run it. A
-        # scheduled run skips this: branch protection on main is the gate for
-        # that path instead, and a workflow_run follows a run that was already authorized.
+        # Só vale para workflow_dispatch: o acesso de escrita ao repositório já controla
+        # quem pode disparar isto, mas num repositório compartilhado com pessoas que
+        # não devem publicar a imagem, isto acrescenta uma segunda checagem: só
+        # quem conhece separadamente o IMAGE_PUBLISH_SECRET pode rodá-lo. Um
+        # run agendado pula isto: a proteção da branch main é o portão
+        # desse caminho, e um workflow_run segue um run que já foi autorizado.
         if: github.event_name == 'workflow_dispatch'
         env:
           CONFIRM: ${{ inputs.confirm }}
@@ -100,9 +100,9 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Wait for a GCC image run that is going
-        # picolibc is compiled with the latest GCC image. While one is being built a scheduled run
-        # would use the old one, and the end of the GCC run triggers this workflow again with the
-        # new one. A manual run never defers.
+        # a picolibc é compilada com a imagem GCC mais recente. Enquanto uma está sendo construída, um run agendado
+        # usaria a antiga, e o fim do run do GCC dispara este workflow de novo com a
+        # nova. Um run manual nunca adia.
         id: defer
         if: github.event_name == 'schedule'
         env:
@@ -131,8 +131,8 @@ jobs:
             docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
               | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true
           }
-          # the commit of the latest stable release tag of the series SERIES (1.x.y), not of a
-          # moving branch, and not of a newer series: moving to the next one is an edit of SERIES
+          # o commit da tag de release estável mais recente da série SERIES (1.x.y), não de uma
+          # branch em movimento, nem de uma série mais nova: passar para a próxima é editar SERIES
           upstream_commit() {
             tag=$(git ls-remote --tags --refs "$UPSTREAM" "${SERIES}.*" | sed 's|.*refs/tags/||' \
                   | grep -E "^${SERIES}\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1)
@@ -140,11 +140,11 @@ jobs:
               echo "::error::no release tag of the series ${SERIES} in $UPSTREAM" >&2
               return 1
             fi
-            # an annotated tag has a second line, peeled to the commit (^{}); a lightweight one is the commit
+            # uma tag anotada tem uma segunda linha, resolvida para o commit (^{}); uma tag leve é o próprio commit
             git ls-remote "$UPSTREAM" "refs/tags/${tag}" "refs/tags/${tag}^{}" | tail -n 1 | cut -f1
           }
 
-          # the GCC that compiles it: the latest GCC image, by the tag that holds its commit
+          # o GCC que a compila: a imagem GCC mais recente, pela tag que guarda o commit dela
           gcc=$(label "$GCC_IMAGE:latest" riscv-gnu-toolchain.commit)
           if [ -z "$gcc" ]; then
             if [ "$EVENT" = "workflow_dispatch" ]; then
@@ -156,7 +156,7 @@ jobs:
             exit 0
           fi
           gcc_image="$GCC_IMAGE:$gcc"
-          # the number of library variants of that GCC (empty for an image published before it was recorded)
+          # o número de variantes de biblioteca desse GCC (vazio para uma imagem publicada antes de ele ser registrado)
           gcc_variants=$(label "$GCC_IMAGE:latest" riscv-gnu-toolchain.variants)
           {
             echo "gcc=$gcc"
@@ -175,10 +175,10 @@ jobs:
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
-          # The tag has the two commits only, so a GCC rebuilt with the same commit and another number
-          # of variants would find the image of this tag and build nothing. The image records the
-          # number of variants of the GCC it was compiled with, and a different one rebuilds it.
-          # Both widths are checked, and either one missing builds both.
+          # A tag tem só os dois commits, então um GCC reconstruído com o mesmo commit e outro número
+          # de variantes acharia a imagem desta tag e não construiria nada. A imagem registra o
+          # número de variantes do GCC com que foi compilada, e um número diferente a reconstrói.
+          # As duas larguras são conferidas, e a falta de qualquer uma constrói as duas.
           published_variants=$(label "$IMAGE:$commit-$gcc" riscv-gnu-toolchain.variants)
           published_variants_rv64=$(label "$IMAGE_RV64:$commit-$gcc" riscv-gnu-toolchain.variants)
           if [ "$force" != "true" ] && docker buildx imagetools inspect "$IMAGE:$commit-$gcc" > /dev/null 2>&1 \
@@ -194,22 +194,22 @@ jobs:
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
 
-  # picolibc and libstdc++ are libraries of the RISC-V target, so what is built does not depend on
-  # the architecture of the machine that builds it. Each width is then built once, on amd64, in a
-  # single build-push-action that publishes linux/amd64 and linux/arm64 together: the Dockerfile
-  # compiles on the builder (BUILDPLATFORM) and the final stage only copies the files, so nothing runs
-  # under emulation and no separate manifest job is needed. The two widths are independent jobs, so
-  # they run on different machines (one `build` runner each) at the same time.
+  # A picolibc e a libstdc++ são bibliotecas do alvo RISC-V, então o que é construído não depende da
+  # arquitetura da máquina que o constrói. Cada largura é então construída uma vez, em amd64, num
+  # único build-push-action que publica linux/amd64 e linux/arm64 juntos: o Dockerfile
+  # compila no construtor (BUILDPLATFORM) e o estágio final só copia os arquivos, então nada roda
+  # sob emulação e não é preciso um job de manifesto à parte. As duas larguras são jobs independentes, então
+  # rodam em máquinas diferentes (um runner `build` para cada) ao mesmo tempo.
   #
-  # The runner is the self-hosted `build` one unless the repository variable RUNNERS_BUILD is
-  # `hosted`. This workflow runs only on main, on a schedule or by hand, never for a pull request
-  # from a fork, so a self-hosted runner does not run code of a stranger.
+  # O runner é o `build` autohospedado, a menos que a variável do repositório RUNNERS_BUILD seja
+  # `hosted`. Este workflow roda só na main, por agenda ou à mão, nunca para um pull request
+  # de um fork, então um runner autohospedado não roda código de um desconhecido.
   base-picolibc:
     name: base-picolibc
     needs: pin
     if: needs.pin.outputs.build == 'true'
     runs-on: ${{ vars.RUNNERS_BUILD == 'hosted' && 'ubuntu-26.04' || fromJSON('["self-hosted","build"]') }}
-    # picolibc and libstdc++ of 192 variants of one width; kept until the time on the runner is measured
+    # picolibc e libstdc++ de 192 variantes de uma largura; mantido até o tempo no runner ser medido
     timeout-minutes: 360
     permissions:
       contents: read
@@ -222,12 +222,12 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4.4.1
         with:
-          # BuildKit clips each step's log at 2 MiB; -1 lifts the limit so a long build shows its
-          # log to the end.
+          # O BuildKit corta o log de cada passo em 2 MiB; -1 tira o limite para que um build longo mostre o seu
+          # log até o fim.
           driver-opts: |
             env.BUILDKIT_STEP_LOG_MAX_SIZE=-1
-          # The BuildKit container resolved no Ubuntu mirror on some runners (apt-get exit 100), so
-          # the build steps use public resolvers instead of the runner one.
+          # O contêiner do BuildKit não resolveu nenhum espelho do Ubuntu em alguns runners (apt-get com saída 100), então
+          # os passos de build usam resolvedores públicos em vez do do runner.
           buildkitd-config-inline: |
             [dns]
               nameservers = ${{ vars.BUILD_DNS || steps.dns.outputs.nameservers }}
@@ -257,8 +257,8 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ needs.pin.outputs.commit }}-${{ needs.pin.outputs.gcc }}
             ${{ env.IMAGE }}:latest
-          # The title, description and date are set here because the labels of the base image
-          # would otherwise be the ones the Dockerfile inherits.
+          # O título, a descrição e a data são definidos aqui porque os rótulos da imagem base
+          # seriam, senão, os que o Dockerfile herda.
           labels: |
             picolibc.commit=${{ needs.pin.outputs.commit }}
             riscv-gnu-toolchain.commit=${{ needs.pin.outputs.gcc }}
@@ -274,7 +274,7 @@ jobs:
     needs: pin
     if: needs.pin.outputs.build == 'true'
     runs-on: ${{ vars.RUNNERS_BUILD == 'hosted' && 'ubuntu-26.04' || fromJSON('["self-hosted","build"]') }}
-    # picolibc and libstdc++ of 192 variants of one width; kept until the time on the runner is measured
+    # picolibc e libstdc++ de 192 variantes de uma largura; mantido até o tempo no runner ser medido
     timeout-minutes: 360
     permissions:
       contents: read

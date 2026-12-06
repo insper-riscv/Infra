@@ -1,21 +1,21 @@
 name: Sail image
 
-# Builds the Sail RISC-V model (the executable `sail_riscv_sim`, compiled from one commit of
-# riscv/sail-riscv, docker/base/sail/Dockerfile) alone and publishes it as base-sail, tagged with that
-# commit and as latest, for linux/amd64 and linux/arm64.
+# Constrói o modelo Sail RISC-V (o executável `sail_riscv_sim`, compilado de um commit do
+# riscv/sail-riscv, docker/base/sail/Dockerfile), sozinho, e o publica como base-sail, com as tags desse
+# commit e `latest`, para linux/amd64 e linux/arm64.
 #
-# The commit is the latest one of the master branch on which the upstream `ci.yml` succeeded (the
-# upstream merges through a merge queue, so its CI runs on `merge_group` as well as on `push`), so
-# the image never gets a Sail that its own CI rejected (green-commit.sh).
+# O commit é o mais recente da branch master em que o `ci.yml` do upstream passou (o
+# upstream integra por fila de merge, então o CI dele roda em `merge_group` além de `push`), de modo que
+# a imagem nunca recebe um Sail que o próprio CI dele rejeitou (green-commit.sh).
 #
-# - Run by hand to update Sail: it builds the commit given, or the latest green one, unless that
-#   image already exists.
-# - Runs every day (schedule): it takes the latest green commit and builds it only if that image
-#   does not exist yet.
-#   A change of Dockerfile or of this workflow does not build by itself: a run by hand with
-#   `force` rebuilds.
+# - Rode à mão para atualizar o Sail: constrói o commit informado, ou o verde mais recente, a menos que essa
+#   imagem já exista.
+# - Roda todo dia (schedule): pega o commit verde mais recente e o constrói só se essa imagem
+#   ainda não existe.
+#   Uma mudança no Dockerfile ou neste workflow não constrói por si só: um run manual com
+#   `force` reconstrói.
 #
-# The CI images workflow then assembles a new image.
+# O workflow CI images então monta uma imagem nova.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -38,8 +38,8 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-sail
-  # the upstream branch and workflow whose success vouches for a commit of Sail; the upstream
-  # runs it on push and on merge_group (its merge queue)
+  # a branch e o workflow do upstream cujo sucesso atesta um commit do Sail; o upstream
+  # o roda em push e em merge_group (a fila de merge dele)
   UPSTREAM_REPO: riscv/sail-riscv
   UPSTREAM_BRANCH: master
   UPSTREAM_WORKFLOWS: ci.yml
@@ -47,8 +47,8 @@ env:
 
 jobs:
   pin:
-    # Only decides what to build: the published image, tagged by commit, is what a later run
-    # checks to skip the build.
+    # Só decide o que construir: a imagem publicada, com tag do commit, é o que um run posterior
+    # confere para pular o build.
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -62,12 +62,12 @@ jobs:
 
     steps:
       - name: Authorize manual run
-        # Only applies to workflow_dispatch: repo write access already gates
-        # who can trigger this, but on a repo shared with people who
-        # shouldn't publish the image, this adds a second check: only
-        # someone who separately knows IMAGE_PUBLISH_SECRET can run it. A
-        # scheduled run skips this: branch protection on main is the gate for
-        # that path instead.
+        # Só vale para workflow_dispatch: o acesso de escrita ao repositório já controla
+        # quem pode disparar isto, mas num repositório compartilhado com pessoas que
+        # não devem publicar a imagem, isto acrescenta uma segunda checagem: só
+        # quem conhece separadamente o IMAGE_PUBLISH_SECRET pode rodá-lo. Um
+        # run agendado pula isto: a proteção da branch main é o portão
+        # desse caminho.
         if: github.event_name == 'workflow_dispatch'
         env:
           CONFIRM: ${{ inputs.confirm }}
@@ -94,7 +94,7 @@ jobs:
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_FORCE: ${{ inputs.force }}
           GH_TOKEN: ${{ github.token }}
-          # a newer commit still running is waited for a few minutes only; then the newest green one is taken
+          # um commit mais novo ainda em execução é esperado só por alguns minutos; depois pega-se o verde mais novo
           WAIT_MINUTES: "5"
         run: |
           full_hash() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'; }
@@ -107,7 +107,7 @@ jobs:
           fi
           full_hash "$commit" || { echo "::error::not a full commit hash: '$commit'"; exit 1; }
 
-          # the release number the commit declares: what sail_riscv_sim --version prints, and what ACT4 compares
+          # o número de release que o commit declara: o que sail_riscv_sim --version imprime e o que o ACT4 compara
           version=$(curl -fsSL "https://raw.githubusercontent.com/$UPSTREAM_REPO/$commit/cmake/project_version.cmake" \
                     | sed -n 's/^set(sail_riscv_release_version *"\([0-9.]*\)").*/\1/p')
           if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
@@ -128,8 +128,8 @@ jobs:
           fi
 
   image:
-    # linux/amd64 and linux/arm64, each built on a runner of its own architecture, then one
-    # manifest (build-image.yml).
+    # linux/amd64 e linux/arm64, cada um construído num runner da própria arquitetura, depois um
+    # manifesto (build-image.yml).
     needs: pin
     if: needs.pin.outputs.build == 'true'
     permissions:
