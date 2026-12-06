@@ -4,7 +4,7 @@ Step by step to install the tools of the infrastructure directly on a machine, w
 
 | Guide | Installs | Directory |
 | :--- | :--- | :--- |
-| [GCC_SETUP.md](GCC_SETUP.md) | The RISC-V GCC, binutils and picolibc, for the variants of the images | `/opt/riscv-foundation/riscv32-elf` |
+| [GCC_SETUP.md](GCC_SETUP.md) | The RISC-V GCC, binutils, GDB and picolibc, for the variants of the images | `/opt/riscv-foundation/riscv32-elf` |
 | [SPIKE_SETUP.md](SPIKE_SETUP.md) | The RISC-V reference simulator | `/opt/riscv-foundation/spike` |
 | [GHDL_SETUP.md](GHDL_SETUP.md) | GHDL with the LLVM backend | `/opt/ghdl` |
 | [YOSYS_SETUP.md](YOSYS_SETUP.md) | Yosys, SBY and the Yices and Bitwuzla solvers | `/opt/yosys` |

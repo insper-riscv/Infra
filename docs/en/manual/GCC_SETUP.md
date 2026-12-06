@@ -24,11 +24,15 @@ cache `/opt/riscv-foundation`, on Debian-like (`apt`) and RHEL-like
 | `gcc-ar`, `gcc-nm`, `gcc-ranlib` | LTO-aware variants of `ar`/`nm`/`ranlib` |
 | `gcov`, `gcov-dump`, `gcov-tool` | Code coverage |
 | `lto-dump` | Inspects LTO information inside an object |
+| `gdb` | Debugger: single-steps, breakpoints, reads registers and memory, against a remote target (simulator or hardware via JTAG/debug module) |
+| `gdb-add-index` | Generates a symbol index for `gdb` to load faster |
+| `gstack` | Prints the stack trace of a running process, via `gdb` |
+| `run` | RISC-V simulator of the GDB tree: runs a compiled RISC-V binary on the host |
 | picolibc (`libc.a` + headers) | Bare-metal C library, built for each variant of section 3.1: covers `printf`, `scanf`, `malloc` and `free` without depending on an operating system |
 
 ## 1. Dependencies
 
-The toolchain's submodules (binutils, gcc, picolibc) are downloaded in section 2.
+The toolchain's submodules (binutils, gcc, gdb, picolibc) are downloaded in section 2. `libncurses-dev` (`ncurses-devel` on RHEL-like) is used only by GDB.
 
 ### 1.1. Debian-like (`apt`)
 
@@ -36,14 +40,15 @@ The toolchain's submodules (binutils, gcc, picolibc) are downloaded in section 2
 sudo apt-get install -y autoconf automake autotools-dev curl python3 \
   libmpc-dev libmpfr-dev libgmp-dev gawk build-essential bison flex texinfo \
   gperf libtool patchutils bc zlib1g-dev libexpat1-dev meson ninja-build git \
-  ca-certificates
+  ca-certificates libncurses-dev
 ```
 
 Check what is already installed:
 ```bash
 dpkg -s autoconf automake autotools-dev curl python3 libmpc-dev libmpfr-dev \
   libgmp-dev gawk build-essential bison flex texinfo gperf libtool \
-  patchutils bc zlib1g-dev libexpat1-dev meson ninja-build git ca-certificates
+  patchutils bc zlib1g-dev libexpat1-dev meson ninja-build git ca-certificates \
+  libncurses-dev
 ```
 
 ### 1.2. RHEL-like (`dnf`/`yum`)
@@ -54,7 +59,7 @@ equivalent.
 ```bash
 sudo dnf install -y autoconf automake curl git python3 libmpc-devel \
   mpfr-devel gmp-devel gawk bison flex texinfo patchutils gcc gcc-c++ \
-  zlib-devel expat-devel meson ninja-build ca-certificates
+  zlib-devel expat-devel meson ninja-build ca-certificates ncurses-devel
 ```
 
 If any `-devel`, `texinfo`, `meson` or `ninja-build` package is not found,
@@ -68,7 +73,7 @@ Check what is already installed:
 ```bash
 rpm -q autoconf automake curl git python3 libmpc-devel mpfr-devel gmp-devel \
   gawk bison flex texinfo patchutils gcc gcc-c++ zlib-devel expat-devel \
-  meson ninja-build ca-certificates
+  meson ninja-build ca-certificates ncurses-devel
 ```
 
 ## 2. Create the cache directory and the source
@@ -134,10 +139,10 @@ else
   git clone https://github.com/riscv-collab/riscv-gnu-toolchain "$SRC_DIR"
 fi
 git -C "$SRC_DIR" submodule sync --recursive
-git -C "$SRC_DIR" submodule update --init --depth 1 binutils gcc picolibc
+git -C "$SRC_DIR" submodule update --init --depth 1 binutils gcc gdb picolibc
 ```
 
-Only the three submodules used by the build are downloaded, each with
+Only the four submodules used by the build are downloaded, each with
 `--depth 1`, and they stay on disk in `SRC_DIR`.
 
 ## 3. Build and install into the cache
@@ -199,9 +204,11 @@ rm -rf "$CACHE_DIR" && mkdir -p "$CACHE_DIR"
 # patch of libgcc for RV64E, applied once to the source (git apply --check tells if it is already applied)
 git -C "$SRC_DIR/gcc" apply --check "$INFRA_DIR/docker/base/gcc/patches/riscv-rv64e-save-restore.patch" && git -C "$SRC_DIR/gcc" apply "$INFRA_DIR/docker/base/gcc/patches/riscv-rv64e-save-restore.patch" || true
 
-# binutils, with the Makefile of riscv-gnu-toolchain
+# binutils and GDB, with the Makefile of riscv-gnu-toolchain
 "$SRC_DIR/configure" --prefix="$CACHE_DIR" --with-arch=rv32i --with-abi=ilp32 --enable-picolibc
 make -j"$(nproc)" stamps/build-binutils-picolibc
+make -j"$(nproc)" stamps/build-gdb-picolibc \
+  GDB_TARGET_FLAGS_EXTRA="--with-python=no --with-guile=no --with-libexpat-type=static"
 
 # the compiler, and libgcc for every variant
 mkdir gcc && cd gcc
@@ -264,7 +271,7 @@ The script has five stages.
 
 | Stage | What it does |
 | :--- | :--- |
-| binutils | The Makefile of riscv-gnu-toolchain builds and installs them for the `riscv32-unknown-elf` target; `--with-arch=rv32i` selects that target and the `ilp32` ABI |
+| binutils and GDB | The Makefile of riscv-gnu-toolchain builds and installs them for the `riscv32-unknown-elf` target; `--with-arch=rv32i` selects that target and the `ilp32` ABI, and GDB is built without Python and without Guile, with `libexpat` static |
 | compiler | `gcc/configure` is run directly; `--with-multilib-generator` takes the variants as `<arch>-<abi>--` separated by `;` and implies multilib, and `--with-arch`/`--with-abi` set the default variant |
 | `libgcc` | Built with the compiler of the previous stage, once for each variant |
 | picolibc | Built by `meson` with that compiler, once for each width; `-Dmultilib-list` picks the variants of the width, and each one becomes a library installed into the sysroot |
@@ -294,6 +301,7 @@ find "$CACHE_DIR/bin" "$CACHE_DIR/libexec" "$CACHE_DIR/riscv32-unknown-elf/bin" 
 CACHE=/opt/riscv-foundation/riscv32-elf
 cat "$CACHE/.tag"
 "$CACHE/bin/riscv32-unknown-elf-gcc" --version
+"$CACHE/bin/riscv32-unknown-elf-gdb" --version
 "$CACHE/bin/riscv32-unknown-elf-gcc" -print-multi-lib
 ```
 
