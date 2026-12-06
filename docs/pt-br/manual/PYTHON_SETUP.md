@@ -1,6 +1,6 @@
 # Instalando o uv, o Python e o cocotb
 
-`uv` e um Python para todos os usuários da máquina, com o cocotb, a biblioteca que os testbenches usam, e o `click`, que o SBY importa. A instalação gera:
+Instala o `uv` e um Python para todos os usuários da máquina, com o cocotb, a biblioteca que os testbenches usam, e o `click`, que o SBY importa. A instalação gera:
 
 | Componente | Papel |
 | :--- | :--- |
@@ -49,14 +49,14 @@ PYTHON_SERIES=3.14
 COCOTB_VERSION=2.1.0
 CLICK_SERIES=8
 
-# uv, from the installer of the latest release of the series, in /usr/local/bin
+# uv, pelo instalador da release mais recente da série, em /usr/local/bin
 UV_VERSION=$(git ls-remote --tags --refs https://github.com/astral-sh/uv "$UV_SERIES.*" \
              | sed 's|.*refs/tags/||' | grep -E "^$UV_SERIES\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1)
 curl -fsSL "https://astral.sh/uv/$UV_VERSION/install.sh" -o /tmp/uv-install.sh
 UV_UNMANAGED_INSTALL=/usr/local/bin sh /tmp/uv-install.sh
 rm /tmp/uv-install.sh
 
-# Python, in a directory every user reads, with cocotb and click installed in it
+# Python, num diretório que todo usuário lê, com o cocotb e o click instalados nele
 export UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_PYTHON_PREFERENCE=only-managed
 uv python install "$PYTHON_SERIES"
 python=$(uv python find "$PYTHON_SERIES")
@@ -66,17 +66,17 @@ ln -sf "$python" /usr/local/bin/python3
 ln -sf "$python" /usr/local/bin/python
 chmod -R a+rX /opt/uv
 
-# every user's shell finds that Python instead of downloading another
+# o shell de todo usuário usa esse Python
 cat > /etc/profile.d/uv-python.sh <<'EOF'
 export UV_PYTHON_INSTALL_DIR=/opt/uv/python
 export UV_PYTHON_PREFERENCE=only-managed
 EOF
 ```
 
-- O Python 3.14 é a versão que os projetos exigem (`>=3.14,<3.15`), e o cocotb 2.1.0 é a primeira release que o suporta; o cocotb é quem fixa a versão do Python.
-- O instalador da versão escolhida do `uv` confere o binário contra o SHA-256 que ele carrega, e `UV_UNMANAGED_INSTALL` instala em `/usr/local/bin` sem mexer no `PATH` nem no perfil do shell de ninguém.
-- `--break-system-packages` é necessário porque o `uv` marca o Python que instala como gerenciado externamente.
-- `/etc/profile.d/uv-python.sh` faz todo shell achar esse Python, então o `uv sync` de um projeto o usa em vez de baixar outro.
+- O Python 3.14 é a versão que os projetos exigem (`>=3.14,<3.15`), com o cocotb 2.1.0.
+- `UV_UNMANAGED_INSTALL` instala o `uv` em `/usr/local/bin` sem alterar o `PATH` nem o perfil do shell.
+- `--break-system-packages` instala os pacotes no Python que o `uv` instalou.
+- `/etc/profile.d/uv-python.sh` faz todo shell usar esse Python, inclusive no `uv sync` de um projeto.
 
 Para atualizar, rode de novo o script da seção 2.
 

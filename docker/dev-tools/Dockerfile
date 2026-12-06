@@ -1,5 +1,5 @@
-# Level 4 of the images, the final one: the ELF image plus GTKWave and the
-# user dev, for a Dev Container. GTKWave is copied from base-gtkwave. See docs/en/docker/dev-tools.md.
+# Nível 4 das imagens, o final: a imagem ACT4 (que traz os níveis VHDL e ELF) mais o GTKWave e o
+# usuário dev, para um Dev Container. O GTKWave é copiado de base-gtkwave. Ver docs/pt-br/docker/dev-tools.md.
 #
 #   docker build -f docker/dev-tools/Dockerfile -t dev_tools .
 #   docker run --rm -it -v "$PWD:/work" dev_tools
@@ -11,14 +11,14 @@ FROM ${GTKWAVE_IMAGE} AS gtkwave
 
 FROM ${ACT4_IMAGE}
 
-# build-essential and pkg-config for the projects that compile C; gnat is the Ada runtime GHDL's
-# own builds and some libraries need. The rest are what GTKWave links against and uses at run time
-# (GTK 3, with its Wayland and X11 backends, an icon theme and the MIME database); GTKWave itself is
-# built in its own image and copied. GTK loads EGL at run time (through libepoxy), so ldd does not
-# list it: without libegl1 and a Mesa driver GTKWave aborts on Wayland with "Couldn't open libEGL.so.1".
-# tcl provides tclsh, which the tests of riscv-tools use to run the Quartus Tcl scripts it generates.
-# libicu78 is the globalization library the .NET language servers of editor extensions (such as V4P)
-# need; without it they abort on start.
+# build-essential e pkg-config para os projetos que compilam C; gnat é o runtime Ada de que os
+# builds do próprio GHDL e algumas bibliotecas precisam. O resto é o que o GTKWave liga e usa em
+# execução (GTK 3, com os backends Wayland e X11, um tema de ícones e o banco MIME); o GTKWave
+# é compilado na imagem dele e copiado. O GTK carrega o EGL em execução (pelo libepoxy), então o ldd não
+# o lista: sem libegl1 e um driver Mesa o GTKWave aborta no Wayland com "Couldn't open libEGL.so.1".
+# tcl fornece o tclsh, que os testes do riscv-tools usam para rodar os scripts Tcl do Quartus que ele gera.
+# libicu78 é a biblioteca de globalização de que os servidores de linguagem .NET de extensões de editor (como a V4P)
+# precisam; sem ela abortam ao iniciar.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential pkg-config gnat \
@@ -30,7 +30,7 @@ RUN apt-get update \
 COPY --from=gtkwave /opt/gtkwave /opt/gtkwave
 ENV PATH=/opt/gtkwave/bin:$PATH
 
-# Fail the build if GTKWave lacks a library, linked or loaded at run time (EGL).
+# Falha o build se o GTKWave não tem uma biblioteca, ligada ou carregada em execução (EGL).
 RUN ! ldd /opt/gtkwave/bin/gtkwave | grep "not found" \
  && ldconfig -p | grep -q "libEGL.so.1"
 

@@ -8,7 +8,8 @@
 | :--- | :--- |
 | Yosys | built from source; reads the Verilog netlist GHDL synthesizes from the VHDL |
 | SBY | built with Yosys; runs Yosys and the solvers |
-| `/opt/yosys/.tag` and `/opt/yosys/.sby.tag` | two lines each. The first is the commit the install was built from, and the second is the version of the release whose tag points at it the date of the commit and the short commit (`0.70 2026-10-13 (28ba3cb)`) |
+| Slang front-end | left out of the build; the properties are read with `read_verilog -formal -sv` |
+| `/opt/yosys/.tag` and `/opt/yosys/.sby.tag` | two lines each. The first is the commit the install was built from, and the second is the version of the release whose tag points at it, the date of the commit and the short commit (`0.70 2026-10-13 (28ba3cb)`) |
 
 The SMT solvers come from [`base-yices`](base-yices.md) and [`base-bitwuzla`](base-bitwuzla.md) and are copied into `ci-vhdl`, which also installs the libraries Yosys links against (`libreadline8t64`, `libtcl8.6` and `libffi8`) and the `click` that `sby` imports.
 
@@ -19,8 +20,9 @@ The SMT solvers come from [`base-yices`](base-yices.md) and [`base-bitwuzla`](ba
 | Recipe | `docker/base/yosys/Dockerfile` |
 | Workflow | `Yosys image` |
 | Tags | `<Yosys commit>-<sby commit>` and `latest` |
-| Labels | `yosys.commit`, `yosys.version`, `sby.commit` and `sby.version` |
+| Labels | `yosys.commit`, `yosys.version`, `sby.commit` and `sby.version`, besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
 | Schedule | every day, 03:00 UTC |
+| Platforms | `linux/amd64` and `linux/arm64` |
 
 The workflow follows series 0 (`SERIES`) and takes the latest `v0.N` release of Yosys with the `sby` tag of the same version, because the two are released in step (`v0.N` of one with `v0.N` of the other).
 
@@ -45,7 +47,9 @@ docker build -f docker/base/yosys/Dockerfile -t base-yosys \
 | :--- | :--- | :--- |
 | `BASE_IMAGE` | `ubuntu:26.04` | base image (multi-architecture) |
 | `YOSYS_COMMIT` | none | the Yosys commit to build |
+| `YOSYS_VERSION` | empty | the Yosys release version, on line 2 of the `.tag`; empty, it writes `unknown` |
 | `SBY_COMMIT` | none | the `sby` commit to build |
+| `SBY_VERSION` | empty | the `sby` release version, on line 2 of the `.sby.tag`; empty, it writes `unknown` |
 
 ---
 

@@ -18,7 +18,7 @@
 | cocotb | 2.1.0, instalado nesse Python | `/opt/uv/python` |
 | `click` | 8.5.1, a biblioteca Python que o `sby` importa, instalada pelo `uv` | `/opt/uv/python` |
 | Ferramentas de análise estática | `ruff`, `pycodestyle`, `pydocstyle`, `pylint`, `pyright`, `pyrefly`, `deptry`, `complexipy`, `codeclone` e `semgrep`, as que o job `python-static-analysis` do workflow `ci` do Tools roda, cada uma na release mais recente da major fixada em `docker/ci/vhdl/static-analysis.txt` | `/opt/static-analysis`, executáveis em `/usr/local/bin` |
-| `riscv-tools` | a CLI do repositório Tools, instalada pelo `uv tool` a partir do commit que o workflow escolhe (`TOOLS_COMMIT`); o `.tag` dela tem duas linhas, o commit e depois a versão da release cuja tag aponta para ele com a data do commit e o commit curto (`1.16.1 2026-11-11 (b154b3f)`) | `/opt/riscv-tools`, executável em `/usr/local/bin` |
+| `riscv-tools` | a CLI do repositório Tools, instalada pelo `uv tool` a partir do commit que o workflow escolhe (`TOOLS_COMMIT`); o `.tag` dela tem duas linhas, o commit e depois a versão da release cuja tag aponta para ele com a data do commit e o commit curto (`1.63.1 2026-12-06 (d043fa2)`) | `/opt/riscv-tools`, executável em `/usr/local/bin` |
 
 O `gcc` e o `g++` do host também estão na imagem. O backend LLVM liga com o `gcc` o executável que elabora, e o cocotb é compilado com o `g++` no `arm64`, onde não tem wheel para Linux; o `uv sync` de cada projeto o compila lá também. A imagem não tem o comando `pip` no `PATH`; um projeto instala o restante das suas dependências com `uv sync`, que encontra este Python em vez de baixar outro.
 
@@ -26,7 +26,7 @@ As ferramentas de análise estática ficam num ambiente próprio e não enxergam
 
 O Python é fixado em 3.14 porque o cocotb mais recente, o 2.1.0, suporta o Python até a versão 3.14, e é por isso que os projetos exigem essa versão (`>=3.14,<3.15`). Um Python mais novo espera um cocotb que o suporte. As conferências do `Dockerfile` e do workflow `CI images` também exigem o 3.14, então outro minor muda essas conferências junto com `PYTHON_VERSION` e `COCOTB_VERSION`.
 
-Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checkout de um workflow, os Makefiles dos projetos, os instaladores, o `tclsh` do pacote `tcl`, com que os testes do `riscv-tools` rodam os scripts Tcl do Quartus, a leitura de JSON por scripts como a agregação dos resultados formais e os certificados com que `curl` e `git` verificam servidores HTTPS), a biblioteca `libglib2.0-0t64`, que as ferramentas de linha de comando de um Quartus montado do host usam e a imagem base do Ubuntu não traz, as bibliotecas que o GHDL liga (`libgnat`, `libllvm`, `zlib1g-dev`, `libedit2`) e as que o Yosys liga (`libreadline8t64`, `libtcl8.6`, `libffi8`).
+Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checkout de um workflow, os Makefiles dos projetos, os instaladores, o `tclsh` do pacote `tcl`, com que os testes do `riscv-tools` rodam os scripts Tcl do Quartus, a leitura de JSON por scripts como a agregação dos resultados formais e os certificados com que `curl` e `git` verificam servidores HTTPS), a biblioteca `libglib2.0-0t64`, que as ferramentas de linha de comando de um Quartus montado do host usam e a imagem base do Ubuntu não traz, as bibliotecas que o GHDL liga (`libgnat`, `libllvm`, `zlib1g-dev`, `libedit2`) as que o Yosys liga (`libreadline8t64`, `libtcl8.6`, `libffi8`), a `libgmp10`, que o `yices-smt2` liga, e a `libstdc++6` e a `libgcc-s1`, o runtime de C++.
 
 ### 1.1. O que se atualiza sozinho e o que é fixo
 
@@ -44,7 +44,7 @@ Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checko
 
 A imagem é construída quando muda algo que a tag de combinação nomeia (seção 2). Uma major nova em `static-analysis.txt` ou outra série em `GHDL_YOSYS_PLUGIN_SERIES`, no `Dockerfile`, entram nisso no run seguinte. As versões de Python, cocotb e `click` estão só nos rótulos, então editar `COCOTB_VERSION` ou `CLICK_VERSION` pede um run manual com `from_level` em `vhdl`.
 
-Quando o Tools publica uma release, o `Tools watch` dispara o `CI images` com `from_level` em `vhdl`, o que reconstrói os quatro níveis. Ele compara a `latest` com a release mais recente, então também desfaz em cerca de 20 minutos um run manual com `tools_commit` mais antigo.
+Quando o Tools publica uma release, o `Tools watch` dispara o `CI images` com `from_level` em `vhdl`, o que reconstrói os quatro níveis. Ele compara a `latest` com a release mais recente, então também desfaz um run manual com `tools_commit` mais antigo em cerca de 20 minutos, ou depois de três horas se um run do `CI images` falhou há menos tempo que isso. Enquanto um `CI images` está na fila ou em execução, ele não dispara.
 
 ## 2. Publicação
 
@@ -90,11 +90,16 @@ docker build -f docker/ci/vhdl/Dockerfile -t ci-vhdl \
 | `GHDL_YOSYS_PLUGIN_REF` | vazio (a release `ghdl-v6.x.y` mais recente) | commit ou tag do plugin do GHDL a compilar |
 | `YICES_IMAGE` | `base-yices:latest` | de onde vem o Yices |
 | `BITWUZLA_IMAGE` | `base-bitwuzla:latest` | de onde vem o Bitwuzla |
+| `GHDL_YOSYS_PLUGIN_SERIES` | `6` | série `ghdl-v<série>.N.P` do plugin do GHDL |
+| `GHDL_YOSYS_PLUGIN_VERSION` | vazio | versão do plugin gravada no `.tag` dele, quando `GHDL_YOSYS_PLUGIN_REF` é dado |
 | `UV_VERSION` | nenhum (obrigatório) | versão do `uv`; o build falha com uma mensagem se faltar |
+| `STATIC_ANALYSIS_PINS` | vazio (a release mais recente da major de cada ferramenta em `static-analysis.txt`) | versões exatas das ferramentas de análise estática, separadas por espaço |
 | `PYTHON_VERSION` | `3.14` | Python instalado pelo `uv` |
 | `COCOTB_VERSION` | `2.1.0` | cocotb instalado nele |
 | `CLICK_VERSION` | `8.5.1` | `click`, usado pelo `sby` |
 | `TOOLS_COMMIT` | um commit fixo (só para build local; o workflow passa o commit da release mais recente do Tools) | commit do Tools que a imagem instala |
+| `TOOLS_VERSION` | vazio | versão da release do Tools gravada no `.tag` do `riscv-tools` |
+| `TOOLS_DATE` | vazio | data do commit do Tools gravada no `.tag` do `riscv-tools` |
 
 O build imprime uma linha por componente, com a versão e o commit, e falha se o GHDL não roda um projeto VHDL-2008, se o Yosys não carrega o plugin do GHDL e sintetiza um design VHDL por ele, se o Yosys e o `sby` não provam uma propriedade pequena com cada engine (`yices`, `bitwuzla`, `abc bmc3` e `abc pdr`) ou se o Python não é o 3.14 com cocotb.
 

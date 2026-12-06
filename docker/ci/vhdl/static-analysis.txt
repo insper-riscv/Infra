@@ -1,7 +1,7 @@
-# Static analysis tools of the ci-vhdl image, the ones the static-analysis workflow of Tools runs.
-# Installed together in /opt/static-analysis, apart from the Python of the projects. Only the major
-# is fixed: the CI images workflow takes the latest release of it on every run. A new major is chosen
-# by editing a line here.
+# Ferramentas de análise estática da imagem ci-vhdl, as que o workflow static-analysis do Tools roda.
+# Instaladas juntas em /opt/static-analysis, à parte do Python dos projetos. Só a major
+# é fixada: o workflow CI images pega a release mais recente dela a cada run. Uma major nova é escolhida
+# editando uma linha aqui.
 ruff==0.*
 pycodestyle==2.*
 pydocstyle==6.*

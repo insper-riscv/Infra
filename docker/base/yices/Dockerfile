@@ -1,8 +1,8 @@
-# Yices 2 built from source, alone: the SMT solver that SBY runs as `smtbmc yices`
-# (the `yices-smt2` executable). The published image holds just the install directory, and the
-# complete image (docker/ci/vhdl/Dockerfile) copies it from there.
+# Yices 2 construído a partir do código-fonte, sozinho: o solver SMT que o SBY roda como `smtbmc yices`
+# (o executável `yices-smt2`). A imagem publicada contém só o diretório de instalação, e a
+# imagem completa (docker/ci/vhdl/Dockerfile) o copia dali.
 #
-# The commit of SRI-CSL/yices2 to build has no default:
+# O commit do SRI-CSL/yices2 a construir não tem valor padrão:
 #
 #   docker build -f docker/base/yices/Dockerfile -t base-yices \
 #     --build-arg YICES_COMMIT="$(git ls-remote https://github.com/SRI-CSL/yices2 'refs/tags/yices-2.7.0^{}' 'refs/tags/yices-2.7.0' | tail -n 1 | cut -f1)" .
@@ -16,8 +16,8 @@ ARG YICES_VERSION=
 RUN test -n "${YICES_COMMIT}" \
  || { echo "pass --build-arg YICES_COMMIT=<commit>"; exit 1; }
 
-# autoconf generates the configure script, gperf the keyword tables and GMP is the arbitrary-precision
-# library Yices links.
+# autoconf gera o script configure, gperf as tabelas de palavras-chave e GMP é a biblioteca de
+# precisão arbitrária com que o Yices liga.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential autoconf gperf git ca-certificates libgmp-dev \
@@ -27,8 +27,8 @@ RUN git init /src \
  && git -C /src fetch --depth 1 https://github.com/SRI-CSL/yices2 "${YICES_COMMIT}" \
  && git -C /src checkout FETCH_HEAD
 
-# Only the executables go in the install directory: the headers and libraries are for whoever links
-# Yices into a program, and sby runs `yices-smt2`.
+# Só os executáveis vão para o diretório de instalação: os cabeçalhos e as bibliotecas servem a quem
+# liga o Yices a um programa, e o sby roda o `yices-smt2`.
 RUN cd /src \
  && autoconf \
  && ./configure --prefix=/opt/yices \
@@ -39,8 +39,8 @@ RUN cd /src \
  && { echo "${YICES_COMMIT}"; echo "${YICES_VERSION:-unknown} $(git -C /src log -1 --format=%cs) ($(echo "${YICES_COMMIT}" | cut -c1-7))"; } > /opt/yices/.tag \
  && rm -rf /src
 
-# Fail the build, before anything is published, if the executable does not run or does not solve:
-# a small query over bit-vectors, in the SMT-LIB the sby sends.
+# Falha o build, antes de publicar qualquer coisa, se o executável não roda ou não resolve:
+# uma consulta pequena sobre vetores de bits, no SMT-LIB que o sby envia.
 RUN set -e; export PATH=/opt/yices/bin:$PATH; \
     yices-smt2 --version | head -n 1; \
     printf '%s\n' \

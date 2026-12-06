@@ -53,7 +53,7 @@ Com a configuração `config/sail/sail-rv32-max` do ACT4, trocando apenas os doi
 | Rótulos | `act4.commit`, `act4.version` e `sail-riscv.commit` |
 | Agenda | no mesmo run da `ci-elf`, logo depois dela: todo dia, 03:00 UTC, e quando `Sail image` termina |
 
-O commit do ACT4 cujas dependências são instaladas é o commit mais recente do ramo `act4` do `riscv/riscv-arch-test` em que o workflow `ACT Regression` dele passou, consultado a cada run, então a imagem acompanha a suíte e um commit novo gera uma tag nova. O commit só é aceito se o Sail da imagem for a versão que ele exige. Quando não é, o run mantém o commit do ACT4 da `ci-act4` publicada e avisa, e falha se esse commit também não casar com o Sail. Um projeto que usa o ACT4 como submódulo pega o commit do rótulo `act4.commit`.
+O commit do ACT4 cujas dependências são instaladas é o commit mais recente do ramo `act4` do `riscv/riscv-arch-test` em que o workflow `ACT Regression` dele (`regress.yml`) passou, consultado a cada run (um commit mais novo ainda em execução é esperado por até 5 minutos), então a imagem acompanha a suíte e um commit novo gera uma tag nova. O commit só é aceito se o Sail da imagem for a versão que ele exige. Quando não é, o run mantém o commit do ACT4 da `ci-act4` publicada e avisa, e falha se esse commit também não casar com o Sail. Um projeto que usa o ACT4 como submódulo pega o commit do rótulo `act4.commit`.
 
 | Campo (execução manual) | Significado |
 | :--- | :--- |
@@ -74,6 +74,7 @@ docker build -f docker/ci/act4/Dockerfile -t ci-act4 \
 | `ELF_IMAGE` | `ci-elf:latest` | o nível abaixo |
 | `SAIL_IMAGE` | `base-sail:latest` | de onde vem o Sail |
 | `ACT4_COMMIT` | nenhum | o commit do `riscv/riscv-arch-test` cujas dependências entram |
+| `ACT4_VERSION` | vazio | versão gravada na segunda linha do `.tag`; vazio, a release do `CHANGELOG.md` do commit |
 | `BUNDLER_VERSION` | `4.0.23` | o Bundler que o `Gemfile.lock` do ACT4 registra |
 
 O build termina conferindo `ruby --version`, `bundle --version` e `sail_riscv_sim --version`, e que o Sail não tem biblioteca faltando.

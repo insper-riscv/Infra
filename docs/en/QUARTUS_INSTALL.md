@@ -1,19 +1,15 @@
 # Installing Quartus Prime Lite
 
-Quartus needs to be installed directly under `/opt`, as a global program
-(`/opt/altera_lite`, instead of a user's home), to be reachable by any
-user/service on the machine without a special group (for example, the
-self-hosted runner described in [RUNNER_SETUP.md](RUNNER_SETUP.md)). Since
-the destination is `/opt`, owned by `root`, the install needs `sudo`.
+Quartus is installed in `/opt/altera_lite`, as a global program for every user and service of the machine, such as the
+self-hosted runner described in [RUNNER_SETUP.md](RUNNER_SETUP.md). The install runs with `sudo`.
 
 ## 1. Download the official installer
 
 Quartus Prime Lite Edition, version 25.1:
 [download page](https://www.altera.com/downloads)
 
-The file name changes with every build (e.g. `qinst-lite-linux-25.1std-1129.run`).
-The commands below use `qinst-lite-linux-*.run` to avoid depending on the
-exact number; check the SHA1 published on the download page against the
+The file name changes with every build (for example `qinst-lite-linux-25.1std-1129.run`).
+The commands below use `qinst-lite-linux-*.run`. Check the SHA1 published on the download page against the
 downloaded file before installing.
 
 ## 2. Grant execute permission
@@ -28,11 +24,9 @@ chmod +x qinst-lite-linux-*.run
 ```bash
 sudo ./qinst-lite-linux-*.run
 ```
-On the destination screen, point it to `/opt/altera_lite`. `sudo` is needed
-because `/opt` belongs to `root`; without it, the installer cannot create
-the destination directory.
+On the destination screen, point it to `/opt/altera_lite`.
 
-**CLI mode** (no display, e.g. headless/SSH machine):
+**CLI mode** (no display, for example a headless machine over SSH):
 ```bash
 sudo ./qinst-lite-linux-*.run -- --target /opt/altera_lite
 sudo /opt/altera_lite/qinst.sh --cli   # --help to see the options
@@ -87,9 +81,7 @@ EOF
 sudo update-desktop-database /usr/share/applications
 ```
 
-It needs to live in `/usr/share/applications/`, not
-`~/.local/share/applications/` (which only applies to the current user).
-`desktop-file-validate` checks that the file is syntactically correct:
+The file goes in `/usr/share/applications/`. Validate its syntax with `desktop-file-validate`:
 
 ```bash
 desktop-file-validate /usr/share/applications/quartus-lite.desktop
@@ -116,7 +108,7 @@ docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp/h \
 | `--network host` | `jtagd` listens on `localhost:1309` of the host, and the programmer and `quartus_stp` of the container connect to it there |
 | `--user "$(id -u):$(id -g)"` and `-e HOME=/tmp/h` | the files the build writes belong to the invoking user, and Quartus has a writable home |
 
-`jtagd` must be running on the host, and it can stop on its own between two uses. Run `jtagconfig` on the host right before the container: it starts `jtagd` if none is running. Without a `jtagd` on the host, the container starts one of its own, which cannot see the USB, and `jtagconfig` inside the container prints:
+`jtagd` must be running on the host, and it can stop on its own between two uses. Run `jtagconfig` on the host right before the container, which starts `jtagd` if none is running. Without a `jtagd` on the host, the container starts one of its own, which cannot see the USB, and `jtagconfig` inside the container prints:
 
 ```text
 1) USB-Blaster variant [3-5]

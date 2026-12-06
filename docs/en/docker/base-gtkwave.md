@@ -7,7 +7,8 @@
 | Item | Detail |
 | :--- | :--- |
 | GTKWave | the head of the `lts` branch (3.3 maintenance line, GTK 3 tree), which runs natively on Wayland and on X11 |
-| `/opt/gtkwave/.tag` | two lines. The first is the GTKWave commit, and the second is the version that commit declares in `configure.ac` the date of the commit and its short commit (`3.3.129 2026-10-12 (73c1d6b)`) |
+| Tcl | disabled (`--disable-tcl`), since viewing a waveform does not need it |
+| `/opt/gtkwave/.tag` | two lines. The first is the GTKWave commit, and the second is the version that commit declares in `configure.ac`, the date of the commit and its short commit (`3.3.129 2026-10-12 (73c1d6b)`) |
 
 GTKWave links against GTK 3, and `dev_tools` installs the libraries it needs.
 
@@ -18,8 +19,9 @@ GTKWave links against GTK 3, and `dev_tools` installs the libraries it needs.
 | Recipe | `docker/base/gtkwave/Dockerfile` |
 | Workflow | `GTKWave image` |
 | Tags | `<commit>` and `latest` |
-| Label | `gtkwave.commit` |
+| Label | `gtkwave.commit`, besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
 | Schedule | every day, 03:00 UTC |
+| Platforms | `linux/amd64` and `linux/arm64` |
 
 The workflow follows the `lts` branch (`BRANCH`) and builds only if the head commit has no image yet.
 

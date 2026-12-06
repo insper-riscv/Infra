@@ -68,11 +68,11 @@ make install
 echo "$COMMIT" > "$PREFIX/.tag"
 ```
 
-- `--enable-gtk3` builds the GTK 3 tree, `--disable-tcl` leaves out Tcl, which is not needed to view a waveform, and `--disable-mime-update` leaves the MIME database to the system.
-- The `CFLAGS` keep three diagnostics of a current GCC (14 and later) as warnings, because the code of this tree uses callback signatures that those versions reject by default.
-- A window needs a display: on Wayland, `libegl1`, `libegl-mesa0`, `libgl1`, `libgl1-mesa-dri`, `adwaita-icon-theme` and `shared-mime-info` are the run-time packages; a desktop installation already has them.
-- The build runs in `/var/tmp`, not in `/tmp`, which is often a tmpfs too small for the build tree, and the directory is deleted at the end.
-- `.tag` is written last: an interrupted build leaves the install without `.tag`, so the next run rebuilds instead of trusting an incomplete install, and a run at the version already installed does nothing.
+- `--enable-gtk3` builds the GTK 3 tree, `--disable-tcl` leaves out Tcl and `--disable-mime-update` leaves the MIME database to the system.
+- The `CFLAGS` keep as warnings three diagnostics that GCC 14 and later treat as errors.
+- The run-time packages of the window are `libegl1`, `libegl-mesa0`, `libgl1`, `libgl1-mesa-dri`, `adwaita-icon-theme` and `shared-mime-info`; a desktop installation already has them.
+- The build runs in `/var/tmp` and the directory is deleted at the end.
+- `.tag` is written last, and a run at the version already installed does nothing.
 
 To update, run the script of section 2 again.
 

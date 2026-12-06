@@ -23,7 +23,7 @@
 
 `_zmmul` is multiply in hardware and divide in software, `m` is both in hardware, and the name with neither has both in software. RV32E and RV64E allow only the `ilp32e` and `lp64e` ABIs (soft-float, so `float` is passed in integer registers even when F is present), and those ABIs do not support D, so there is no E variant with D. The hard-float ABIs (`ilp32f`, `ilp32d`, `lp64f` and `lp64d`) exist only for I. The Q extension has no ABI in RV32 or in RV64, so it has no variant.
 
-The 24 combinations of base, multiply and floating point of each width are each built without or with three more choices, which gives 24 × 2 × 2 × 2 = 192 variants per width and 384 in all, with `rv32i/ilp32` the default (the root of the library directory). `scripts/gcc-multilib.sh` lists both widths, `--width 32` or `--width 64` lists one, and `--count` prints how many variants the list has.
+The 24 combinations of base, multiply, floating point and ABI of each width are each built without or with three more choices, which gives 24 × 2 × 2 × 2 = 192 variants per width and 384 in all, with `rv32i/ilp32` the default (the root of the library directory). `scripts/gcc-multilib.sh` lists both widths, `--width 32` or `--width 64` lists one, and `--count` prints how many variants the list has.
 
 | Axis | Choices |
 | :--- | :--- |
@@ -39,7 +39,7 @@ The name of a variant adds the letters `a` and `c` and the suffix `_zba_zbb_zbs`
 
 How the compiler chooses among the variants is in section 3 of [base-picolibc.md](base-picolibc.md). `libgcc` is built for each variant. The compiler writes the names of the variants in a normalized form, which section 2.4 of that document describes, and `-print-multi-lib` lists them.
 
-The build installs binutils and the first compiler of the picolibc configuration, then builds libgcc with it; the second stage of `riscv-gnu-toolchain`, which would rebuild the compiler and libgcc against picolibc, is not run. `cc1` links against `libmpc3` and `libmpfr6`, installed in `ci-elf`. The image has no C library and no libstdc++, which come from `base-picolibc` (32 bits) and `base-picolibc-rv64` (64 bits). The executables are named `riscv32-unknown-elf-*`, so they do not clash with the host `gcc`.
+The compiler is configured with `--with-isa-spec=20191213`, and the target libraries are compiled with `-Os` and the `medlow` code model, with `-mcmodel=medany` added automatically for the `lp64*` ABIs. The build installs binutils and the first compiler of the picolibc configuration, then builds libgcc with it; the second stage of `riscv-gnu-toolchain`, which would rebuild the compiler and libgcc against picolibc, is not run. `cc1` links against `libmpc3` and `libmpfr6`, installed in `ci-elf`. The image has no C library and no libstdc++, which come from `base-picolibc` (32 bits) and `base-picolibc-rv64` (64 bits). The executables are named `riscv32-unknown-elf-*`, so they do not clash with the host `gcc`.
 
 ### 1.2. Patch in libgcc
 
@@ -54,8 +54,9 @@ The build fails with a message that names the patch if it stops applying. That m
 | Recipe | `docker/base/gcc/Dockerfile` |
 | Workflow | `GCC image` |
 | Tags | `<GCC commit>` and `latest` |
-| Labels | `riscv-gnu-toolchain.commit` and `riscv-gnu-toolchain.variants` (the number of library variants) |
+| Labels | `riscv-gnu-toolchain.commit` and `riscv-gnu-toolchain.variants` (the number of library variants), besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
 | Schedule | every day, 03:00 UTC |
+| Platforms | `linux/amd64` and `linux/arm64` |
 
 The GCC has no release to follow, so the scheduled run takes the latest commit of the `master` branch of `riscv-gnu-toolchain` on which its `Build` workflow succeeded, and builds only if the image for that commit does not exist or exists with another number of library variants than the recipe builds. The upstream `Build` takes hours, so that commit is usually about a day behind the head, and a commit still running is skipped, not waited for. A commit whose `Build` failed or was cancelled is skipped too. The image depends on no other image. The number of library variants is in a label because the commit alone does not say it: the run compares the label of the image of the commit with the number the recipe builds, and builds the same commit again when they differ. `Picolibc image` and `CI images` follow, as `README.md` describes.
 
@@ -65,7 +66,7 @@ The GCC has no release to follow, so the scheduled run takes the latest commit o
 | :--- | :--- |
 | `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the `riscv-gnu-toolchain` commit; empty, the latest one whose upstream `Build` succeeded |
-| `ignore_ci` | with no `commit`, take the head of the `master` branch whatever its CI says |
+| `ignore_ci` | with no `commit`, take the head of the default branch whatever its CI says |
 | `force` | rebuild and republish even if the image for that commit exists |
 
 ## 4. Building locally
@@ -81,6 +82,8 @@ The build takes from tens of minutes to over an hour, depending on the machine.
 | :--- | :--- | :--- |
 | `BASE_IMAGE` | `ubuntu:26.04` | base image (multi-architecture) |
 | `RISCV_GNU_TOOLCHAIN_COMMIT` | none | the `riscv-gnu-toolchain` commit |
+| `RISCV_GNU_TOOLCHAIN_RELEASE` | empty | the release the commit belongs to; a release named for its date gives the date of line 2 of the `.tag`, and without one the date of the commit is used |
+| `RISCV_GNU_TOOLCHAIN_GCC_VERSION` | empty | the GCC version on line 2 of the `.tag`; empty, it reads the `BASE-VER` of the GCC it builds |
 | `MULTILIB` | the list of `scripts/gcc-multilib.sh` (the 384 variants) | the variants, in the format of the GCC option `--with-multilib-generator` |
 
 ---

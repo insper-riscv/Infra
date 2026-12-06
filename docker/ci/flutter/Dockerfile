@@ -6,7 +6,8 @@
 
 ARG BASE_IMAGE=ubuntu:26.04
 # A versão estável do Flutter e o sha256 do pacote dela. O workflow passa os da
-# release estável mais recente; estes valem para o build local.
+# release estável mais recente; vazios (build local), o build usa a release estável
+# mais recente e o sha256 que a lista de releases publica.
 ARG FLUTTER_VERSION=
 ARG FLUTTER_SHA256=
 

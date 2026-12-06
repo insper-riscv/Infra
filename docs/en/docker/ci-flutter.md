@@ -46,6 +46,12 @@ docker run --rm -v "$PWD":/workspace ghcr.io/insper-riscv/ci-flutter:latest flut
 docker build -f docker/ci/flutter/Dockerfile -t ci-flutter .
 ```
 
+| Argument | Default | Meaning |
+| :--- | :--- | :--- |
+| `BASE_IMAGE` | `ubuntu:26.04` | base image (multi-architecture) |
+| `FLUTTER_VERSION` | empty (the latest stable release) | stable Flutter version |
+| `FLUTTER_SHA256` | empty (the `sha256` the release list publishes for the version) | `sha256` of the Flutter package |
+
 ---
 
 Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../../LICENSE).

@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Prints the list of RISC-V library variants in the format of the GCC option
-# --with-multilib-generator: <march>-<mabi>--, separated by semicolons. The GCC of docker/base/gcc
-# is built with this list, and picolibc follows the variants that GCC reports.
+# Imprime a lista das variantes de biblioteca RISC-V no formato da opção do GCC
+# --with-multilib-generator: <march>-<mabi>--, separadas por ponto e vírgula. O GCC de docker/base/gcc
+# é construído com esta lista, e a picolibc segue as variantes que esse GCC informa.
 #
-# A variant is one choice on each axis below, with the ABIs that the choice allows:
-#   width     32 bits (RV32) or 64 bits (RV64)
-#   base      I (32 registers) or E (16 registers)
-#   multiply  none, Zmmul (multiply only) or M (multiply and divide)
-#   float     none, F or F and D
-#   A         without or with the atomic extension
-#   C         without or with the compressed instructions
-#   B         without or with the group Zba, Zbb and Zbs
-# For RV32 the ABIs are ilp32, ilp32f, ilp32d and ilp32e, and for RV64 they are lp64, lp64f, lp64d
-# and lp64e. The plain ABI is allowed for I with any float choice, the f ABI needs F and the d ABI
-# needs D, and E allows only the e ABI, without D.
+# Uma variante é uma escolha em cada eixo abaixo, com os ABIs que a escolha permite:
+#   largura        32 bits (RV32) ou 64 bits (RV64)
+#   base           I (32 registradores) ou E (16 registradores)
+#   multiplicação  nenhuma, Zmmul (só multiplicação) ou M (multiplicação e divisão)
+#   float          nenhum, F, ou F e D
+#   A              sem ou com a extensão atômica
+#   C              sem ou com as instruções compactas
+#   B              sem ou com o grupo Zba, Zbb e Zbs
+# Para RV32 os ABIs são ilp32, ilp32f, ilp32d e ilp32e, e para RV64 são lp64, lp64f, lp64d
+# e lp64e. O ABI simples é permitido para I com qualquer escolha de float, o ABI f exige F e o ABI d
+# exige D, e a base E permite só o ABI e, sem D.
 #
-#   scripts/gcc-multilib.sh                  prints the list of both widths (RV32 first, then RV64)
-#   scripts/gcc-multilib.sh --width 32|64    prints the list of one width
-#   scripts/gcc-multilib.sh --count          prints how many variants the list has
+#   scripts/gcc-multilib.sh                  imprime a lista das duas larguras (RV32 primeiro, depois RV64)
+#   scripts/gcc-multilib.sh --width 32|64    imprime a lista de uma largura
+#   scripts/gcc-multilib.sh --count          imprime quantas variantes a lista tem
 #   scripts/gcc-multilib.sh --width 64 --count
 set -euo pipefail
 

@@ -16,8 +16,9 @@
 | Recipe | `docker/base/spike/Dockerfile` |
 | Workflow | `Spike image` |
 | Tags | `<commit>` and `latest` |
-| Label | `riscv-isa-sim.commit` |
+| Label | `riscv-isa-sim.commit`, besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
 | Schedule | every day, 03:00 UTC |
+| Platforms | `linux/amd64` and `linux/arm64` |
 
 Spike has no release to follow (the last, `v1.1.0`, is from 2021). The scheduled run takes the latest commit of the `master` branch of `riscv-isa-sim` on which the `Continuous Integration` and `Debug Quick Test` workflows passed, and waits up to 60 minutes for a running one.
 
@@ -41,6 +42,7 @@ docker build -f docker/base/spike/Dockerfile -t base-spike \
 | :--- | :--- | :--- |
 | `BASE_IMAGE` | `ubuntu:26.04` | base image (multi-architecture) |
 | `RISCV_ISA_SIM_COMMIT` | none | the `riscv-isa-sim` commit to build |
+| `RISCV_ISA_SIM_RELEASE` | empty | the release the commit belongs to, on line 2 of the `.tag` |
 
 ---
 

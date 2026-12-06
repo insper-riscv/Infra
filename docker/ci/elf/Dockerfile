@@ -1,7 +1,6 @@
-# Level 2 of the images: the VHDL image plus the RISC-V GCC, picolibc (with libstdc++) and Spike, for
-# linux/amd64 and linux/arm64. The GCC, picolibc and Spike are copied from base-gcc, base-picolibc and
-# base-spike, and the 64-bit variants of picolibc from base-picolibc-rv64. See docs/en/docker/ci-elf.md.
-#
+# Nível 2 das imagens: a imagem VHDL mais o GCC RISC-V, a picolibc (com libstdc++) e o Spike, para
+# linux/amd64 e linux/arm64. O GCC, a picolibc e o Spike são copiados de base-gcc, base-picolibc e
+# base-spike, e as variantes de 64 bits da picolibc de base-picolibc-rv64. Ver docs/pt-br/docker/ci-elf.md.
 #   docker buildx build --platform linux/amd64,linux/arm64 -f docker/ci/elf/Dockerfile -t ci-elf \
 #     --build-arg VHDL_IMAGE=ci-vhdl --build-arg GCC_IMAGE=base-gcc \
 #     --build-arg PICOLIBC_IMAGE=base-picolibc --build-arg PICOLIBC_RV64_IMAGE=base-picolibc-rv64 \
@@ -20,17 +19,17 @@ FROM ${SPIKE_IMAGE} AS spike
 
 FROM ${VHDL_IMAGE}
 
-# libmpc3 and libmpfr6 are what cc1 of the RISC-V GCC links against; Spike needs nothing beyond the
-# base image.
+# libmpc3 e libmpfr6 são o que o cc1 do GCC RISC-V liga; o Spike não precisa de nada além da
+# imagem base.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       libmpc3 libmpfr6 \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=gcc /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
-# The two picolibc images install into the same prefix: their library directories do not overlap, and
-# every file they both have (the headers, the specs, the linker scripts, the C++ headers) must be the
-# same, or the one copied second would replace the other's.
+# As duas imagens da picolibc instalam no mesmo prefixo: os diretórios de biblioteca delas não se sobrepõem, e
+# todo arquivo que as duas têm (os cabeçalhos, as specs, os scripts de ligação, os cabeçalhos de C++) deve ser
+# igual, senão o copiado por último substituiria o outro.
 RUN --mount=type=bind,from=picolibc,source=/opt/riscv-foundation/riscv32-elf,target=/p32 \
     --mount=type=bind,from=picolibc-rv64,source=/opt/riscv-foundation/riscv32-elf,target=/p64 \
     set -e; cd /p64; \
@@ -43,8 +42,8 @@ COPY --from=spike /opt/riscv-foundation/spike /opt/riscv-foundation/spike
 
 ENV PATH=/opt/riscv-foundation/riscv32-elf/bin:/opt/riscv-foundation/spike/bin:$PATH
 
-# Fail the build here, not in a user's CI: the GCC compiles with picolibc and has libgcc, it has a
-# libgcc, a libc and a libstdc++ for every library variant it lists, and Spike runs.
+# Falha o build aqui, não no CI de quem usa: o GCC compila com a picolibc e tem libgcc, tem
+# libgcc, libc e libstdc++ para cada variante de biblioteca que lista, e o Spike roda.
 RUN set -e; \
     echo "gcc       $(riscv32-unknown-elf-gcc --version | head -n 1) (riscv-gnu-toolchain $(tail -n 1 /opt/riscv-foundation/riscv32-elf/.tag))"; \
     riscv32-unknown-elf-gcc --specs=picolibc.specs -E -x c /dev/null -o /dev/null; \

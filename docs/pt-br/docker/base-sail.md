@@ -7,7 +7,7 @@
 | Item | Detalhe |
 | :--- | :--- |
 | `sail_riscv_sim` | o executável do modelo, ligado estaticamente, em `/opt/riscv-foundation/sail/bin` |
-| `/opt/riscv-foundation/sail/.tag` | duas linhas. A primeira é o commit do `sail-riscv`, e a segunda é o número de release que o commit declara a data do commit e o commit curto (`0.16 2026-11-03 (dc286e6)`) |
+| `/opt/riscv-foundation/sail/.tag` | duas linhas. A primeira é o commit do `sail-riscv`, e a segunda é o número de release que o commit declara, a data do commit e o commit curto (`0.16 2026-11-03 (dc286e6)`) |
 
 O build busca o commit pelo hash, baixa o compilador Sail que esse commit exige (`cmake/sail_required_version.txt`, o binário da release do `rems-project/sail` para a arquitetura da build) e compila o modelo com CMake e Ninja, como o upstream compila a release. Em seguida confere que `sail_riscv_sim --version` imprime o número de release que o commit declara em `cmake/project_version.cmake`, que é o valor que o ACT4 compara com o seu requisito, e que o executável não tem biblioteca faltando. Qualquer divergência falha o build.
 
@@ -18,8 +18,9 @@ O build busca o commit pelo hash, baixa o compilador Sail que esse commit exige 
 | Receita | `docker/base/sail/Dockerfile` |
 | Workflow | `Sail image` |
 | Tags | o commit e `latest` |
-| Rótulos | `sail-riscv.version` (o número de release que o commit declara) e `sail-riscv.commit` |
+| Rótulos | `sail-riscv.version` (o número de release que o commit declara) e `sail-riscv.commit`, além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
 | Agenda | todo dia, 03:00 UTC |
+| Plataformas | `linux/amd64` e `linux/arm64` |
 
 O commit é o mais recente da `master` do `riscv/sail-riscv` em que o workflow `ci.yml` do próprio upstream terminou com sucesso. O upstream integra por fila de merge, então esse workflow roda em `merge_group` além de `push`, e um sucesso em qualquer um dos dois vale. Um commit que ainda roda é esperado por alguns minutos e um que falhou é pulado.
 

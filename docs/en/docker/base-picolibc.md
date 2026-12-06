@@ -186,8 +186,9 @@ A program that uses `new` or exceptions pulls in `getentropy` and `read` (and, f
 | Workflow | `Picolibc image` |
 | Images | `base-picolibc` (`WIDTH=32`, the RV32 variants) and `base-picolibc-rv64` (`WIDTH=64`, the RV64 ones), built by the same workflow, one for each width |
 | Tags | `<picolibc commit>-<GCC commit>` and `latest`, in each image |
-| Labels | `picolibc.commit`, `riscv-gnu-toolchain.commit` and `riscv-gnu-toolchain.variants` (the number of variants of that GCC) |
-| Schedule | every day, 03:10 UTC, and when `GCC image` finishes |
+| Labels | `picolibc.commit`, `riscv-gnu-toolchain.commit` and `riscv-gnu-toolchain.variants` (the number of variants of that GCC), besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
+| Schedule | every day, 03:10 UTC, and when `GCC image` finishes successfully on `main` |
+| Platforms | `linux/amd64` and `linux/arm64` |
 
 The workflow follows series 1 (`SERIES`), so the scheduled run takes the latest `1.x.y` release tag. The scheduled run waits for a `GCC image` run that is going, and the end of that run triggers this workflow again with the new GCC. The tag has the two commits only, so the run also compares the number of variants in the label of the image of that tag with the one of the GCC, and builds again when they differ. The two images are built together, and the lack of either one builds both.
 
@@ -222,9 +223,9 @@ The build takes hours, because it builds libstdc++ for 192 variants. The `MULTIL
 | Argument | Default | Meaning |
 | :--- | :--- | :--- |
 | `BASE_IMAGE` | `ubuntu:26.04` | base image (multi-architecture) |
-| `GCC_IMAGE` | `base-gcc:latest` | the GCC that compiles picolibc |
+| `GCC_IMAGE` | `ghcr.io/insper-riscv/base-gcc:latest` | the GCC that compiles picolibc |
 | `PICOLIBC_COMMIT` | none | the picolibc commit to compile |
-| `GCC_COMMIT` | none | the GCC commit of that image, where the libstdc++ source comes from, recorded in the tag |
+| `GCC_COMMIT` | none | the GCC commit of that image, where the libstdc++ source comes from, recorded in the label `riscv-gnu-toolchain.commit` |
 | `WIDTH` | `32` | `32` builds the RV32 variants (the root and the `rv32` ones), and `64` the RV64 ones |
 | `CXX_BATCH` | `12` | how many libstdc++ variants are built before the build tree is deleted |
 | `CXX_JOBS` | `auto` | how many batches are built at the same time: a number, or `auto` for one for every 7 cores of the builder |
@@ -242,7 +243,5 @@ What the image does not deliver, measured with GCC 16.1.0, and the consequence o
 | 5 | `libstdc++` asks the runtime for `getentropy`, `read`, `open` and `close` | A program with `new` or exceptions fails to link without them. Tools generates stubs that return `ENOSYS` when `toolchain.cxx` is on |
 
 ---
-
-
 
 Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../../LICENSE).

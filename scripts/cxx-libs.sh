@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# Builds libsupc++ and libstdc++ of the RISC-V GCC for the library variants of one width, against the
-# picolibc already installed in the prefix of that GCC, and installs them under DESTDIR. It is the C++
-# stage of docker/base/picolibc/Dockerfile.
+# Constrói a libsupc++ e a libstdc++ do GCC RISC-V para as variantes de biblioteca de uma largura, contra a
+# picolibc já instalada no prefixo desse GCC, e as instala sob DESTDIR. É o estágio C++ de
+# docker/base/picolibc/Dockerfile.
 #
-# The GCC of base-gcc is installed without its source or build tree, so the target libraries are
-# configured from the gcc source of the same riscv-gnu-toolchain commit, with the installed compiler
-# standing in for the one that would have been built. The variants are built in batches: each batch
-# is configured, built, installed and its build tree deleted, so the disk holds one batch at a time
-# for each batch that runs at once. Batches are independent of each other (each has its own build tree
-# and install tree, and installs files no other batch installs), so <jobs> of them run at the same
-# time, each with make -j<cores / jobs>: the make of one batch builds the variants one after the other
-# and leaves most of a large machine idle.
-# libatomic is not built, because GCC does not support it for a bare-metal ELF target.
+# O GCC da base-gcc é instalado sem o fonte nem a árvore de construção, então as bibliotecas do alvo são
+# configuradas a partir do fonte gcc do mesmo commit do riscv-gnu-toolchain, com o compilador instalado
+# no lugar do que seria construído. As variantes são construídas em lotes: cada lote é configurado,
+# construído, instalado e tem a árvore de construção apagada, então o disco guarda um lote por vez
+# para cada lote que roda ao mesmo tempo. Os lotes são independentes entre si (cada um tem a própria árvore
+# de construção e de instalação, e instala arquivos que nenhum outro lote instala), então <jobs> deles rodam
+# ao mesmo tempo, cada um com make -j<núcleos / jobs>: o make de um lote constrói as variantes uma
+# depois da outra e deixa ociosa a maior parte de uma máquina grande.
+# A libatomic não é construída, porque o GCC não a suporta para um alvo ELF bare-metal.
 #
 #   scripts/cxx-libs.sh <width> <gcc-source> <prefix> <destdir> <batch-size> [<jobs>]
 #
-#   width        32 or 64: which variants of the compiler to build (for 32, the root of the library
-#                directory and every rv32 variant; for 64, every rv64 variant)
-#   gcc-source   the gcc directory of riscv-gnu-toolchain
-#   prefix       where the GCC and picolibc are installed (/opt/riscv-foundation/riscv32-elf)
-#   destdir      the root the libraries and headers are installed under
-#   batch-size   how many variants are built before the build tree is deleted
-#   jobs         how many batches are built at the same time (default 1), or auto for one batch
-#                for every 7 cores of the machine (at least 1); the disk holds about 0.65 GB for
-#                each variant of each batch running
+#   width        32 ou 64: quais variantes do compilador construir (para 32, a raiz do diretório de
+#                bibliotecas e toda variante rv32; para 64, toda variante rv64)
+#   gcc-source   o diretório gcc do riscv-gnu-toolchain
+#   prefix       onde o GCC e a picolibc estão instalados (/opt/riscv-foundation/riscv32-elf)
+#   destdir      a raiz sob a qual as bibliotecas e os cabeçalhos são instalados
+#   batch-size   quantas variantes são construídas antes de a árvore de construção ser apagada
+#   jobs         quantos lotes são construídos ao mesmo tempo (padrão 1), ou auto para um lote
+#                a cada 7 núcleos da máquina (no mínimo 1); o disco guarda cerca de 0,65 GB para
+#                cada variante de cada lote em execução
 set -euo pipefail
 
 [ "$#" -eq 5 ] || [ "$#" -eq 6 ] || { echo "usage: $0 <width> <gcc-source> <prefix> <destdir> <batch-size> [<jobs>]" >&2; exit 2; }
@@ -47,8 +47,8 @@ esac
 work="$(mktemp -d /tmp/cxx-libs.XXXXXX)"
 trap 'rm -rf "$work"' EXIT
 
-# The configure and the build ask the compiler for its variants (-print-multi-lib). These wrappers
-# answer with only the lines of the batch being built, which is how a batch is chosen.
+# O configure e o build perguntam ao compilador quais são as variantes (-print-multi-lib). Estes wrappers
+# respondem só com as linhas do lote em construção, que é como um lote é escolhido.
 mkdir "$work/wrap"
 for lang in gcc g++; do
   cat > "$work/wrap/wrap-$lang" <<WRAP
@@ -63,13 +63,13 @@ WRAP
   chmod +x "$work/wrap/wrap-$lang"
 done
 
-# The archives are made deterministic: ar and ranlib run in the D mode (no timestamp, owner or file mode
-# in the archive), so the same objects give the same libstdc++.a, libstdc++exp.a and libsupc++.a on
-# any machine and on any day. libtool calls $AR with its own flags (cru), so the wrapper adds D to the
-# operation letters instead of relying on AR_FLAGS.
+# Os arquivos .a são tornados determinísticos: ar e ranlib rodam no modo D (sem data, dono nem modo de
+# arquivo no .a), então os mesmos objetos dão o mesmo libstdc++.a, libstdc++exp.a e libsupc++.a em
+# qualquer máquina e em qualquer dia. O libtool chama $AR com flags próprias (cru), então o wrapper
+# acrescenta D às letras de operação em vez de depender de AR_FLAGS.
 cat > "$work/wrap/wrap-ar" <<WRAP
 #!/bin/bash
-# libtool calls: ar --plugin <lto plugin> cru <archive> <objects>; D goes on the operation letters.
+# o libtool chama: ar --plugin <plugin lto> cru <arquivo> <objetos>; o D vai nas letras de operação.
 args=()
 done=0
 for arg in "\$@"; do
@@ -86,9 +86,9 @@ exec $tool-ranlib -D "\$@"
 WRAP
 chmod +x "$work/wrap/wrap-ar" "$work/wrap/wrap-ranlib"
 
-# The configure of the target libraries takes ar and ranlib from the build-time tools directory and
-# writes them into libtool, so the variable AR_FOR_TARGET alone does not reach the archives. A copy of
-# that directory (links) with the two wrappers in place of ar and ranlib is what the configure gets.
+# O configure das bibliotecas do alvo pega ar e ranlib do diretório de ferramentas de build e
+# os grava no libtool, então a variável AR_FOR_TARGET sozinha não chega aos arquivos .a. Uma cópia
+# desse diretório (links) com os dois wrappers no lugar de ar e ranlib é o que o configure recebe.
 mkdir "$work/btt"
 for f in "$prefix/$tuple/bin"/*; do ln -s "$f" "$work/btt/$(basename "$f")"; done
 ln -sf "$work/wrap/wrap-ar" "$work/btt/ar"
@@ -103,8 +103,8 @@ cc="$work/wrap/wrap-gcc"
 cxx="$work/wrap/wrap-g++"
 ar="$work/wrap/wrap-ar"
 ranlib="$work/wrap/wrap-ranlib"
-# Builds and installs one batch (the file of its lines) in a build tree of its own, then copies it into
-# destdir. It runs in a subshell, so the directory and the variable it sets stay in that batch.
+# Constrói e instala um lote (o arquivo com as linhas dele) numa árvore de construção própria, depois o copia para
+# destdir. Roda num subshell, então o diretório e a variável que ele define ficam nesse lote.
 build_batch() (
   lines="$1"
   id="$(basename "$lines")"
@@ -124,32 +124,32 @@ build_batch() (
       --with-build-time-tools="$work/btt" \
       CC_FOR_TARGET="$cc" CXX_FOR_TARGET="$cxx" AR_FOR_TARGET="$ar" RANLIB_FOR_TARGET="$ranlib" \
       CFLAGS_FOR_TARGET="-Os -mcmodel=$cmodel" CXXFLAGS_FOR_TARGET="-Os -mcmodel=$cmodel"
-    # The compiler targets are marked as up to date (-o), so make does not build the GCC, and the
-    # compilers are given on the command line because the configure values do not reach the rules.
+    # Os alvos do compilador são marcados como atualizados (-o), então o make não constrói o GCC, e os
+    # compiladores vão na linha de comando porque os valores do configure não chegam às regras.
     make -j"$threads" -o all-gcc -o maybe-all-gcc -o all-target-libgcc -o maybe-all-target-libgcc \
       CC_FOR_TARGET="$cc" GCC_FOR_TARGET="$cc" CXX_FOR_TARGET="$cxx" RAW_CXX_FOR_TARGET="$cxx" \
       AR_FOR_TARGET="$ar" RANLIB_FOR_TARGET="$ranlib" \
       all-target-libstdc++-v3
-    # install-target-libstdc++-v3 depends on install-target-libgcc, which is not built here.
+    # install-target-libstdc++-v3 depende de install-target-libgcc, que não é construído aqui.
     make -C "$tuple/libstdc++-v3" DESTDIR="$dir/inst" install
   } > "$dir/log" 2>&1 || { tail -n 120 "$dir/log"; echo "batch $id failed" >&2; exit 1; }
-  # The install treats the first variant of a batch as the default one: it also puts its libraries in
-  # the root of lib and its c++config.h in the default bits directory. Only the variant of the root
-  # (rv32i/ilp32, the first of the first batch of width 32) keeps those; the others keep just their
-  # own directories, so no batch overwrites what another installed.
+  # A instalação trata a primeira variante de um lote como a padrão: ela também põe as bibliotecas dela na
+  # raiz de lib e o c++config.h dela no diretório bits padrão. Só a variante da raiz
+  # (rv32i/ilp32, a primeira do primeiro lote da largura 32) mantém esses; as outras mantêm só os
+  # próprios diretórios, então nenhum lote sobrescreve o que outro instalou.
   if [ "$width" = 64 ] || ! grep -q '^\.;' "$lines"; then
     find "$dir/inst$prefix/$tuple/lib" -maxdepth 1 -type f \( -name 'libstdc++*' -o -name 'libsupc++*' \) -delete
     find "$dir"/inst"$prefix/$tuple"/include/c++/*/"$tuple" -mindepth 1 -maxdepth 1 ! -name 'rv*' -exec rm -rf {} +
   fi
-  # One batch at a time writes into destdir: the batches share parent directories and the headers
-  # every batch installs with the same content.
+  # Um lote por vez escreve em destdir: os lotes compartilham diretórios pai e os cabeçalhos
+  # que todo lote instala com o mesmo conteúdo.
   flock "$work/merge.lock" cp -a "$dir/inst/." "$dest/"
   rm -rf "$dir"
   echo "batch $id: $n variants in $(( $(date +%s) - start )) s"
 )
 
-# At most <jobs> batches run at once, each in a process group of its own (set -m), so that stopping one
-# stops the make and the compilers under it too. The first batch that fails stops the others and the script.
+# No máximo <jobs> lotes rodam ao mesmo tempo, cada um num grupo de processos próprio (set -m), para que parar um
+# pare também o make e os compiladores sob ele. O primeiro lote que falha para os outros e o script.
 set -m
 failed=0
 pids=()

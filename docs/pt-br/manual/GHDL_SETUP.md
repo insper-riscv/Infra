@@ -42,7 +42,7 @@ TAG=$(git ls-remote --tags --refs https://github.com/ghdl/ghdl 'v6.*' | sed 's|.
       | grep -E '^v6\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
 
 if [ "$(cat "$PREFIX/.tag" 2>/dev/null)" = "$TAG" ]; then
-  echo "GHDL is already at $TAG, nothing to do"
+  echo "O GHDL já está em $TAG, nada a fazer"
   exit 0
 fi
 
@@ -59,8 +59,8 @@ echo "$TAG" > "$PREFIX/.tag"
 ```
 
 - `--with-llvm-config` seleciona o backend LLVM, que elabora um design num executável: use `ghdl -a`, `ghdl -e` e `ghdl -r` (ou `ghdl --elab-run`), nunca um `ghdl -r` solto depois de só `-a`.
-- O build roda em `/var/tmp`, e não em `/tmp`, que costuma ser um tmpfs pequeno demais para a árvore de build, e o diretório é apagado ao final.
-- O `.tag` é gravado por último: um build interrompido deixa a instalação sem `.tag`, então a próxima execução recompila em vez de confiar numa instalação incompleta, e uma execução na versão já instalada não faz nada.
+- O build roda em `/var/tmp` e o diretório é apagado ao final.
+- O `.tag` é gravado por último, e uma execução na versão já instalada não faz nada.
 
 Para atualizar, rode de novo o script da seção 2.
 

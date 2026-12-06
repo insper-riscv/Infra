@@ -1,6 +1,6 @@
 # Installing the ACT4 environment
 
-The dependencies to run the ACT4 suite (riscv-arch-test, the Architectural Certification Tests): Ruby, Bundler, the Ruby gems of the UDB and the Python packages of one ACT4 commit. The RISC-V GCC ([GCC_SETUP.md](GCC_SETUP.md)), `uv` and Python ([PYTHON_SETUP.md](PYTHON_SETUP.md)) and Sail ([SAIL_SETUP.md](SAIL_SETUP.md)) are installed before. The install produces:
+The dependencies to run the ACT4 suite (riscv-arch-test, the Architectural Certification Tests), which are Ruby, Bundler, the Ruby gems of the UDB and the Python packages of one ACT4 commit. The RISC-V GCC ([GCC_SETUP.md](GCC_SETUP.md)), `uv` and Python ([PYTHON_SETUP.md](PYTHON_SETUP.md)) and Sail ([SAIL_SETUP.md](SAIL_SETUP.md)) are installed before. The install produces:
 
 | Component | Role |
 | :--- | :--- |
@@ -52,8 +52,7 @@ BUNDLER_VERSION=4.0.23
 
 gem install --no-document bundler -v "$BUNDLER_VERSION"
 
-# fixed directories that any user can write, so a project's own checkout of ACT4 finds the
-# gems and the Python packages and can still add what its commit needs
+# fixed directories that any user can write to
 cat > /etc/profile.d/act4.sh <<'EOF'
 export BUNDLE_PATH=/opt/act-bundle
 export UV_CACHE_DIR=/opt/act-uv-cache
@@ -74,8 +73,8 @@ git -C "$BUILD_DIR/act4" checkout FETCH_HEAD
 chmod -R a+rwX "$BUNDLE_PATH" "$UV_CACHE_DIR" "$XDG_CACHE_HOME"
 ```
 
-- Set `ACT4_COMMIT` to the commit of `riscv/riscv-arch-test` that the project pins, so the dependencies installed are the ones that commit records.
-- `/etc/profile.d/act4.sh` points `BUNDLE_PATH`, `UV_CACHE_DIR` and `XDG_CACHE_HOME` at the three directories, in every shell; the directories are writable by any user, so a project's own checkout of ACT4 finds what was installed and can still add what its commit needs.
+- Set `ACT4_COMMIT` to the commit of `riscv/riscv-arch-test` that the project pins.
+- `/etc/profile.d/act4.sh` points `BUNDLE_PATH`, `UV_CACHE_DIR` and `XDG_CACHE_HOME` at the three directories in every shell, and any user can write to them.
 
 To update, run the script of section 2 again.
 

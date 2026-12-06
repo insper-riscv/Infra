@@ -1,9 +1,9 @@
-# GTKWave, the waveform viewer, from the lts branch (the 3.3 maintenance line) of gtkwave/gtkwave, GTK 3 tree
-# (gtkwave3-gtk3): GTK 3 has a Wayland backend, so it runs on Wayland natively and on X11. Alone:
-# the published image holds just the install directory, and the dev tools image
-# (docker/dev-tools/Dockerfile) copies it from there.
+# GTKWave, o visualizador de formas de onda, da branch lts (a linha de manutenção 3.3) do gtkwave/gtkwave,
+# árvore GTK 3 (gtkwave3-gtk3): o GTK 3 tem backend Wayland, então roda nativamente no Wayland e no X11.
+# Sozinho: a imagem publicada contém só o diretório de instalação, e a imagem de ferramentas de
+# desenvolvimento (docker/dev-tools/Dockerfile) o copia dali.
 #
-# The commit of gtkwave/gtkwave to build has no default (the head of the lts branch):
+# O commit do gtkwave/gtkwave a construir não tem valor padrão (a ponta da branch lts):
 #
 #   docker build -f docker/base/gtkwave/Dockerfile -t base-gtkwave \
 #     --build-arg GTKWAVE_COMMIT="$(git ls-remote https://github.com/gtkwave/gtkwave refs/heads/lts | cut -f1)" .
@@ -26,10 +26,10 @@ RUN git init /src \
  && git -C /src fetch --depth 1 https://github.com/gtkwave/gtkwave "${GTKWAVE_COMMIT}" \
  && git -C /src checkout FETCH_HEAD
 
-# Tcl is not needed to view a waveform, and the MIME database is updated by the image that
-# installs it. The code of this line is old C: a current GCC (14 and later) rejects, by default,
-# the callback signatures it uses, so those diagnostics stay warnings, as they were for the
-# compilers it was written for.
+# O Tcl não é necessário para ver uma forma de onda, e o banco de dados MIME é atualizado pela imagem
+# que instala o GTKWave. O código desta linha é C antigo: um GCC atual (14 em diante) rejeita, por
+# padrão, as assinaturas de callback que ele usa, então esses diagnósticos continuam avisos, como
+# eram para os compiladores para os quais ele foi escrito.
 RUN cd /src/gtkwave3-gtk3 \
  && CFLAGS="-O2 -std=gnu17 -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
     ./configure --prefix=/opt/gtkwave --enable-gtk3 --disable-tcl --disable-mime-update \
@@ -38,8 +38,8 @@ RUN cd /src/gtkwave3-gtk3 \
  && { echo "${GTKWAVE_COMMIT}"; echo "$(sed -n 's/^AC_INIT(gtkwave-gtk3, *\([0-9.]*\),.*/\1/p' configure.ac | head -n 1) $(git -C /src log -1 --format=%cs) ($(echo "${GTKWAVE_COMMIT}" | cut -c1-7))"; } > /opt/gtkwave/.tag \
  && rm -rf /src
 
-# Fail the build, before anything is published, if the binary lacks a library it needs at run
-# time that this image does not install.
+# Falha o build, antes de publicar qualquer coisa, se o executável precisa em tempo de execução de
+# uma biblioteca que esta imagem não instala.
 RUN ls /opt/gtkwave/bin && ! ldd /opt/gtkwave/bin/gtkwave | grep "not found"
 
 

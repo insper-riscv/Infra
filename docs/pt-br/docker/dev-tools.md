@@ -32,7 +32,7 @@ Em um `.devcontainer/devcontainer.json`:
 }
 ```
 
-### 2.1 Abrir o GTKWave
+### 2.1. Abrir o GTKWave
 
 O GTKWave é a árvore GTK 3 da linha de manutenção 3.3, que tem backend Wayland. O `twinwave` e a opção `-X` embutem janelas com XEmbed, que só existe em X11, e não funcionam em Wayland; abrir um arquivo de forma de onda não usa nenhum dos dois.
 

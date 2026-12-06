@@ -10,8 +10,8 @@ Este documento define as regras obrigatórias de codificação, organização es
 | :--- | :--- |
 | Receitas | Uma imagem por ferramenta, cada uma em seu `docker/base/<ferramenta>/Dockerfile`, `docker/ci/<nível>/Dockerfile` ou `docker/dev-tools/Dockerfile` |
 | Construção | Multi-stage, descartando compiladores e fontes da imagem final |
-| Usuário | Processo final sem privilégios (non-root) com UID/GID fixos |
-| Versões | Versões de ferramentas e imagens base fixadas; nenhuma tag flutuante como `latest` em receitas |
+| Usuário | Processo final sem privilégios (non-root) com UID/GID fixos em `dev_tools` e `ci-flutter`; ficam de fora as imagens `FROM scratch` (só arquivos) e as imagens de CI, que rodam como root dentro do job |
+| Versões | Versões de ferramentas e imagens base externas fixadas; flutuam apenas as imagens internas `ghcr.io/insper-riscv/*:latest` (argumentos `*_IMAGE`) e as majors de `docker/ci/vhdl/static-analysis.txt`, para a reconstrução automática chegar aos níveis acima |
 | Segredos | Nunca em camadas da imagem nem em `ARG`/`ENV`; usar secrets de build |
 | Comentários | Em **português**, descrevendo o que cada etapa produz |
 

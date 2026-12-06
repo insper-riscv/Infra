@@ -22,7 +22,7 @@ Os comandos foram executados no Ubuntu 26.04.
 ```bash
 sudo apt-get install -y build-essential cmake git ca-certificates python3 pkg-config gawk \
   bison flex libreadline-dev libffi-dev libfl-dev tcl-dev zlib1g-dev python3-click \
-  autoconf gperf libgmp-dev libmpfr-dev meson ninja-build curl wget m4
+  autoconf gperf libgmp-dev libmpfr-dev meson ninja-build
 ```
 
 ### 1.2. RHEL-like (`dnf`/`yum`)
@@ -41,7 +41,7 @@ No próprio RHEL, o `epel-release` não está nos repositórios base: habilite o
 ```bash
 sudo dnf install -y gcc gcc-c++ make cmake git ca-certificates python3 pkgconf-pkg-config \
   gawk bison flex flex-devel readline-devel libffi-devel tcl-devel zlib-devel python3-click \
-  autoconf gperf gmp-devel mpfr-devel meson ninja-build curl wget m4
+  autoconf gperf gmp-devel mpfr-devel meson ninja-build
 ```
 
 ## 2. Compilar e instalar
@@ -55,7 +55,7 @@ TAG=$(git ls-remote --tags --refs https://github.com/YosysHQ/yosys 'v0.*' | sed 
       | grep -E '^v0\.[0-9]+$' | sort -V | tail -n 1)
 
 if [ "$(cat "$PREFIX/.tag" 2>/dev/null)" = "$TAG" ]; then
-  echo "Yosys is already at $TAG, nothing to do"
+  echo "O Yosys já está em $TAG, nada a fazer"
   exit 0
 fi
 
@@ -63,7 +63,7 @@ BUILD_DIR=$(mktemp -d -p /var/tmp yosys-build.XXXXXX)
 trap "rm -rf \"$BUILD_DIR\"" EXIT
 rm -rf "$PREFIX"
 
-# Yosys, without the Slang front end
+# Yosys, sem o front end Slang
 git clone --depth 1 --branch "$TAG" https://github.com/YosysHQ/yosys "$BUILD_DIR/yosys"
 git -C "$BUILD_DIR/yosys" submodule update --init --depth 1 \
   abc libs/symfpu libs/cxxopts libs/fmt libs/tomlplusplus
@@ -73,11 +73,11 @@ cmake -B build . -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
 cmake --build build --parallel "$(nproc)"
 cmake --install build --strip
 
-# SBY, the release with the same version
+# SBY, a release com a mesma versão
 git clone --depth 1 --branch "$TAG" https://github.com/YosysHQ/sby "$BUILD_DIR/sby"
 make -C "$BUILD_DIR/sby" install PREFIX="$PREFIX" YOSYS_RELEASE_VERSION="SBY $TAG"
 
-# Yices, the latest 2.N.P release
+# Yices, a release 2.N.P mais recente
 YICES_TAG=$(git ls-remote --tags --refs https://github.com/SRI-CSL/yices2 | sed 's|.*refs/tags/||' \
             | grep -iE '^yices-2\.[0-9]+\.[0-9]+$' | sort -t- -k2,2V | tail -n 1)
 git clone --depth 1 --branch "$YICES_TAG" https://github.com/SRI-CSL/yices2 "$BUILD_DIR/yices2"
@@ -87,7 +87,7 @@ autoconf
 make -j"$(nproc)"
 make install
 
-# Bitwuzla, the latest 0.N.P release
+# Bitwuzla, a release 0.N.P mais recente
 BITWUZLA_TAG=$(git ls-remote --tags --refs https://github.com/bitwuzla/bitwuzla '0.*' | sed 's|.*refs/tags/||' \
                | grep -E '^0\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
 git clone --depth 1 --branch "$BITWUZLA_TAG" https://github.com/bitwuzla/bitwuzla "$BUILD_DIR/bitwuzla"
@@ -102,10 +102,10 @@ echo "$TAG" > "$PREFIX/.tag"
 
 - `-DYOSYS_WITHOUT_SLANG=ON` deixa de fora o front end de SystemVerilog baseado no Slang, a maior parte do build; as propriedades são lidas com o `read_verilog -formal -sv` embutido.
 - `-DYOSYS_USE_BUNDLED_LIBS=ON` usa as bibliotecas que o Yosys traz como submódulos (`cxxopts`, `fmt`, `tomlplusplus`), e `abc` e `symfpu` são os outros submódulos de que um build sem o Slang precisa.
-- O `sby` é Python e se instala ao lado do Yosys; `python3-click` é a biblioteca que ele importa, e `YOSYS_RELEASE_VERSION` dá a ele a string de versão que um clone sem histórico não consegue calcular.
+- O `sby` é Python e se instala ao lado do Yosys; `python3-click` é a biblioteca que ele importa, e `YOSYS_RELEASE_VERSION` define a string de versão dele.
 - Os solvers que o `sby` roda (`yices-smt2` e `bitwuzla`) são compilados da release mais recente de cada série e instalados em `$PREFIX`, ao lado do Yosys; o `sby` os chama pelo `PATH`.
-- O build roda em `/var/tmp`, e não em `/tmp`, que costuma ser um tmpfs pequeno demais para a árvore de build, e o diretório é apagado ao final.
-- O `.tag` é gravado por último: um build interrompido deixa a instalação sem `.tag`, então a próxima execução recompila em vez de confiar numa instalação incompleta, e uma execução na versão já instalada não faz nada.
+- O build roda em `/var/tmp` e o diretório é apagado ao final.
+- O `.tag` é gravado por último, e uma execução na versão já instalada não faz nada.
 
 Para atualizar, rode de novo o script da seção 2. O `.tag` registra só a release do Yosys; para pegar solvers novos na mesma release, apague `/opt/yosys/.tag` antes.
 

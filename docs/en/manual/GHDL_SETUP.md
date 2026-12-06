@@ -59,8 +59,8 @@ echo "$TAG" > "$PREFIX/.tag"
 ```
 
 - `--with-llvm-config` selects the LLVM backend, which elaborates a design into an executable: use `ghdl -a`, `ghdl -e` and `ghdl -r` (or `ghdl --elab-run`), never a bare `ghdl -r` after only `-a`.
-- The build runs in `/var/tmp`, not in `/tmp`, which is often a tmpfs too small for the build tree, and the directory is deleted at the end.
-- `.tag` is written last: an interrupted build leaves the install without `.tag`, so the next run rebuilds instead of trusting an incomplete install, and a run at the version already installed does nothing.
+- The build runs in `/var/tmp` and the directory is deleted at the end.
+- `.tag` is written last, and a run at the version already installed does nothing.
 
 To update, run the script of section 2 again.
 

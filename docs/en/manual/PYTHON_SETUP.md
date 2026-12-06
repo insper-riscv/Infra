@@ -1,6 +1,6 @@
 # Installing uv, Python and cocotb
 
-`uv` and a Python for every user of the machine, with cocotb, the library the testbenches use, and `click`, which SBY imports. The install produces:
+Installs `uv` and a Python for every user of the machine, with cocotb, the library the testbenches use, and `click`, which SBY imports. The install produces:
 
 | Component | Role |
 | :--- | :--- |
@@ -73,10 +73,10 @@ export UV_PYTHON_PREFERENCE=only-managed
 EOF
 ```
 
-- Python 3.14 is the version the projects require (`>=3.14,<3.15`), and cocotb 2.1.0 is the first release that supports it; cocotb is what fixes the Python version.
-- The installer of the chosen `uv` version checks the binary against the SHA-256 it carries, and `UV_UNMANAGED_INSTALL` installs into `/usr/local/bin` without changing anyone's `PATH` or shell profile.
-- `--break-system-packages` is needed because `uv` marks the Python it installs as externally managed.
-- `/etc/profile.d/uv-python.sh` makes every shell find this Python, so a project's `uv sync` uses it instead of downloading another.
+- Python 3.14 is the version the projects require (`>=3.14,<3.15`), with cocotb 2.1.0.
+- `UV_UNMANAGED_INSTALL` installs `uv` into `/usr/local/bin` without changing the `PATH` or the shell profile.
+- `--break-system-packages` installs the packages into the Python that `uv` installed.
+- `/etc/profile.d/uv-python.sh` makes every shell use this Python, including in the `uv sync` of a project.
 
 To update, run the script of section 2 again.
 

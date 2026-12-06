@@ -69,8 +69,9 @@ rm /tmp/sail.tar.gz
 echo "$VERSION" > "$PREFIX/.tag"
 ```
 
-- The release names its tarballs by the architecture of the machine (`x86_64`, `aarch64`), and GitHub publishes the SHA-256 of each asset, which the script checks before extracting.
-- `.tag` is written last: an interrupted run leaves the install without `.tag`, so the next one installs again instead of trusting an incomplete install, and a run at the version already installed does nothing.
+- The tarball is chosen by the architecture of the machine (`x86_64` or `aarch64`), and the script checks the SHA-256 that GitHub publishes for it before extracting.
+- `.tag` is written last, and a run at the version already installed does nothing.
+- The [`base-sail`](../docker/base-sail.md) image builds one commit of `riscv/sail-riscv` and installs only `sail_riscv_sim`; this guide installs the stable release, with `include` and `share`.
 
 To update, run the script of section 2 again.
 

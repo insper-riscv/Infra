@@ -1,13 +1,13 @@
-# Level 1 of the images: GHDL, Yosys with SBY, the GHDL plugin for Yosys, the SMT solvers Yices
-# and Bitwuzla, uv, Python with cocotb, the static analysis tools and riscv-tools, for
-# linux/amd64 and linux/arm64. GHDL, Yosys and the solvers are copied from base-ghdl, base-yosys,
-# base-yices and base-bitwuzla. See docs/en/docker/ci-vhdl.md.
+# Nível 1 das imagens: GHDL, Yosys com SBY, o plugin do GHDL para o Yosys, os solvers SMT Yices
+# e Bitwuzla, uv, Python com cocotb, as ferramentas de análise estática e o riscv-tools, para
+# linux/amd64 e linux/arm64. O GHDL, o Yosys e os solvers são copiados de base-ghdl, base-yosys,
+# base-yices e base-bitwuzla. Ver docs/pt-br/docker/ci-vhdl.md.
 #
 #   docker buildx build --platform linux/amd64,linux/arm64 -f docker/ci/vhdl/Dockerfile -t ci-vhdl \
 #     --build-arg UV_VERSION=<0.x.y> .
 
 ARG BASE_IMAGE=ubuntu:26.04
-# Python and cocotb move together (cocotb fixes the Python version); click is what sby imports (the CI images workflow passes the latest 8.x on PyPI).
+# Python e cocotb andam juntos (o cocotb fixa a versão do Python); click é o que o sby importa (o workflow CI images passa o 8.x mais recente do PyPI).
 ARG PYTHON_VERSION=3.14
 ARG COCOTB_VERSION=2.1.0
 ARG CLICK_VERSION=8.5.1
@@ -15,13 +15,13 @@ ARG GHDL_IMAGE=ghcr.io/insper-riscv/base-ghdl:latest
 ARG YOSYS_IMAGE=ghcr.io/insper-riscv/base-yosys:latest
 ARG YICES_IMAGE=ghcr.io/insper-riscv/base-yices:latest
 ARG BITWUZLA_IMAGE=ghcr.io/insper-riscv/base-bitwuzla:latest
-# The commit of insper-riscv/Tools to install: the CLI (riscv-tools) comes with the image. The CI images
-# workflow passes the commit of the latest stable release (Tools publishes it only after its CI succeeded); this
-# default is for local builds.
+# O commit de insper-riscv/Tools a instalar: a CLI (riscv-tools) vem com a imagem. O workflow CI images
+# passa o commit da release estável mais recente (o Tools só a publica depois que o CI dele passou); este
+# padrão serve para builds locais.
 ARG TOOLS_COMMIT=c20e29e7a589f34656de80775cec8145511a47f6
-# The plugin follows the release tags ghdl-v<series>.N.P of ghdl/ghdl-yosys-plugin, of the same major as GHDL.
-# The CI images workflow passes the commit of the latest one as GHDL_YOSYS_PLUGIN_REF and its version; empty (a
-# local build), the build takes that tag itself.
+# O plugin segue as tags de release ghdl-v<série>.N.P do ghdl/ghdl-yosys-plugin, da mesma major do GHDL.
+# O workflow CI images passa o commit da mais recente como GHDL_YOSYS_PLUGIN_REF e a versão dela; vazio
+# (build local), o build pega essa tag sozinho.
 ARG GHDL_YOSYS_PLUGIN_SERIES=6
 ARG GHDL_YOSYS_PLUGIN_REF=
 ARG GHDL_YOSYS_PLUGIN_VERSION=
@@ -33,14 +33,14 @@ FROM ${BITWUZLA_IMAGE} AS bitwuzla
 
 FROM ${BASE_IMAGE} AS toolchain
 
-# libglib2.0-0t64 for quartus from host to be able to talk to the internal server;
-# git, make, curl, jq and ca-certificates for whoever uses the image (jq reads the JSON of the formal results);
-# libgnat, libllvm, zlib1g-dev and libedit2 for GHDL;
-# gcc and libc6-dev link what GHDL elaborates;
-# g++ builds cocotb on arm64;
-# libreadline8t64, libtcl8.6 and libffi8 for Yosys;
-# tcl (tclsh) so the tests of riscv-tools run the Quartus Tcl scripts it generates instead of skipping them;
-# libgmp10 for yices-smt2, and libstdc++6 and libgcc-s1 for the C++ runtime.
+# libglib2.0-0t64 para o quartus do host conseguir falar com o servidor interno;
+# git, make, curl, jq e ca-certificates para quem usa a imagem (o jq lê o JSON dos resultados formais);
+# libgnat, libllvm, zlib1g-dev e libedit2 para o GHDL;
+# gcc e libc6-dev ligam o que o GHDL elabora;
+# g++ compila o cocotb no arm64;
+# libreadline8t64, libtcl8.6 e libffi8 para o Yosys;
+# tcl (tclsh) para os testes do riscv-tools rodarem os scripts Tcl do Quartus que ele gera, em vez de pulá-los;
+# libgmp10 para o yices-smt2, e libstdc++6 e libgcc-s1 para o runtime de C++.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       libglib2.0-0t64 \
@@ -55,13 +55,13 @@ RUN apt-get update \
 COPY --from=ghdl /opt/ghdl /opt/ghdl
 COPY --from=yosys /opt/yosys /opt/yosys
 
-# Builds ghdl.so against the GHDL and the Yosys above and installs it where `yosys -m ghdl` looks for
-# it. Only that file is copied to the final image.
+# Compila o ghdl.so contra o GHDL e o Yosys acima e o instala onde `yosys -m ghdl` o procura. Só esse
+# arquivo vai para a imagem final.
 FROM toolchain AS ghdl-plugin
 ARG GHDL_YOSYS_PLUGIN_SERIES
 ARG GHDL_YOSYS_PLUGIN_REF
 ARG GHDL_YOSYS_PLUGIN_VERSION
-# The .tag of the plugin: the commit built, then its version, date and short commit.
+# O .tag do plugin: o commit compilado, depois a versão, a data e o commit curto.
 RUN repo=https://github.com/ghdl/ghdl-yosys-plugin \
  && ref="${GHDL_YOSYS_PLUGIN_REF}" version="${GHDL_YOSYS_PLUGIN_VERSION}" \
  && if [ -z "$ref" ]; then \
@@ -84,8 +84,8 @@ COPY --from=ghdl-plugin /ghdl-yosys-plugin.tag /opt/yosys/.ghdl-yosys-plugin.tag
 COPY --from=yices /opt/yices /opt/yices
 COPY --from=bitwuzla /opt/bitwuzla /opt/bitwuzla
 
-# uv, from the official installer of the version given, in /usr/local/bin. The installer checks the
-# binary against the SHA-256 it carries, and UV_UNMANAGED_INSTALL leaves no receipt or updater.
+# uv, pelo instalador oficial da versão dada, em /usr/local/bin. O instalador confere o binário
+# contra o SHA-256 que ele carrega, e UV_UNMANAGED_INSTALL não deixa recibo nem atualizador.
 ARG UV_VERSION
 RUN test -n "${UV_VERSION}" || { echo "pass --build-arg UV_VERSION=<0.x.y>"; exit 1; } \
  && curl -fsSL "https://astral.sh/uv/${UV_VERSION}/install.sh" -o /tmp/uv-install.sh \
@@ -95,8 +95,8 @@ RUN test -n "${UV_VERSION}" || { echo "pass --build-arg UV_VERSION=<0.x.y>"; exi
 
 ENV PATH=/opt/ghdl/bin:/opt/yosys/bin:/opt/yices/bin:/opt/bitwuzla/bin:$PATH
 
-# Python from uv in a directory every user reads, with cocotb and click installed in it and python3
-# on the PATH. --break-system-packages because uv marks its Python as externally managed.
+# Python do uv num diretório que todo usuário lê, com cocotb e click instalados nele e python3
+# no PATH. --break-system-packages porque o uv marca o Python dele como gerenciado externamente.
 ARG PYTHON_VERSION
 ARG COCOTB_VERSION
 ARG CLICK_VERSION
@@ -109,11 +109,11 @@ RUN uv python install "${PYTHON_VERSION}" \
  && ln -s "$python" /usr/local/bin/python \
  && chmod -R a+rX /opt/uv
 
-# The static analysis tools in their own virtual environment, with the executables linked into
-# /usr/local/bin. STATIC_ANALYSIS_PINS is the list of exact versions the CI images workflow resolved;
-# empty (a local build), the latest release of the major static-analysis.txt fixes for each tool.
-# They do not see a project's dependencies: pylint, pyright
-# and deptry of a project still run with `uv run` in its environment.
+# As ferramentas de análise estática num ambiente virtual próprio, com os executáveis ligados em
+# /usr/local/bin. STATIC_ANALYSIS_PINS é a lista de versões exatas que o workflow CI images resolveu;
+# vazia (build local), vale a release mais recente da major que static-analysis.txt fixa para cada ferramenta.
+# Elas não enxergam as dependências de um projeto: pylint, pyright
+# e deptry de um projeto continuam rodando com `uv run` no ambiente dele.
 ARG STATIC_ANALYSIS_PINS=
 COPY docker/ci/vhdl/static-analysis.txt /tmp/static-analysis.txt
 RUN if [ -n "${STATIC_ANALYSIS_PINS}" ]; then echo "${STATIC_ANALYSIS_PINS}" | tr ' ' '\n' > /tmp/static-analysis.txt; fi \
@@ -126,20 +126,20 @@ RUN if [ -n "${STATIC_ANALYSIS_PINS}" ]; then echo "${STATIC_ANALYSIS_PINS}" | t
  && rm /tmp/static-analysis.txt \
  && chmod -R a+rX /opt/static-analysis
 
-# riscv-tools, from the commit of Tools given, in its own environment with the executable in
-# /usr/local/bin (the source is public, so no credentials are needed).
+# riscv-tools, do commit do Tools dado, em ambiente próprio com o executável em
+# /usr/local/bin (o código é público, então não precisa de credenciais).
 ARG TOOLS_COMMIT
 ARG TOOLS_VERSION=
-# The date of the commit, written in the .tag before the commit (empty in a local build).
+# A data do commit, escrita no .tag antes do commit (vazia em build local).
 ARG TOOLS_DATE=
 RUN UV_TOOL_DIR=/opt/riscv-tools UV_TOOL_BIN_DIR=/usr/local/bin \
     uv tool install "git+https://github.com/insper-riscv/Tools@${TOOLS_COMMIT}" \
  && { echo "${TOOLS_COMMIT}"; echo "${TOOLS_VERSION:-unknown} ${TOOLS_DATE:+${TOOLS_DATE} }($(echo "${TOOLS_COMMIT}" | cut -c1-7))"; } > /opt/riscv-tools/.tag \
  && chmod -R a+rX /opt/riscv-tools
 
-# Fail the build here, not in a user's CI: GHDL runs a VHDL-2008 design, and sby proves a property with
-# each engine (the solvers Yices and Bitwuzla, and the abc engines) and reports, with
-# status 2, one that does not hold.
+# Falha o build aqui, não no CI de quem usa: o GHDL roda um design VHDL-2008, e o sby prova uma propriedade com
+# cada engine (os solvers Yices e Bitwuzla e os engines abc) e reporta, com
+# status 2, a que não vale.
 RUN set -e; d="$(mktemp -d)"; cd "$d"; \
     printf '%s\n' \
       'library ieee; use ieee.std_logic_1164.all;' \

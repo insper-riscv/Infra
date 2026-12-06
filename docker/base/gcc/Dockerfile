@@ -1,8 +1,8 @@
-# The RISC-V GCC for every combination of the I and E bases, multiply (none, Zmmul, M), F and D with
-# the ABIs each allows, and without or with A, C and B, for RV32 and for RV64 (384 variants, 192 of each
-# width, D only with the I base), alone:
-# binutils, the compiler and libgcc, with no C library. base-picolibc is compiled with this compiler
-# and added to the same prefix. See docs/en/docker/base-gcc.md.
+# O GCC RISC-V para toda combinação das bases I e E, multiplicação (nenhuma, Zmmul, M), F e D com
+# os ABIs que cada uma permite, e sem ou com A, C e B, para RV32 e para RV64 (384 variantes, 192 de cada
+# largura, D só com a base I), sozinho:
+# binutils, o compilador e a libgcc, sem biblioteca C. A base-picolibc é compilada com este compilador
+# e acrescentada ao mesmo prefixo. Veja docs/pt-br/docker/base-gcc.md.
 #
 #   docker build -f docker/base/gcc/Dockerfile -t base-gcc \
 #     --build-arg RISCV_GNU_TOOLCHAIN_COMMIT="$(git ls-remote https://github.com/riscv-collab/riscv-gnu-toolchain HEAD | cut -f1)" .
@@ -11,10 +11,10 @@ ARG BASE_IMAGE=ubuntu:26.04
 
 FROM ${BASE_IMAGE} AS build
 ARG RISCV_GNU_TOOLCHAIN_COMMIT
-# The release the commit belongs to (a release named for its date, 2026.10.29, gives the date of the .tag line 2).
+# A release a que o commit pertence (uma release com nome de data, 2026.10.29, dá a data da linha 2 do .tag).
 ARG RISCV_GNU_TOOLCHAIN_RELEASE=
-# The GCC version the commit bundles (with -dev when its gcc is not a release): the first word of the .tag line 2.
-# Empty in a local build, which then reads the BASE-VER of the gcc it builds.
+# A versão do GCC que o commit traz (com -dev quando o gcc dele não é uma release): a primeira palavra da linha 2 do .tag.
+# Vazia num build local, que então lê o BASE-VER do gcc que constrói.
 ARG RISCV_GNU_TOOLCHAIN_GCC_VERSION=
 
 RUN test -n "${RISCV_GNU_TOOLCHAIN_COMMIT}" \
@@ -32,22 +32,22 @@ RUN git init /src \
  && git -C /src checkout FETCH_HEAD \
  && git -C /src submodule update --init --depth 1 binutils gcc
 
-# The save-restore routines of libgcc (-msave-restore) save s2 to s11 in the 64-bit branch even for
-# the E base, which has no such registers, so libgcc of rv64e/lp64e does not assemble. The patch gives
-# that branch the handling the 32-bit one has (routines 0 to 2, with ra, s0 and s1). If it stops
-# applying, GCC changed that file: check whether it fixed the defect and remove the patch.
+# As rotinas save-restore da libgcc (-msave-restore) salvam de s2 a s11 no ramo de 64 bits até para
+# a base E, que não tem esses registradores, então a libgcc de rv64e/lp64e não monta. O patch dá a
+# esse ramo o tratamento que o de 32 bits tem (rotinas de 0 a 2, com ra, s0 e s1). Se ele deixar de
+# aplicar, o GCC mudou esse arquivo: confira se o defeito foi corrigido e remova o patch.
 COPY docker/base/gcc/patches/riscv-rv64e-save-restore.patch /tmp/riscv-rv64e-save-restore.patch
 RUN git -C /src/gcc apply --check /tmp/riscv-rv64e-save-restore.patch \
  || { echo "docker/base/gcc/patches/riscv-rv64e-save-restore.patch no longer applies to libgcc/config/riscv/save-restore.S: GCC changed that file, check if it already supports RV64E and remove the patch"; exit 1; } \
  && git -C /src/gcc apply /tmp/riscv-rv64e-save-restore.patch \
  && rm /tmp/riscv-rv64e-save-restore.patch
 
-# binutils from riscv-gnu-toolchain, then the compiler configured here (its picolibc rule disables
-# multilib): C and C++ front ends, installed, and libgcc built with it for each variant. The host
-# programs are stripped of their symbols, which are most of the size of the install. The
-# variants are listed by scripts/gcc-multilib.sh, rv32i/ilp32 being the default (medlow code model;
-# the RV64 variants, lp64*, get medany, the model they need above 2 GiB); the build argument
-# MULTILIB replaces that list, in the format of --with-multilib-generator.
+# binutils do riscv-gnu-toolchain, depois o compilador configurado aqui (a regra de picolibc dele
+# desliga o multilib): front ends C e C++, instalados, e a libgcc construída com ele para cada variante.
+# Os programas do host têm os símbolos removidos, que são a maior parte do tamanho da instalação. As
+# variantes são listadas por scripts/gcc-multilib.sh, sendo rv32i/ilp32 a padrão (modelo de código medlow;
+# as variantes RV64, lp64*, recebem medany, o modelo de que precisam acima de 2 GiB); o argumento de build
+# MULTILIB substitui essa lista, no formato de --with-multilib-generator.
 COPY scripts/gcc-multilib.sh /usr/local/bin/gcc-multilib.sh
 ARG MULTILIB=""
 RUN multilib="${MULTILIB:-$(bash /usr/local/bin/gcc-multilib.sh)}" \
@@ -76,8 +76,8 @@ RUN multilib="${MULTILIB:-$(bash /usr/local/bin/gcc-multilib.sh)}" \
       -exec sh -c 'for f; do [ "$(head -c 4 "$f" | tail -c 3)" = ELF ] && strip --strip-unneeded "$f"; done; true' sh {} + \
  && rm -rf /build /src
 
-# Fail the build, before anything is published, if the compiler does not run, does not default to
-# rv32i with ilp32 (the root of the library directory), or lacks libgcc for a variant.
+# Falha o build, antes de publicar qualquer coisa, se o compilador não roda, não assume rv32i
+# com ilp32 como padrão (a raiz do diretório de bibliotecas), ou não tem a libgcc de alguma variante.
 RUN export PATH="/opt/riscv-foundation/riscv32-elf/bin:${PATH}" \
  && riscv32-unknown-elf-gcc --version \
  && riscv32-unknown-elf-gcc -print-multi-lib \

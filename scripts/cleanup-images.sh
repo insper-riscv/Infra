@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Deletes the old versions of the container packages, keeping only what the tag `latest` reaches:
-# the manifest tagged `latest` and every manifest below it (the image of each architecture and its
-# attestation). Those children have no tag of their own and are what keeps `latest` pullable, so
-# they are kept; everything else, tagged or not, is deleted.
+# Apaga as versões antigas dos pacotes de contêiner, mantendo só o que a tag `latest` alcança:
+# o manifesto com a tag `latest` e todo manifesto abaixo dele (a imagem de cada arquitetura e a sua
+# atestação). Esses filhos não têm tag própria e são o que mantém o `latest` baixável, então
+# ficam; todo o resto, com tag ou sem, é apagado.
 #
-# It only prints what it would delete, unless called with --delete. A version younger than
-# MIN_AGE_MINUTES (default 120) is never deleted: a publication pushes the image of each
-# architecture without a tag and only at the end tags the manifest above them, so a young version
-# may be one that a publication in progress is about to use. Needs the GitHub CLI, jq and
-# docker (buildx), and a token that can delete packages (the delete:packages scope, or the
-# packages: write permission of a workflow in this repository).
+# Só imprime o que apagaria, a menos que seja chamado com --delete. Uma versão mais nova que
+# MIN_AGE_MINUTES (padrão 120) nunca é apagada: uma publicação envia a imagem de cada
+# arquitetura sem tag e só no fim põe a tag no manifesto acima delas, então uma versão nova
+# pode ser uma que uma publicação em andamento está prestes a usar. Precisa do GitHub CLI, do jq e do
+# docker (buildx), e de um token que apague pacotes (o escopo delete:packages, ou a
+# permissão packages: write de um workflow neste repositório).
 #
-#   scripts/cleanup-images.sh                          every package, only listing
-#   scripts/cleanup-images.sh base-gcc dev_tools      only these, only listing
-#   scripts/cleanup-images.sh --delete base-gcc       really deletes
+#   scripts/cleanup-images.sh                          todos os pacotes, só listando
+#   scripts/cleanup-images.sh base-gcc dev_tools      só estes, só listando
+#   scripts/cleanup-images.sh --delete base-gcc       apaga de verdade
 set -euo pipefail
 
 ORG="${ORG:-insper-riscv}"
@@ -31,9 +31,9 @@ for arg in "$@"; do
 done
 [ "${#packages[@]}" -gt 0 ] || packages=("${ALL_PACKAGES[@]}")
 
-# every digest below a manifest: its children, and theirs when a child is an index too. A child that
-# is no longer in the registry (something deleted it) is reported, and kept in the list: it is not
-# a version that exists, so there is nothing to delete.
+# todo digest abaixo de um manifesto: os filhos dele, e os dos filhos quando um filho também é um índice. Um filho que
+# não está mais no registro (algo o apagou) é relatado e mantido na lista: não é
+# uma versão que existe, então não há o que apagar.
 children() {
   local image="$1" depth="${2:-0}" raw sub child
   [ "$depth" -lt 4 ] || { echo "manifest tree too deep: $image" >&2; return 1; }
@@ -46,7 +46,7 @@ children() {
       echo "  warning: ${digest:0:19} is referenced but is not in the registry" >&2
       continue
     fi
-    # an index has "manifests"; an image does not, and has nothing below it to follow
+    # um índice tem "manifests"; uma imagem não tem, e não há nada abaixo dela a seguir
     if jq -e '.manifests' <<< "$child" > /dev/null 2>&1; then
       children "$sub" $((depth + 1))
     fi
@@ -58,7 +58,7 @@ for package in "${packages[@]}"; do
   echo "== $package"
   image="ghcr.io/$ORG/$package"
   versions=$(gh api --paginate "orgs/$ORG/packages/container/$package/versions?per_page=100") || { echo "  cannot list the versions"; status=1; continue; }
-  # --paginate prints one JSON array per page; join them
+  # --paginate imprime um array JSON por página; junta-os
   versions=$(jq -s 'add' <<< "$versions")
 
   latest=$(jq -r '[.[] | select(.metadata.container.tags | index("latest"))][0].name // empty' <<< "$versions")
@@ -76,7 +76,7 @@ for package in "${packages[@]}"; do
   kept=$(jq -r --arg keep "$keep" '($keep | split("\n")) as $k | [.[] | select([.name] | inside($k))] | length' <<< "$versions")
   echo "  keeps $kept versions (latest = ${latest:0:19}, and what is below it)"
 
-  # versions that are not kept: "id<TAB>digest<TAB>tags<TAB>created"
+  # versões que não são mantidas: "id<TAB>digest<TAB>tags<TAB>created"
   doomed=$(jq -r --arg keep "$keep" --arg cutoff "$CUTOFF" '
       ($keep | split("\n")) as $k
       | .[] | select([.name] | inside($k) | not) | select(.created_at < $cutoff)
