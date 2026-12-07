@@ -1,5 +1,7 @@
 # Instalação manual
 
+🌐 [Português](../../pt-br/manual/README.md) · [English](../../en/manual/README.md)
+
 Passo a passo para instalar as ferramentas da infraestrutura direto numa máquina, sem Docker. Cada guia compila ou instala uma ferramenta no diretório que as imagens Docker usam para ela, e o guia do Yosys instala os solvers Yices e Bitwuzla em `/opt/yosys`.
 
 | Guia | Instala | Diretório |

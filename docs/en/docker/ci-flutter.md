@@ -1,6 +1,6 @@
 # ci-flutter
 
-`ghcr.io/<organisation>/ci-flutter` holds the stable Flutter with what builds a GTK desktop application for Linux. It serves the CI of PlatformApp and is not part of the chain of VHDL images. The overview of the images is in [README.md](README.md).
+`ghcr.io/<organization>/ci-flutter` holds the stable Flutter with what builds a GTK desktop application for Linux. It serves the CI of PlatformApp and is not part of the chain of VHDL images. The overview of the images is in [README.md](README.md).
 
 ## 1. Contents
 

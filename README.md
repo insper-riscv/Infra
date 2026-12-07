@@ -17,7 +17,7 @@ Uma workstation com placa segue o [QUARTUS_INSTALL.md](docs/pt-br/QUARTUS_INSTAL
 
 ## 2. As imagens
 
-As imagens são de três tipos, descritos na [visão geral das imagens](docs/pt-br/docker/README.md), que também tem o arquivo de cada uma.
+As imagens são de quatro tipos, descritos na [visão geral das imagens](docs/pt-br/docker/README.md), que também tem o arquivo de cada uma.
 
 | Imagem | Contém |
 | :--- | :--- |
@@ -36,17 +36,18 @@ Toda imagem é publicada em `ghcr.io/insper-riscv` para `linux/amd64` e `linux/a
 | :--- | :--- |
 | `docker/` | a receita (`Dockerfile`) de cada imagem, em `base/` para as ferramentas, `ci/` para os níveis e `dev-tools/` |
 | `.github/workflows/` | um workflow por imagem base e o `Flutter image`, o `CI images` para os quatro níveis (`ci-vhdl`, `ci-elf`, `ci-act4` e `dev_tools`), o build compartilhado, o `Tools watch`, o aviso de receitas alteradas, a conferência da árvore e a limpeza de versões antigas |
-| `.github/scripts/` | a escolha do commit mais recente do upstream cujo CI passou, com o teste dela, as versões mais recentes do Rust e a tag da `base-rust`, os nomes de versão e o resumo dos runs |
+| `.github/scripts/` | a escolha do commit mais recente do upstream cujo CI passou e a da versão do Sail, cada uma com o seu autoteste (`test-green-commit.sh` e `test-sail-version.sh`), as versões mais recentes do Rust e a tag da `base-rust`, os nomes de versão e o resumo dos runs |
 | `scripts/` | a lista de variantes do GCC, o build das bibliotecas C++ e a limpeza de versões antigas dos pacotes |
 | `docs/` | os guias, em `en/` e `pt-br/` |
 
 ## 4. Ações compostas e workflows de CI dos repositórios
 
-Os repositórios do projeto reutilizam duas ações compostas deste repositório, em `.github/actions/`.
+Os repositórios do projeto reutilizam três ações compostas deste repositório, em `.github/actions/`.
 
 | Ação | O que faz | Entradas | Saídas |
 | :--- | :--- | :--- | :--- |
 | `ci-plan` | Resolve as imagens de CI (sempre a tag `latest`) e diz, para cada trabalho caro que o chamador declara, se o resultado de uma execução anterior pode ser reaproveitado | `gates`, uma linha `nome\|imagem\|caminhos` por trabalho, e `token` | `images` e `gates`, em JSON, com `key`, `artifact` e `skip` por trabalho |
+| `host-dns` | Descobre os DNS do runner e devolve a lista TOML que o build das imagens usa na seção `[dns]` do BuildKit, sem os de loopback e com 1.1.1.1 e 8.8.8.8 no fim | nenhuma | `nameservers` |
 | `version-bump` | Falha o pull request que muda o repositório sem subir a versão do `pyproject.toml` e do `uv.lock` | `base`, a ref já buscada (`origin/main`), e `exempt`, globs de caminhos isentos | nenhuma |
 
 Regras do `ci-plan`:
