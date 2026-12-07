@@ -1,6 +1,6 @@
 # base-gcc
 
-`ghcr.io/<organização>/base-gcc` contém o GCC RISC-V, sem biblioteca C, em `/opt/riscv-foundation/riscv32-elf`. A [`base-picolibc`](base-picolibc.md) é compilada com ele, e a [`ci-elf`](ci-elf.md) copia as duas. A visão geral das imagens está em [README.md](README.md), e o passo a passo de construir o GCC à mão está em [GCC_SETUP.md](../manual/GCC_SETUP.md).
+`ghcr.io/<organização>/base-gcc` contém o GCC RISC-V e o GDB, sem biblioteca C, em `/opt/riscv-foundation/riscv32-elf`. A [`base-picolibc`](base-picolibc.md) é compilada com ele, e a [`ci-elf`](ci-elf.md) copia as duas. A visão geral das imagens está em [README.md](README.md), e o passo a passo de construir o GCC à mão está em [GCC_SETUP.md](../manual/GCC_SETUP.md).
 
 ## 1. O que contém
 
@@ -9,7 +9,8 @@
 | binutils | o assembler, o linker e o arquivador para o alvo `riscv32-unknown-elf` |
 | GCC RISC-V | alvo `riscv32-unknown-elf`, front ends C e C++, com as variantes de biblioteca da seção 1.1 |
 | libgcc | a biblioteca de apoio do compilador, construída com esse compilador |
-| `/opt/riscv-foundation/riscv32-elf/.tag` | duas linhas. A primeira é o commit do `riscv-gnu-toolchain` de que a instalação foi construída, e a segunda é a versão do GCC que o commit traz (com `-dev` quando o `gcc` dele não é uma release), a data da release (a data do commit quando não é uma release com nome de data), o commit curto e o número de variantes de biblioteca (`16.1.0 2026-10-29 (317ee3d), 384 variants`) |
+| GDB | o depurador para o alvo `riscv32-unknown-elf`, com o simulador RISC-V da árvore do GDB e os dois scripts que ele instala, descritos na seção 1.3 |
+| `/opt/riscv-foundation/riscv32-elf/.tag` | duas linhas. A primeira é o commit do `riscv-gnu-toolchain` de que a instalação foi construída, e a segunda é a versão do GCC que o commit traz (com `-dev` quando o `gcc` dele não é uma release), a data da release (a data do commit quando não é uma release com nome de data), o commit curto, a versão do GDB e o número de variantes de biblioteca (`16.1.0 2026-10-29 (317ee3d), gdb 17.2, 384 variants`) |
 
 ### 1.1. Variantes
 
@@ -47,6 +48,19 @@ A imagem leva um patch no `libgcc/config/riscv/save-restore.S` do GCC (`docker/b
 
 O build falha com uma mensagem que cita o patch se ele deixar de aplicar. Isso indica que o GCC mudou o arquivo, e então é preciso conferir se a mudança já trata o RV64E e remover o patch.
 
+### 1.3. GDB
+
+O GDB vem do submódulo `gdb` do `riscv-gnu-toolchain` e é construído pela regra `stamps/build-gdb-picolibc` do Makefile dele, no mesmo prefixo e com o mesmo `configure` do binutils, sem Python e sem Guile e com a `libexpat` (as descrições de alvo em XML) ligada estaticamente. Ele instala estes programas, com o prefixo `riscv32-unknown-elf-`, além dos seus arquivos de dados em `share/gdb`:
+
+| Programa | Papel |
+| :--- | :--- |
+| `gdb` | depurador (breakpoints, execução passo a passo, leitura de registradores e memória) contra um alvo remoto, como o servidor GDB do OpenOCD (`target remote`), ou contra o simulador embutido (`target sim`), para as arquiteturas `riscv`, `riscv:rv32` e `riscv:rv64` |
+| `run` | o simulador RISC-V da árvore do GDB, que executa um ELF RISC-V no host |
+| `gdb-add-index` | script que acrescenta a um ELF o índice de símbolos que o `gdb` lê para carregá-lo mais rápido |
+| `gstack` | script que imprime a pilha de chamadas de um processo pelo `gdb` |
+
+O `gdb` liga dinamicamente `libncursesw6` e `libtinfo6`, da imagem base do Ubuntu, `libgmp10` e `libstdc++6`, instaladas na `ci-vhdl`, e `libmpfr6`, instalada na `ci-elf`. O build falha se o `gdb` não roda, não aceita a arquitetura `riscv:rv32`, não lê um ELF `rv32im` compilado pelo GCC da imagem, ou não tem a versão gravada no `.tag`.
+
 ## 2. Publicação
 
 | Item | Valor |
@@ -54,7 +68,7 @@ O build falha com uma mensagem que cita o patch se ele deixar de aplicar. Isso i
 | Receita | `docker/base/gcc/Dockerfile` |
 | Workflow | `GCC image` |
 | Tags | `<commit do GCC>` e `latest` |
-| Rótulos | `riscv-gnu-toolchain.commit` e `riscv-gnu-toolchain.variants` (o número de variantes de biblioteca), além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
+| Rótulos | `riscv-gnu-toolchain.commit`, `riscv-gnu-toolchain.variants` (o número de variantes de biblioteca) e `riscv-gnu-toolchain.gdb` (a versão do GDB), além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
 | Agenda | todo dia, 03:00 UTC |
 | Plataformas | `linux/amd64` e `linux/arm64` |
 
@@ -84,6 +98,7 @@ O build leva de dezenas de minutos a mais de uma hora, conforme a máquina.
 | `RISCV_GNU_TOOLCHAIN_COMMIT` | nenhum | o commit do `riscv-gnu-toolchain` |
 | `RISCV_GNU_TOOLCHAIN_RELEASE` | vazio | a release a que o commit pertence; uma release com nome de data dá a data da linha 2 do `.tag`, e sem ela vale a data do commit |
 | `RISCV_GNU_TOOLCHAIN_GCC_VERSION` | vazio | a versão do GCC da linha 2 do `.tag`; vazio, lê o `BASE-VER` do GCC construído |
+| `RISCV_GNU_TOOLCHAIN_GDB_VERSION` | vazio | a versão do GDB do rótulo `riscv-gnu-toolchain.gdb`; quando dado, o build falha se ela difere da versão do GDB construído; vazio, o rótulo fica vazio |
 | `MULTILIB` | a lista de `scripts/gcc-multilib.sh` (as 384 variantes) | as variantes, no formato da opção `--with-multilib-generator` do GCC |
 
 ---

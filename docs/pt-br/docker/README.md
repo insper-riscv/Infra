@@ -54,7 +54,7 @@ As imagens base, uma por ferramenta:
 | `base-yosys` | `/opt/yosys` (Yosys e SBY) | [base-yosys.md](base-yosys.md) |
 | `base-yices` | `/opt/yices` (o solver Yices 2) | [base-yices.md](base-yices.md) |
 | `base-bitwuzla` | `/opt/bitwuzla` (o solver Bitwuzla) | [base-bitwuzla.md](base-bitwuzla.md) |
-| `base-gcc` | `/opt/riscv-foundation/riscv32-elf` (binutils, GCC e libgcc) | [base-gcc.md](base-gcc.md) |
+| `base-gcc` | `/opt/riscv-foundation/riscv32-elf` (binutils, GCC, libgcc e GDB) | [base-gcc.md](base-gcc.md) |
 | `base-picolibc` | os arquivos que a picolibc instala no sysroot do GCC | [base-picolibc.md](base-picolibc.md) |
 | `base-picolibc-rv64` | os mesmos arquivos para as variantes de 64 bits | [base-picolibc.md](base-picolibc.md) |
 | `base-spike` | `/opt/riscv-foundation/spike` | [base-spike.md](base-spike.md) |
