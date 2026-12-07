@@ -11,7 +11,7 @@
 | Build tools | `build-essential`, `pkg-config`, `gnat` |
 | Globalization | `libicu78`, which the .NET language servers of editor extensions, such as V4P, depend on |
 
-GHDL, Yosys, the RISC-V GCC with picolibc, Spike, Sail, the ACT4 dependencies, `uv`, Python 3.14 and cocotb 2.1.0 come from `ci-act4`, which explains why Python is pinned to 3.14 (cocotb fixes it). The image has no `pip` command on the `PATH`; a Python project installs its other dependencies with `uv sync`, which finds that Python.
+GHDL, Yosys, the RISC-V GCC with picolibc, Spike, Sail, the ACT4 dependencies, `uv`, Python 3.14, cocotb 2.1.0, the static analysis tools, `shellcheck`, `shfmt`, `hadolint`, `clang-format`, `clang-tidy`, Rust with `rustfmt`, `clippy`, `cargo-audit` and `cargo-deny`, and the contribution guides in `/opt/org-guides` come from `ci-act4`, which explains why Python is pinned to 3.14 (cocotb fixes it). The image has no `pip` command on the `PATH`; a Python project installs its other dependencies with `uv sync`, which finds that Python.
 
 ## 2. Using it
 

@@ -1,7 +1,8 @@
 # Nível 1 das imagens: GHDL, Yosys com SBY, o plugin do GHDL para o Yosys, os solvers SMT Yices
-# e Bitwuzla, uv, Python com cocotb, as ferramentas de análise estática e o riscv-tools, para
-# linux/amd64 e linux/arm64. O GHDL, o Yosys e os solvers são copiados de base-ghdl, base-yosys,
-# base-yices e base-bitwuzla. Ver docs/pt-br/docker/ci-vhdl.md.
+# e Bitwuzla, uv, Python com cocotb, as ferramentas de análise estática, shellcheck, shfmt, hadolint,
+# os guias de contribuição da organização e o riscv-tools, para linux/amd64 e linux/arm64. O GHDL, o
+# Yosys e os solvers são copiados de base-ghdl, base-yosys, base-yices e base-bitwuzla. Ver
+# docs/pt-br/docker/ci-vhdl.md.
 #
 #   docker buildx build --platform linux/amd64,linux/arm64 -f docker/ci/vhdl/Dockerfile -t ci-vhdl \
 #     --build-arg UV_VERSION=<0.x.y> .
@@ -28,12 +29,26 @@ ARG GHDL_YOSYS_PLUGIN_VERSION=
 # A versão do uv (0.x.y), sem valor padrão: a imagem oficial ghcr.io/astral-sh/uv dessa versão
 # fornece os executáveis uv e uvx.
 ARG UV_VERSION
+# As tags das imagens oficiais do shellcheck, do shfmt e do hadolint de onde os executáveis são copiados.
+# O workflow CI images passa a release mais recente de cada um (vX.Y.Z); o padrão, para build local,
+# é a tag flutuante que cada projeto publica.
+ARG SHELLCHECK_VERSION=stable
+ARG SHFMT_VERSION=latest
+ARG HADOLINT_VERSION=latest
+# O commit da main de insper-riscv/.github cujo contributing/ vai para /opt/org-guides. O workflow CI
+# images passa a ponta da main; vazio (build local), o build clona a ponta da main.
+ARG ORG_GUIDES_COMMIT=
 
 FROM ${GHDL_IMAGE} AS ghdl
 FROM ${YOSYS_IMAGE} AS yosys
 FROM ${YICES_IMAGE} AS yices
 FROM ${BITWUZLA_IMAGE} AS bitwuzla
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+# Imagens oficiais de um executável estático cada, para linux/amd64 e linux/arm64; o COPY --from não
+# expande variáveis, então cada uma ganha um estágio com nome.
+FROM koalaman/shellcheck:${SHELLCHECK_VERSION} AS shellcheck
+FROM mvdan/shfmt:${SHFMT_VERSION} AS shfmt
+FROM hadolint/hadolint:${HADOLINT_VERSION} AS hadolint
 
 FROM ${BASE_IMAGE} AS toolchain
 
@@ -83,6 +98,20 @@ RUN repo=https://github.com/ghdl/ghdl-yosys-plugin \
  && make -C /plugin -j"$(nproc)" GHDL=/opt/ghdl/bin/ghdl YOSYS_CONFIG=/opt/yosys/bin/yosys-config \
  && make -C /plugin install GHDL=/opt/ghdl/bin/ghdl YOSYS_CONFIG=/opt/yosys/bin/yosys-config
 
+# Os guias de contribuição da organização: só a pasta contributing/ de insper-riscv/.github, no commit
+# dado ou na ponta da main, em /opt/org-guides. O .tag guarda o commit e depois a data dele.
+FROM toolchain AS org-guides
+ARG ORG_GUIDES_COMMIT
+RUN repo=https://github.com/insper-riscv/.github \
+ && git init -q /guides \
+ && git -C /guides fetch -q --depth 1 "$repo" "${ORG_GUIDES_COMMIT:-refs/heads/main}" \
+ && git -C /guides checkout -q "FETCH_HEAD^{commit}" \
+ && { [ -z "${ORG_GUIDES_COMMIT}" ] || [ "$(git -C /guides rev-parse HEAD)" = "${ORG_GUIDES_COMMIT}" ]; } \
+ && test -d /guides/contributing/referencias \
+ && cp -R /guides/contributing /opt/org-guides \
+ && { git -C /guides rev-parse HEAD; git -C /guides log -1 --format=%cs; } > /opt/org-guides/.tag \
+ && chmod -R a+rX /opt/org-guides
+
 FROM toolchain
 
 # bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
@@ -99,6 +128,12 @@ ARG UV_VERSION
 RUN test -n "${UV_VERSION}" || { echo "pass --build-arg UV_VERSION=<0.x.y>"; exit 1; }
 COPY --from=uv /uv /uvx /usr/local/bin/
 RUN uv --version
+
+# shellcheck, shfmt e hadolint, executáveis estáticos copiados das imagens oficiais (estágios acima)
+# para /usr/local/bin, do root e executáveis por todos.
+COPY --from=shellcheck --chown=0:0 --chmod=0755 /bin/shellcheck /usr/local/bin/shellcheck
+COPY --from=shfmt --chown=0:0 --chmod=0755 /bin/shfmt /usr/local/bin/shfmt
+COPY --from=hadolint --chown=0:0 --chmod=0755 /bin/hadolint /usr/local/bin/hadolint
 
 ENV PATH=/opt/ghdl/bin:/opt/yosys/bin:/opt/yices/bin:/opt/bitwuzla/bin:$PATH
 
@@ -144,6 +179,18 @@ RUN UV_TOOL_DIR=/opt/riscv-tools UV_TOOL_BIN_DIR=/usr/local/bin \
  && { echo "${TOOLS_COMMIT}"; echo "${TOOLS_VERSION:-unknown} ${TOOLS_DATE:+${TOOLS_DATE} }($(echo "${TOOLS_COMMIT}" | cut -c1-7))"; } > /opt/riscv-tools/.tag \
  && chmod -R a+rX /opt/riscv-tools
 
+# Os guias de contribuição da organização (estágio org-guides), herdados pelos níveis de cima. Os rótulos
+# registram o commit dos guias e as versões das ferramentas de lint copiadas acima.
+COPY --from=org-guides /opt/org-guides /opt/org-guides
+ARG SHELLCHECK_VERSION
+ARG SHFMT_VERSION
+ARG HADOLINT_VERSION
+ARG ORG_GUIDES_COMMIT
+LABEL org-guides.commit="${ORG_GUIDES_COMMIT}" \
+      shellcheck.version="${SHELLCHECK_VERSION}" \
+      shfmt.version="${SHFMT_VERSION}" \
+      hadolint.version="${HADOLINT_VERSION}"
+
 # Falha o build aqui, não no CI de quem usa: o GHDL roda um design VHDL-2008, e o sby prova uma propriedade com
 # cada engine (os solvers Yices e Bitwuzla e os engines abc) e reporta, com
 # status 2, a que não vale. O diretório do teste é apagado no fim.
@@ -172,6 +219,11 @@ RUN set -e; \
     done; \
     riscv-tools --help > /dev/null; \
     echo "tools     riscv-tools (.tag $(tail -n 1 /opt/riscv-tools/.tag))"; \
+    echo "shellcheck $(shellcheck --version | sed -n 's/^version: //p')"; \
+    echo "shfmt     $(shfmt --version)"; \
+    echo "hadolint  $(hadolint --version)"; \
+    test -s /opt/org-guides/referencias/dockerfile/.hadolint.yaml; \
+    echo "guides    $(head -n 1 /opt/org-guides/.tag) $(tail -n 1 /opt/org-guides/.tag)"; \
     echo "sby       $(sby --version 2>&1 | head -n 1) (.tag $(tail -n 1 /opt/yosys/.sby.tag))"; \
     echo "yices     $(yices-smt2 --version | head -n 1) (.tag $(tail -n 1 /opt/yices/.tag))"; \
     echo "bitwuzla  $(bitwuzla --version) (.tag $(tail -n 1 /opt/bitwuzla/.tag))"; \

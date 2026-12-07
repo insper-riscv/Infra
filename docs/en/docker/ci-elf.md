@@ -1,6 +1,6 @@
 # ci-elf
 
-`ghcr.io/<organization>/ci-elf` is level 2 of the CI images, with what builds and runs an ELF, that is, what compiles assembly and C. It is [`ci-vhdl`](ci-vhdl.md) plus the RISC-V GCC with picolibc and libstdc++ ([`base-gcc`](base-gcc.md)) and Spike ([`base-spike`](base-spike.md)). [`ci-act4`](ci-act4.md) and the images after it are built on it. The overview of the images is in [README.md](README.md).
+`ghcr.io/<organization>/ci-elf` is level 2 of the CI images, with what builds and runs an ELF, that is, what compiles assembly and C. It is [`ci-vhdl`](ci-vhdl.md) plus the RISC-V GCC with picolibc and libstdc++ ([`base-gcc`](base-gcc.md)), Spike ([`base-spike`](base-spike.md)), `clang-format`, `clang-tidy` and Rust with `rustfmt`, `clippy`, `cargo-audit` and `cargo-deny`. [`ci-act4`](ci-act4.md) and the images after it are built on it. The overview of the images is in [README.md](README.md).
 
 ## 1. What it adds to ci-vhdl
 
@@ -10,8 +10,11 @@
 | picolibc and libstdc++ | the C and C++ libraries of that GCC, from `base-picolibc` (the 32-bit variants) and `base-picolibc-rv64` (the 64-bit variants), compiled with it. The library directories of the two images do not overlap, and the files both have (headers, specs and linker scripts) are identical | `/opt/riscv-foundation/riscv32-elf` |
 | Spike | with its debug module at `0x70000000` | `/opt/riscv-foundation/spike` |
 | `libmpc3` and `libmpfr6` | the libraries `cc1` of the RISC-V GCC links against, from Ubuntu | `/usr/lib` |
+| `clang-format` and `clang-tidy` | those of the LLVM Ubuntu 26.04 packages, to check C and C++ code | `/usr/bin` |
+| Rust | the stable toolchain installed by `rustup` with the minimal profile plus `rustfmt` and `clippy`; `CARGO_HOME` is writable by any user, for the index and the dependencies `cargo` downloads | `/opt/rust` (`RUSTUP_HOME` at `/opt/rust/rustup`, `CARGO_HOME` at `/opt/rust/cargo`) |
+| `cargo-audit` and `cargo-deny` | `cargo-deny` is the executable of the latest release, checked against the published sha256, and `cargo-audit` is built with `cargo install --locked`; the `.tag` of `/opt/rust` has one line for the Rust version, one for the `cargo-audit` version and one for the `cargo-deny` version | `/opt/rust/cargo/bin` |
 
-The GCC, picolibc and Spike are already on the `PATH`. The executables of the RISC-V GCC are named `riscv32-unknown-elf-*`, so they do not clash with the host `gcc` that comes from `ci-vhdl`.
+The GCC, picolibc, Spike and Rust are already on the `PATH`. The executables of the RISC-V GCC are named `riscv32-unknown-elf-*`, so they do not clash with the host `gcc` that comes from `ci-vhdl`.
 
 ## 2. Publication
 
@@ -20,10 +23,12 @@ The GCC, picolibc and Spike are already on the `PATH`. The executables of the RI
 | Recipe | `docker/ci/elf/Dockerfile` |
 | Workflow | `CI images`, jobs `plan-elf` and `elf` |
 | Tags | `latest`, `sha-<Infra commit>` and `vhdl-<12 of the digest>-gcc-<name>-picolibc-<name>-spike-<name>-variants-<N>`, where `<N>` is the number of library variants of the GCC |
-| Labels | `riscv-gnu-toolchain.commit`, `picolibc.commit` and `riscv-isa-sim.commit` |
+| Labels | `riscv-gnu-toolchain.commit`, `picolibc.commit` and `riscv-isa-sim.commit`; `rust.version`, `cargo-audit.version` and `cargo-deny.version`, which come from the `Dockerfile`; and those of `ci-vhdl`, inherited |
 | Schedule | in the same run as `ci-vhdl`, right after it: every day, 03:00 UTC, and when `GCC image`, `Picolibc image` or `Spike image` finishes |
 
 The picolibc is the latest `base-picolibc` and `base-picolibc-rv64`. The workflow assembles only when those two images were compiled with the latest `base-gcc`; if a `GCC image` or a `Picolibc image` run is going, it waits.
+
+Rust, `cargo-audit` and `cargo-deny` follow the latest stable release of each, with no fixed version. The versions are only in the labels, because the combination tag is close to the limit of 128 characters; `plan-elf` compares them with the labels of `ci-elf:latest` and builds the image when any differs, which also rebuilds the levels above. `clang-format` and `clang-tidy` follow the Ubuntu packages, like the other packages.
 
 Before publishing, the workflow checks that the commits left in the image (the `.tag` files) are the pinned ones, that the GCC compiles with picolibc, that it has a libgcc, a libc and a libstdc++ for every library variant it lists, and that Spike does not place its debug module at address `0`.
 
@@ -49,6 +54,9 @@ docker build -f docker/ci/elf/Dockerfile -t ci-elf \
 | `PICOLIBC_IMAGE` | `base-picolibc:latest` | where picolibc comes from |
 | `PICOLIBC_RV64_IMAGE` | `base-picolibc-rv64:latest` | where the 64-bit variants of picolibc come from |
 | `SPIKE_IMAGE` | `base-spike:latest` | where Spike comes from |
+| `RUST_TOOLCHAIN` | `stable` | Rust toolchain `rustup` installs (`stable` or `X.Y.Z`) |
+| `CARGO_AUDIT_VERSION` | `latest` (the latest release, resolved during the build) | `cargo-audit` version |
+| `CARGO_DENY_VERSION` | `latest` (the latest release, resolved during the build) | `cargo-deny` version |
 
 ## 5. Verifying
 
@@ -56,6 +64,8 @@ docker build -f docker/ci/elf/Dockerfile -t ci-elf \
 docker run --rm ci-elf riscv32-unknown-elf-gcc --version
 docker run --rm ci-elf riscv32-unknown-elf-gcc -print-multi-lib
 docker run --rm ci-elf spike --help
+docker run --rm ci-elf cargo clippy --version
+docker run --rm ci-elf clang-tidy --version
 ```
 
 The second command prints one line for each library variant of [`base-gcc`](base-gcc.md).

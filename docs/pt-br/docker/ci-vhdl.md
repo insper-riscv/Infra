@@ -19,6 +19,8 @@
 | `click` | 8.5.1, a biblioteca Python que o `sby` importa, instalada pelo `uv` | `/opt/uv/python` |
 | Ferramentas de análise estática | `ruff`, `pycodestyle`, `pydocstyle`, `pylint`, `pyright`, `pyrefly`, `deptry`, `complexipy`, `codeclone` e `semgrep`, as que o job `python-static-analysis` do workflow `ci` do Tools roda, cada uma na release mais recente da major fixada em `docker/ci/vhdl/static-analysis.txt` | `/opt/static-analysis`, executáveis em `/usr/local/bin` |
 | `riscv-tools` | a CLI do repositório Tools, instalada pelo `uv tool` a partir do commit que o workflow escolhe (`TOOLS_COMMIT`); o `.tag` dela tem duas linhas, o commit e depois a versão da release cuja tag aponta para ele com a data do commit e o commit curto (`1.63.1 2026-12-06 (d043fa2)`) | `/opt/riscv-tools`, executável em `/usr/local/bin` |
+| `shellcheck`, `shfmt` e `hadolint` | os executáveis estáticos copiados das imagens oficiais `koalaman/shellcheck`, `mvdan/shfmt` e `hadolint/hadolint`, na release mais recente de cada um | `/usr/local/bin` |
+| Guias de contribuição | a pasta `contributing/` da `main` de `insper-riscv/.github`, com os guias em `pt-br/` e `en/` e as configurações de referência de cada linguagem em `referencias/<linguagem>/`; o `.tag` tem o commit e depois a data dele | `/opt/org-guides` |
 
 O `gcc` e o `g++` do host também estão na imagem. O backend LLVM liga com o `gcc` o executável que elabora, e o cocotb é compilado com o `g++` no `arm64`, onde não tem wheel para Linux; o `uv sync` de cada projeto o compila lá também. A imagem não tem o comando `pip` no `PATH`; um projeto instala o restante das suas dependências com `uv sync`, que encontra este Python em vez de baixar outro.
 
@@ -40,9 +42,13 @@ Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checko
 | cocotb e `click` | 2.1.0 e 8.5.1, fixos | `COCOTB_VERSION` ou `CLICK_VERSION` é editado |
 | Ferramentas de análise estática | a release mais recente da major de cada uma, fixada em `static-analysis.txt` | sai uma release dessa major (automático, consultado todo dia); outra major é escolhida editando o arquivo |
 | `riscv-tools` | a release estável mais recente do Tools (`vX.Y.Z`), publicada depois que o workflow `ci` (os testes e a análise estática) passou | o Tools publica uma release (automático, o `Tools watch` consulta a cada 20 minutos) |
+| `shellcheck`, `shfmt`, `hadolint` | a release mais recente de cada um, sem versão fixada | sai uma release de qualquer um deles (automático, consultado todo dia) |
+| Guias de contribuição | a ponta da `main` de `insper-riscv/.github` | um commit novo nessa `main` (automático, o `Org guides watch` consulta a cada 30 minutos) |
 | Os demais pacotes do Ubuntu | o que o Ubuntu 26.04 tem quando a imagem é construída | a imagem é reconstruída por outro motivo |
 
 A imagem é construída quando muda algo que a tag de combinação nomeia (seção 2). Uma major nova em `static-analysis.txt` ou outra série em `GHDL_YOSYS_PLUGIN_SERIES`, no `Dockerfile`, entram nisso no run seguinte. As versões de Python, cocotb e `click` estão só nos rótulos, então editar `COCOTB_VERSION` ou `CLICK_VERSION` pede um run manual com `from_level` em `vhdl`.
+
+O commit dos guias e as versões do `shellcheck`, do `shfmt` e do `hadolint` também ficam só nos rótulos, porque a tag de combinação está perto do limite de 128 caracteres. O `plan-vhdl` compara cada um com o rótulo da `ci-vhdl:latest` e constrói a imagem quando algum difere. Quando a `main` do `.github` muda, o `Org guides watch` dispara o `CI images` com `from_level` em `vhdl`, com as mesmas regras de fila e de espera depois de uma falha que o `Tools watch`.
 
 Quando o Tools publica uma release, o `Tools watch` dispara o `CI images` com `from_level` em `vhdl`, o que reconstrói os quatro níveis. Ele compara a `latest` com a release mais recente, então também desfaz um run manual com `tools_commit` mais antigo em cerca de 20 minutos, ou depois de três horas se um run do `CI images` falhou há menos tempo que isso. Enquanto um `CI images` está na fila ou em execução, ele não dispara.
 
@@ -53,8 +59,8 @@ Quando o Tools publica uma release, o `Tools watch` dispara o `CI images` com `f
 | Receita | `docker/ci/vhdl/Dockerfile` |
 | Workflow | `CI images`, jobs `plan-vhdl` e `vhdl` |
 | Tags | `latest`, `sha-<commit do Infra>`, `ghdl-<versão>-yosys-<versão>-sby-<versão>-yices-<versão>-bitwuzla-<versão>-tools-<versão>-uv-<versão>-sa-<hash>-plugin-<versão>` |
-| Rótulos | `ghdl.commit`, `yosys.commit`, `sby.commit`, `yices.commit`, `bitwuzla.commit`, `tools.commit`, `tools.version`, `uv.version`, `python.version`, `cocotb.version`, `click.version`, `static-analysis.versions` e `ghdl-yosys-plugin.commit` |
-| Agenda | todo dia, 03:00 UTC, e quando `GHDL image`, `Yosys image`, `Yices image` ou `Bitwuzla image` termina (o primeiro nível do `CI images`), e quando o `Tools watch` dispara |
+| Rótulos | `ghdl.commit`, `yosys.commit`, `sby.commit`, `yices.commit`, `bitwuzla.commit`, `tools.commit`, `tools.version`, `uv.version`, `python.version`, `cocotb.version`, `click.version`, `static-analysis.versions`, `ghdl-yosys-plugin.commit`, `org-guides.commit`, `shellcheck.version`, `shfmt.version` e `hadolint.version`; os quatro últimos vêm do `Dockerfile` e passam para os níveis de cima |
+| Agenda | todo dia, 03:00 UTC, e quando `GHDL image`, `Yosys image`, `Yices image` ou `Bitwuzla image` termina (o primeiro nível do `CI images`), e quando o `Tools watch` ou o `Org guides watch` dispara |
 
 O `uv` é o único componente sem imagem nossa. Todo run usa a release estável mais recente da série definida em `UV_SERIES` (`0`), ou o campo `uv_version` de um run manual. A versão entra na tag de combinação, então um run para uma versão já publicada não monta nada, e um `uv` novo é pego pelo primeiro run depois do lançamento.
 
@@ -100,8 +106,14 @@ docker build -f docker/ci/vhdl/Dockerfile -t ci-vhdl \
 | `TOOLS_COMMIT` | um commit fixo (só para build local; o workflow passa o commit da release mais recente do Tools) | commit do Tools que a imagem instala |
 | `TOOLS_VERSION` | vazio | versão da release do Tools gravada no `.tag` do `riscv-tools` |
 | `TOOLS_DATE` | vazio | data do commit do Tools gravada no `.tag` do `riscv-tools` |
+| `SHELLCHECK_VERSION` | `stable` | tag da imagem `koalaman/shellcheck` de onde vem o `shellcheck` |
+| `SHFMT_VERSION` | `latest` | tag da imagem `mvdan/shfmt` de onde vem o `shfmt` |
+| `HADOLINT_VERSION` | `latest` | tag da imagem `hadolint/hadolint` de onde vem o `hadolint` |
+| `ORG_GUIDES_COMMIT` | vazio (a ponta da `main`) | commit de `insper-riscv/.github` cujo `contributing/` vai para `/opt/org-guides`, gravado no rótulo `org-guides.commit` |
 
-O build imprime uma linha por componente, com a versão e o commit, e falha se o GHDL não roda um projeto VHDL-2008, se o Yosys não carrega o plugin do GHDL e sintetiza um design VHDL por ele, se o Yosys e o `sby` não provam uma propriedade pequena com cada engine (`yices`, `bitwuzla`, `abc bmc3` e `abc pdr`) ou se o Python não é o 3.14 com cocotb.
+Num build local com `ORG_GUIDES_COMMIT` vazio, o cache do Docker pode reaproveitar uma cópia antiga dos guias; o commit copiado está no `.tag` de `/opt/org-guides`, e `--no-cache` ou o commit passado pegam a ponta atual.
+
+O build imprime uma linha por componente, com a versão e o commit, e falha se o GHDL não roda um projeto VHDL-2008, se o Yosys não carrega o plugin do GHDL e sintetiza um design VHDL por ele, se o Yosys e o `sby` não provam uma propriedade pequena com cada engine (`yices`, `bitwuzla`, `abc bmc3` e `abc pdr`), se o Python não é o 3.14 com cocotb, se o `shellcheck`, o `shfmt` ou o `hadolint` não respondem ou se os guias não trazem as configurações de referência.
 
 ## 5. Usos
 

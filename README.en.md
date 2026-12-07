@@ -22,11 +22,11 @@ The images come in three kinds, described in the [overview of the images](docs/e
 | Image | Holds |
 | :--- | :--- |
 | `base-*` | one tool each: GHDL, Yosys with SBY, Yices, Bitwuzla, the RISC-V GCC, picolibc, Spike, Sail and GTKWave |
-| `ci-vhdl` | GHDL, Yosys with SBY, the Yices and Bitwuzla solvers, `uv`, Python, cocotb, static analysis tools and `riscv-tools`, for the VHDL tests |
-| `ci-elf` | the above plus the RISC-V GCC with picolibc and Spike, for building ELFs (compiling assembly and C) and running them on Spike |
+| `ci-vhdl` | GHDL, Yosys with SBY, the Yices and Bitwuzla solvers, `uv`, Python, cocotb, static analysis tools, `shellcheck`, `shfmt`, `hadolint`, the contribution guides of the organization and `riscv-tools`, for the VHDL tests |
+| `ci-elf` | the above plus the RISC-V GCC with picolibc, Spike, `clang-format`, `clang-tidy` and Rust, for building ELFs (compiling assembly and C) and running them on Spike |
 | `ci-act4` | the above plus Sail and the dependencies of ACT4, for the ACT4 certification |
 | `dev_tools` | the above plus GTKWave and the user `dev`, for the Dev Container |
-| `ci-flutter` | the stable Flutter and what builds a GTK application, for the CI of PlatformApp (outside the chain above, `linux/amd64` only) |
+| `ci-flutter` | the stable Flutter, what builds a GTK application, `shellcheck`, `shfmt`, `hadolint` and the contribution guides, for the CI of PlatformApp (outside the chain above, `linux/amd64` only) |
 
 Every image is published to `ghcr.io/insper-riscv` for `linux/amd64` and `linux/arm64`, except `ci-flutter`, and a daily workflow of each base image looks for a new version of its tool.
 

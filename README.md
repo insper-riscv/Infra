@@ -22,11 +22,11 @@ As imagens são de três tipos, descritos na [visão geral das imagens](docs/pt-
 | Imagem | Contém |
 | :--- | :--- |
 | `base-*` | uma ferramenta cada: GHDL, Yosys com SBY, Yices, Bitwuzla, GCC RISC-V, picolibc, Spike, Sail e GTKWave |
-| `ci-vhdl` | GHDL, Yosys com SBY, os solvers Yices e Bitwuzla, `uv`, Python, cocotb, ferramentas de análise estática e `riscv-tools`, para os testes VHDL |
-| `ci-elf` | a anterior mais o GCC RISC-V com picolibc e o Spike, para gerar ELFs (compilar assembly e C) e rodá-los no Spike |
+| `ci-vhdl` | GHDL, Yosys com SBY, os solvers Yices e Bitwuzla, `uv`, Python, cocotb, ferramentas de análise estática, `shellcheck`, `shfmt`, `hadolint`, os guias de contribuição da organização e `riscv-tools`, para os testes VHDL |
+| `ci-elf` | a anterior mais o GCC RISC-V com picolibc, o Spike, `clang-format`, `clang-tidy` e o Rust, para gerar ELFs (compilar assembly e C) e rodá-los no Spike |
 | `ci-act4` | a anterior mais o Sail e as dependências do ACT4, para a certificação ACT4 |
 | `dev_tools` | a anterior mais o GTKWave e o usuário `dev`, para o Dev Container |
-| `ci-flutter` | o Flutter estável e o que constrói um aplicativo GTK, para o CI do PlatformApp (fora da cadeia acima, só `linux/amd64`) |
+| `ci-flutter` | o Flutter estável, o que constrói um aplicativo GTK, `shellcheck`, `shfmt`, `hadolint` e os guias de contribuição, para o CI do PlatformApp (fora da cadeia acima, só `linux/amd64`) |
 
 Toda imagem é publicada em `ghcr.io/insper-riscv` para `linux/amd64` e `linux/arm64`, salvo a `ci-flutter`, e um workflow diário de cada imagem base procura uma versão nova da ferramenta dela.
 
