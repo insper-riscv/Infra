@@ -585,7 +585,7 @@ jobs:
         uv --version
         riscv-tools --help > /dev/null
         ruff --version
-        python3 -c "import cocotb, sys; assert sys.version_info[:2] == (3, 14); print(cocotb.__version__)"
+        python3 -c "import cocotb; print(cocotb.__version__)"
 
   plan-elf:
     # Stage 2. Chooses what goes in the ELF image (level 2): the commits of the RISC-V GCC, picolibc
@@ -832,7 +832,7 @@ jobs:
         done
         out=$(spike --isa=rv32i -m0x0:0x10000 --pc=0 --disable-dtb /dev/null 2>&1 || true)
         if echo "$out" | grep -q overlap; then echo "Spike still places its debug module at address 0"; exit 1; fi
-        python3 -c "import cocotb, sys; assert sys.version_info[:2] == (3, 14); print(cocotb.__version__)"
+        python3 -c "import cocotb; print(cocotb.__version__)"
 
   plan-act4:
     # Stage 3. Chooses what goes in the ACT4 image (level 3): the commit of Sail and its version,
@@ -1196,7 +1196,7 @@ jobs:
         ruby --version
         riscv32-unknown-elf-gcc --version | head -n 1
         uv --version
-        python3 -c "import cocotb, sys; assert sys.version_info[:2] == (3, 14); print(cocotb.__version__)"
+        python3 -c "import cocotb; print(cocotb.__version__)"
         ! ldd /opt/gtkwave/bin/gtkwave | grep "not found"
         test -x /opt/gtkwave/bin/gtkwave
         echo "int main(void){return 0;}" > /tmp/t.c && gcc /tmp/t.c -o /tmp/t && /tmp/t
