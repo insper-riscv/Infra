@@ -706,6 +706,11 @@ jobs:
           if [ -n "$VARIANTS" ]; then short="${short}-variants-${VARIANTS}"; fi
           # the tag of the Rust image: the rustc version and a hash of the versions of its cargo tools
           short="${short}-rust-${RUST_TAG}"
+          # uma tag tem no máximo 128 caracteres: passar disso falha o plano em vez do push da imagem
+          if [ "${#short}" -gt 128 ]; then
+            echo "::error::the tag of the ELF combination has ${#short} characters, the limit is 128: $short"
+            exit 1
+          fi
           {
             echo "vhdl=$vhdl"
             echo "short=$short"
