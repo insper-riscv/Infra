@@ -114,11 +114,17 @@ jobs:
           INPUT_OPENOCD: ${{ inputs.openocd_commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          uv=$(docker run --rm "$UV_IMAGE:latest" --version | cut -d ' ' -f 2)
+          # a imagem oficial do uv só tem o binário (sem shell nem libc que o uv reconheça): o /uv é
+          # copiado para o runner e roda ali
+          cid=$(docker create "$UV_IMAGE:latest" /uv)
+          docker cp "$cid:/uv" "$RUNNER_TEMP/uv"
+          docker rm "$cid" > /dev/null
+          chmod +x "$RUNNER_TEMP/uv"
+          uv=$("$RUNNER_TEMP/uv" --version | cut -d ' ' -f 2)
           printf '%s' "$uv" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::not a uv version: '$uv'"; exit 1; }
           series=$(sed -n 's/^ARG PYTHON_VERSION=//p' docker/ci/vhdl/Dockerfile)
           printf '%s' "$series" | grep -Eq '^[0-9]+\.[0-9]+$' || { echo "::error::no Python series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
-          python=$(docker run --rm "$UV_IMAGE:$uv" python list "$series" --only-downloads --output-format json \
+          python=$("$RUNNER_TEMP/uv" python list "$series" --only-downloads --output-format json \
                    | jq -r '[.[].version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // empty')
           [ -n "$python" ] || { echo "::error::uv $uv knows no Python $series"; exit 1; }
           guile_series=$(sed -n 's/^ARG GUILE_SERIES=//p' docker/base/gcc/Dockerfile)
