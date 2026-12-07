@@ -30,6 +30,8 @@ A versão do Sail é a que o ACT4 exige, lida a cada run no mesmo commit do ACT4
 | a imagem dele existe e `latest` aponta para outro commit, mais novo ou mais velho | copia o manifesto dela para a tag `latest`, sem reconstruir |
 | a imagem dele existe e já é a `latest` | nada |
 
+Antes de escolher, o job `pin` roda os autotestes dos scripts de escolha. O de `test-green-commit.sh` ignora o `UPSTREAM_EVENTS` e os outros ajustes do ambiente do job: cada caso parte dos padrões do script e vê só o que ele mesmo define. Um autoteste que falha encerra o run antes de qualquer publicação.
+
 ## 3. Execução manual
 
 | Campo | Significado |

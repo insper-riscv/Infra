@@ -30,6 +30,8 @@ The Sail version is the one ACT4 requires, read on every run from the same ACT4 
 | its image exists and `latest` points to another commit, newer or older | copies its manifest to the `latest` tag, without rebuilding |
 | its image exists and is already `latest` | nothing |
 
+Before choosing, the `pin` job runs the self-tests of the choice scripts. The one of `test-green-commit.sh` ignores `UPSTREAM_EVENTS` and the other settings of the job environment: each case starts from the defaults of the script and sees only what it defines itself. A self-test that fails ends the run before anything is published.
+
 ## 3. Manual run
 
 | Field | Meaning |
