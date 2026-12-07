@@ -49,7 +49,10 @@ running='[{"s":"in_progress","c":null}]'
 run_case() {
   local name="$1" scen="$2" want="$3"; shift 3
   local out rc=0
-  out=$(env PATH="$tmp/bin:$PATH" SCENARIO="$scen" POLL_SECONDS=0 SETTLE_MINUTES=10 \
+  # Os ajustes do script que o ambiente do job já define (UPSTREAM_EVENTS no Sail image, por exemplo) são
+  # tirados, para cada caso valer com os padrões e só com o que ele mesmo passa.
+  out=$(env -u UPSTREAM_BRANCH -u UPSTREAM_EVENTS -u WAIT_MINUTES -u DEPTH -u ACCEPT_COMMAND \
+        PATH="$tmp/bin:$PATH" SCENARIO="$scen" POLL_SECONDS=0 SETTLE_MINUTES=10 \
         UPSTREAM_REPO="owner/repo" REQUIRED_WORKFLOWS="ci.yml debug.yml" "$@" bash "$script" 2> "$scen/stderr") || rc=$?
   if [ "$want" = FAIL ]; then
     if [ "$rc" -ne 0 ]; then echo "ok    $name"; else echo "WRONG $name: wanted a failure, got $out"; fail=1; fi
