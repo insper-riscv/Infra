@@ -21,9 +21,9 @@ As imagens são de três tipos, descritos na [visão geral das imagens](docs/pt-
 
 | Imagem | Contém |
 | :--- | :--- |
-| `base-*` | uma ferramenta cada: GHDL, Yosys com SBY, Yices, Bitwuzla, GCC RISC-V, picolibc, Spike, Sail e GTKWave |
+| `base-*` | uma ferramenta cada: GHDL, Yosys com SBY, Yices, Bitwuzla, GCC RISC-V, picolibc, Spike, Rust, Sail e GTKWave |
 | `ci-vhdl` | GHDL, Yosys com SBY, os solvers Yices e Bitwuzla, `uv`, Python, cocotb, ferramentas de análise estática, `shellcheck`, `shfmt`, `hadolint`, os guias de contribuição da organização e `riscv-tools`, para os testes VHDL |
-| `ci-elf` | a anterior mais o GCC RISC-V com picolibc, o Spike, `clang-format`, `clang-tidy` e o Rust, para gerar ELFs (compilar assembly e C) e rodá-los no Spike |
+| `ci-elf` | a anterior mais o GCC RISC-V com picolibc, o Spike, o `clang` com a `libclang`, o `clang-format`, o `clang-tidy` e o Rust (da `base-rust`), para gerar ELFs (compilar assembly e C) e rodá-los no Spike |
 | `ci-act4` | a anterior mais o Sail e as dependências do ACT4, para a certificação ACT4 |
 | `dev_tools` | a anterior mais o GTKWave e o usuário `dev`, para o Dev Container |
 | `ci-flutter` | o Flutter estável, o que constrói um aplicativo GTK, `shellcheck`, `shfmt`, `hadolint` e os guias de contribuição, para o CI do PlatformApp (fora da cadeia acima, só `linux/amd64`) |
@@ -36,7 +36,7 @@ Toda imagem é publicada em `ghcr.io/insper-riscv` para `linux/amd64` e `linux/a
 | :--- | :--- |
 | `docker/` | a receita (`Dockerfile`) de cada imagem, em `base/` para as ferramentas, `ci/` para os níveis e `dev-tools/` |
 | `.github/workflows/` | um workflow por imagem base e o `Flutter image`, o `CI images` para os quatro níveis (`ci-vhdl`, `ci-elf`, `ci-act4` e `dev_tools`), o build compartilhado, o `Tools watch`, o aviso de receitas alteradas, a conferência da árvore e a limpeza de versões antigas |
-| `.github/scripts/` | a escolha do commit mais recente do upstream cujo CI passou, com o teste dela, os nomes de versão e o resumo dos runs |
+| `.github/scripts/` | a escolha do commit mais recente do upstream cujo CI passou, com o teste dela, as versões mais recentes do Rust e a tag da `base-rust`, os nomes de versão e o resumo dos runs |
 | `scripts/` | a lista de variantes do GCC, o build das bibliotecas C++ e a limpeza de versões antigas dos pacotes |
 | `docs/` | os guias, em `en/` e `pt-br/` |
 

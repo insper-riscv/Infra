@@ -21,9 +21,9 @@ The images come in three kinds, described in the [overview of the images](docs/e
 
 | Image | Holds |
 | :--- | :--- |
-| `base-*` | one tool each: GHDL, Yosys with SBY, Yices, Bitwuzla, the RISC-V GCC, picolibc, Spike, Sail and GTKWave |
+| `base-*` | one tool each: GHDL, Yosys with SBY, Yices, Bitwuzla, the RISC-V GCC, picolibc, Spike, Rust, Sail and GTKWave |
 | `ci-vhdl` | GHDL, Yosys with SBY, the Yices and Bitwuzla solvers, `uv`, Python, cocotb, static analysis tools, `shellcheck`, `shfmt`, `hadolint`, the contribution guides of the organization and `riscv-tools`, for the VHDL tests |
-| `ci-elf` | the above plus the RISC-V GCC with picolibc, Spike, `clang-format`, `clang-tidy` and Rust, for building ELFs (compiling assembly and C) and running them on Spike |
+| `ci-elf` | the above plus the RISC-V GCC with picolibc, Spike, `clang` with `libclang`, `clang-format`, `clang-tidy` and Rust (from `base-rust`), for building ELFs (compiling assembly and C) and running them on Spike |
 | `ci-act4` | the above plus Sail and the dependencies of ACT4, for the ACT4 certification |
 | `dev_tools` | the above plus GTKWave and the user `dev`, for the Dev Container |
 | `ci-flutter` | the stable Flutter, what builds a GTK application, `shellcheck`, `shfmt`, `hadolint` and the contribution guides, for the CI of PlatformApp (outside the chain above, `linux/amd64` only) |
@@ -36,7 +36,7 @@ Every image is published to `ghcr.io/insper-riscv` for `linux/amd64` and `linux/
 | :--- | :--- |
 | `docker/` | the recipe (`Dockerfile`) of each image, in `base/` for the tools, `ci/` for the levels and `dev-tools/` |
 | `.github/workflows/` | one workflow per base image and `Flutter image`, `CI images` for the four levels (`ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools`), the shared build, `Tools watch`, the warning about changed recipes, the check of the tree and the cleanup of old versions |
-| `.github/scripts/` | the choice of the latest upstream commit whose CI passed, with its test, the version names and the summary of the runs |
+| `.github/scripts/` | the choice of the latest upstream commit whose CI passed, with its test, the latest versions of Rust and the `base-rust` tag, the version names and the summary of the runs |
 | `scripts/` | the list of GCC variants, the build of the C++ libraries and the cleanup of old versions of the packages |
 | `docs/` | the guides, in `en/` and `pt-br/` |
 
