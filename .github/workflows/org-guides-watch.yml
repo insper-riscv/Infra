@@ -1,0 +1,99 @@
+name: Org guides watch
+
+# Rebuilds the images that carry the contribution guides of the organization (/opt/org-guides, the
+# contributing/ folder of insper-riscv/.github) soon after the main of that repository changes. Every 30
+# minutes it compares the tip of that main (a public repository, read without a token) with the
+# org-guides.commit label of ci-vhdl:latest and of ci-flutter:latest and, when one differs, dispatches CI
+# images (from the VHDL level, which is where the guides are copied) or Flutter image with the GITHUB_TOKEN
+# of this repository. Both accept that dispatch without the confirmation secret (see their step "Authorize
+# manual run"). It does nothing for a workflow that is queued or running, nor for three hours after a failed
+# run of it (the nightly run tries again), so a change that does not build is not retried forever.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: org-guides-watch
+  cancel-in-progress: false
+
+env:
+  OWNER: ghcr.io/${{ github.repository_owner }}
+  GUIDES_REPO: insper-riscv/.github
+  # seconds without a new attempt after a failed run of the dispatched workflow
+  BACKOFF: "10800"
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: watch
+    # a scheduled run only makes sense on the default branch of the repository itself
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      packages: read
+
+    steps:
+      - name: Compare the main of the guides with the published images
+        id: compare
+        run: |
+          commit=$(git ls-remote "https://github.com/$GUIDES_REPO" refs/heads/main | cut -f1)
+          grep -Eq '^[0-9a-f]{40}$' <<< "$commit" || { echo "::error::could not read the main of $GUIDES_REPO: '$commit'"; exit 1; }
+          label() {
+            docker buildx imagetools inspect "$OWNER/$1:latest" --format '{{json .Image}}' 2>/dev/null \
+              | jq -r '(."linux/amd64" // .).config.Labels["org-guides.commit"] // empty' 2>/dev/null || true
+          }
+          for image in ci-vhdl ci-flutter; do
+            published=$(label "$image")
+            key=${image#ci-}
+            echo "$image: main $commit; image has ${published:-nothing}"
+            if [ -z "$published" ]; then
+              # an image published before the guides were copied, or one that cannot be read, is left to the
+              # nightly run, so that a recipe without the copy is not rebuilt every 30 minutes
+              echo "::warning::could not read org-guides.commit from $OWNER/$image:latest; leaving it to the nightly run"
+              echo "$key=false" >> "$GITHUB_OUTPUT"
+            elif [ "$published" = "$commit" ]; then
+              echo "$key=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "$key=true" >> "$GITHUB_OUTPUT"
+            fi
+          done
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch the image workflows
+        if: ${{ steps.compare.outputs.vhdl == 'true' || steps.compare.outputs.flutter == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # the job has no checkout, so gh cannot find the repository from a .git folder
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ steps.compare.outputs.commit }}
+          VHDL: ${{ steps.compare.outputs.vhdl }}
+          FLUTTER: ${{ steps.compare.outputs.flutter }}
+        run: |
+          # dispatches a workflow unless a run of it is queued or going, or one failed within BACKOFF
+          dispatch() {
+            local workflow="$1" busy=0 failed status
+            shift
+            for status in queued in_progress; do
+              busy=$((busy + $(gh run list --workflow "$workflow" --status "$status" --json databaseId --jq length)))
+            done
+            if [ "$busy" -gt 0 ]; then
+              echo "::notice::$workflow is already running or queued; guides ${COMMIT:0:7} are picked up by it or by the next watch."
+              return 0
+            fi
+            failed=$(gh run list --workflow "$workflow" --limit 20 --json conclusion,createdAt \
+              --jq "[.[] | select(.conclusion == \"failure\" and ((.createdAt | fromdateiso8601) > (now - $BACKOFF)))] | length")
+            if [ "$failed" -gt 0 ]; then
+              echo "::warning::a run of $workflow failed in the last $((BACKOFF / 3600)) hours; not trying guides ${COMMIT:0:7} again before that."
+              return 0
+            fi
+            gh workflow run "$workflow" --ref main "$@"
+            echo "::notice::Dispatched $workflow for guides ${COMMIT:0:7}."
+          }
+          if [ "$VHDL" = "true" ]; then dispatch ci-images.yml -f confirm=org-guides-watch -f from_level=vhdl; fi
+          if [ "$FLUTTER" = "true" ]; then dispatch flutter-image.yml -f confirm=org-guides-watch; fi

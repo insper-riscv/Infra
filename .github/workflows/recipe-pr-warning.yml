@@ -43,6 +43,9 @@ jobs:
               docker/base/gcc/*|.github/workflows/gcc-image.yml) echo "GCC image" ;;
               docker/base/picolibc/*|.github/workflows/picolibc-image.yml) echo "Picolibc image" ;;
               docker/base/spike/*|.github/workflows/spike-image.yml) echo "Spike image" ;;
+              docker/base/rust/*|.github/workflows/rust-image.yml|.github/scripts/latest-rust.sh) echo "Rust image" ;;
+              # the tag of the Rust image, which the ELF combination also uses
+              .github/scripts/rust-tag.sh) printf '%s\n' "Rust image" "CI images" ;;
               docker/base/yosys/*|.github/workflows/yosys-image.yml) echo "Yosys image" ;;
               docker/base/yices/*|.github/workflows/yices-image.yml) echo "Yices image" ;;
               docker/base/bitwuzla/*|.github/workflows/bitwuzla-image.yml) echo "Bitwuzla image" ;;
@@ -52,7 +55,7 @@ jobs:
               .github/scripts/green-commit.sh) printf '%s\n' "GCC image" "Spike image" "Sail image" "CI images" ;;
               # the reusable workflow every image is built with
               .github/workflows/build-image.yml)
-                printf '%s\n' "GHDL image" "GCC image" "Picolibc image" "Spike image" "Yosys image" \
+                printf '%s\n' "GHDL image" "GCC image" "Picolibc image" "Spike image" "Rust image" "Yosys image" \
                   "Yices image" "Bitwuzla image" "GTKWave image" "Sail image" "CI images" ;;
             esac
           }
