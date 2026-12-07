@@ -13,6 +13,9 @@ ARG BASE_IMAGE=ubuntu:26.04
 FROM ${BASE_IMAGE} AS build
 ARG GTKWAVE_COMMIT
 
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 RUN test -n "${GTKWAVE_COMMIT}" \
  || { echo "pass --build-arg GTKWAVE_COMMIT=<commit>"; exit 1; }
 
@@ -30,17 +33,18 @@ RUN git init /src \
 # que instala o GTKWave. O código desta linha é C antigo: um GCC atual (14 em diante) rejeita, por
 # padrão, as assinaturas de callback que ele usa, então esses diagnósticos continuam avisos, como
 # eram para os compiladores para os quais ele foi escrito.
-RUN cd /src/gtkwave3-gtk3 \
- && CFLAGS="-O2 -std=gnu17 -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
+WORKDIR /src/gtkwave3-gtk3
+RUN CFLAGS="-O2 -std=gnu17 -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
     ./configure --prefix=/opt/gtkwave --enable-gtk3 --disable-tcl --disable-mime-update \
  && make -j"$(nproc)" \
  && make install \
  && { echo "${GTKWAVE_COMMIT}"; echo "$(sed -n 's/^AC_INIT(gtkwave-gtk3, *\([0-9.]*\),.*/\1/p' configure.ac | head -n 1) $(git -C /src log -1 --format=%cs) ($(echo "${GTKWAVE_COMMIT}" | cut -c1-7))"; } > /opt/gtkwave/.tag \
  && rm -rf /src
+WORKDIR /
 
 # Falha o build, antes de publicar qualquer coisa, se o executável precisa em tempo de execução de
-# uma biblioteca que esta imagem não instala.
-RUN ls /opt/gtkwave/bin && ! ldd /opt/gtkwave/bin/gtkwave | grep "not found"
+# uma biblioteca que esta imagem não instala. Só o grep decide: o status do ldd fica fora do pipe.
+RUN ls /opt/gtkwave/bin && ! { ldd /opt/gtkwave/bin/gtkwave || true; } | grep "not found"
 
 
 FROM scratch

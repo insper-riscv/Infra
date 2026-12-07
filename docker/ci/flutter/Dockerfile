@@ -15,6 +15,8 @@ ARG FLUTTER_SHA256=
 FROM ${BASE_IMAGE} AS sdk
 ARG FLUTTER_VERSION
 ARG FLUTTER_SHA256
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates curl git jq unzip xz-utils zip \
@@ -23,9 +25,9 @@ RUN set -eu; \
     base=https://storage.googleapis.com/flutter_infra_release/releases; \
     curl -fsSL "$base/releases_linux.json" -o /tmp/releases.json; \
     if [ -n "$FLUTTER_VERSION" ]; then \
-      query='.releases[] | select(.channel == "stable" and .version == $v)'; \
+      query=".releases[] | select(.channel == \"stable\" and .version == \$v)"; \
     else \
-      query='.current_release.stable as $h | .releases[] | select(.hash == $h and .channel == "stable")'; \
+      query=".current_release.stable as \$h | .releases[] | select(.hash == \$h and .channel == \"stable\")"; \
     fi; \
     release=$(jq -c --arg v "$FLUTTER_VERSION" "[$query] | first" /tmp/releases.json); \
     archive=$(printf '%s' "$release" | jq -er .archive); \
@@ -47,11 +49,12 @@ RUN apt-get update \
       clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-15-dev \
  && rm -rf /var/lib/apt/lists/*
 # O UID é o do usuário dos executores do GitHub, para o contêiner escrever na
-# cópia do repositório montada com --user.
-RUN useradd --create-home --uid 1001 --shell /bin/bash flutter
+# cópia do repositório montada com --user; o grupo próprio do usuário tem GID fixo de mesmo número.
+RUN groupadd --gid 1001 flutter \
+ && useradd --create-home --uid 1001 --gid 1001 --shell /bin/bash flutter
 COPY --from=sdk --chown=1001:1001 /opt/flutter /opt/flutter
 RUN git config --system --add safe.directory /opt/flutter
 ENV PATH=/opt/flutter/bin:$PATH
-USER 1001
+USER 1001:1001
 RUN flutter config --no-analytics --enable-linux-desktop && flutter --version
 WORKDIR /workspace

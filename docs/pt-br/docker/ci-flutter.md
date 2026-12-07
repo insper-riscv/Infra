@@ -9,7 +9,7 @@
 | Flutter | a release estável, em `/opt/flutter`, com os artefatos de desktop para Linux já baixados |
 | `/opt/flutter/.tag` | a versão do Flutter |
 | Ferramentas de build | `clang`, `cmake`, `ninja`, `pkg-config` e os cabeçalhos do GTK 3 |
-| Usuário | `flutter`, UID 1001, o mesmo dos executores do GitHub |
+| Usuário | `flutter`, UID 1001, o mesmo dos executores do GitHub, e GID 1001 |
 
 A imagem existe só para `linux/amd64`.
 

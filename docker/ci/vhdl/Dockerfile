@@ -25,11 +25,15 @@ ARG TOOLS_COMMIT=c20e29e7a589f34656de80775cec8145511a47f6
 ARG GHDL_YOSYS_PLUGIN_SERIES=6
 ARG GHDL_YOSYS_PLUGIN_REF=
 ARG GHDL_YOSYS_PLUGIN_VERSION=
+# A versão do uv (0.x.y), sem valor padrão: a imagem oficial ghcr.io/astral-sh/uv dessa versão
+# fornece os executáveis uv e uvx.
+ARG UV_VERSION
 
 FROM ${GHDL_IMAGE} AS ghdl
 FROM ${YOSYS_IMAGE} AS yosys
 FROM ${YICES_IMAGE} AS yices
 FROM ${BITWUZLA_IMAGE} AS bitwuzla
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
 FROM ${BASE_IMAGE} AS toolchain
 
@@ -61,6 +65,8 @@ FROM toolchain AS ghdl-plugin
 ARG GHDL_YOSYS_PLUGIN_SERIES
 ARG GHDL_YOSYS_PLUGIN_REF
 ARG GHDL_YOSYS_PLUGIN_VERSION
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # O .tag do plugin: o commit compilado, depois a versão, a data e o commit curto.
 RUN repo=https://github.com/ghdl/ghdl-yosys-plugin \
  && ref="${GHDL_YOSYS_PLUGIN_REF}" version="${GHDL_YOSYS_PLUGIN_VERSION}" \
@@ -79,19 +85,20 @@ RUN repo=https://github.com/ghdl/ghdl-yosys-plugin \
 
 FROM toolchain
 
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 COPY --from=ghdl-plugin /opt/yosys/share/yosys/plugins/ghdl.so /opt/yosys/share/yosys/plugins/ghdl.so
 COPY --from=ghdl-plugin /ghdl-yosys-plugin.tag /opt/yosys/.ghdl-yosys-plugin.tag
 COPY --from=yices /opt/yices /opt/yices
 COPY --from=bitwuzla /opt/bitwuzla /opt/bitwuzla
 
-# uv, pelo instalador oficial da versão dada, em /usr/local/bin. O instalador confere o binário
-# contra o SHA-256 que ele carrega, e UV_UNMANAGED_INSTALL não deixa recibo nem atualizador.
+# uv e uvx da versão dada, copiados da imagem oficial ghcr.io/astral-sh/uv (estágio uv) para
+# /usr/local/bin, sem instalador, recibo nem atualizador.
 ARG UV_VERSION
-RUN test -n "${UV_VERSION}" || { echo "pass --build-arg UV_VERSION=<0.x.y>"; exit 1; } \
- && curl -fsSL "https://astral.sh/uv/${UV_VERSION}/install.sh" -o /tmp/uv-install.sh \
- && UV_UNMANAGED_INSTALL=/usr/local/bin sh /tmp/uv-install.sh \
- && rm /tmp/uv-install.sh \
- && uv --version
+RUN test -n "${UV_VERSION}" || { echo "pass --build-arg UV_VERSION=<0.x.y>"; exit 1; }
+COPY --from=uv /uv /uvx /usr/local/bin/
+RUN uv --version
 
 ENV PATH=/opt/ghdl/bin:/opt/yosys/bin:/opt/yices/bin:/opt/bitwuzla/bin:$PATH
 
@@ -139,8 +146,9 @@ RUN UV_TOOL_DIR=/opt/riscv-tools UV_TOOL_BIN_DIR=/usr/local/bin \
 
 # Falha o build aqui, não no CI de quem usa: o GHDL roda um design VHDL-2008, e o sby prova uma propriedade com
 # cada engine (os solvers Yices e Bitwuzla e os engines abc) e reporta, com
-# status 2, a que não vale.
-RUN set -e; d="$(mktemp -d)"; cd "$d"; \
+# status 2, a que não vale. O diretório do teste é apagado no fim.
+WORKDIR /tmp/vhdl-check
+RUN set -e; \
     printf '%s\n' \
       'library ieee; use ieee.std_logic_1164.all;' \
       'entity t is end;' \
@@ -154,7 +162,7 @@ RUN set -e; d="$(mktemp -d)"; cd "$d"; \
       'library ieee; use ieee.std_logic_1164.all;' \
       'entity p is port (a, b : in std_logic; y : out std_logic); end;' \
       'architecture r of p is begin y <= a and b; end;' > p.vhd; \
-    yosys -q -m ghdl -p 'ghdl --std=08 p.vhd -e p; hierarchy -top p; proc; select -assert-count 1 t:$and'; \
+    yosys -q -m ghdl -p "ghdl --std=08 p.vhd -e p; hierarchy -top p; proc; select -assert-count 1 t:\$and"; \
     echo "yosys     $(yosys -V) (.tag $(tail -n 1 /opt/yosys/.tag))"; \
     echo "uv        $(uv --version)"; \
     python3 -c "import sys, cocotb, importlib.metadata as m; assert sys.version_info[:2] == (3, 14); print('python   ', sys.version.split()[0], 'cocotb', cocotb.__version__, 'click', m.version('click'))"; \
@@ -191,6 +199,6 @@ RUN set -e; d="$(mktemp -d)"; cd "$d"; \
     rc=0; sby -f neg.sby > neg.log 2>&1 || rc=$?; \
     [ "$rc" = 2 ] || { cat neg.log; echo "a refuted property must end with status 2, got $rc"; exit 1; }; \
     echo "refuted   abc-bmc3: status 2 for a property that does not hold"; \
-    cd /; rm -rf "$d"
+    rm -rf /tmp/vhdl-check
 
 WORKDIR /workspace

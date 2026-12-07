@@ -13,6 +13,9 @@ FROM ${BASE_IMAGE} AS build
 ARG BITWUZLA_COMMIT
 ARG BITWUZLA_VERSION=
 
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 RUN test -n "${BITWUZLA_COMMIT}" \
  || { echo "pass --build-arg BITWUZLA_COMMIT=<commit>"; exit 1; }
 
@@ -30,21 +33,23 @@ RUN git init /src \
 
 # Só o executável vai para o diretório de instalação: as bibliotecas e os cabeçalhos servem a quem
 # liga o Bitwuzla a um programa, e o sby roda o executável.
-RUN cd /src \
- && python3 configure.py --prefix /opt/bitwuzla \
- && cd build \
- && ninja \
- && ninja install \
+WORKDIR /src
+RUN python3 configure.py --prefix /opt/bitwuzla \
+ && ninja -C build \
+ && ninja -C build install \
  && find /opt/bitwuzla -mindepth 1 -maxdepth 1 ! -name bin -exec rm -rf {} + \
  && strip /opt/bitwuzla/bin/bitwuzla \
  && { echo "${BITWUZLA_COMMIT}"; echo "${BITWUZLA_VERSION:-unknown} $(git -C /src log -1 --format=%cs) ($(echo "${BITWUZLA_COMMIT}" | cut -c1-7))"; } > /opt/bitwuzla/.tag \
  && rm -rf /src
+WORKDIR /
 
 # Falha o build, antes de publicar qualquer coisa, se o executável não roda ou não resolve:
-# uma consulta pequena sobre vetores de bits, no SMT-LIB que o sby envia.
-RUN set -e; export PATH=/opt/bitwuzla/bin:$PATH; \
+# uma consulta pequena sobre vetores de bits, no SMT-LIB que o sby envia (com a geração de modelos
+# ligada, para o get-value responder).
+RUN set -e; export PATH="/opt/bitwuzla/bin:${PATH}"; \
     bitwuzla --version; \
     printf '%s\n' \
+      '(set-option :produce-models true)' \
       '(set-logic QF_BV)' \
       '(declare-const x (_ BitVec 8))' \
       '(assert (= (bvadd x #x01) #x00))' \
