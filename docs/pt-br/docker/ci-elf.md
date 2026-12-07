@@ -7,6 +7,9 @@
 | Componente | Detalhe | Caminho |
 | :--- | :--- | :--- |
 | GCC RISC-V | alvo `riscv32-unknown-elf`, com as 384 variantes de biblioteca (192 de RV32 e 192 de RV64) da [`base-gcc`](base-gcc.md) | `/opt/riscv-foundation/riscv32-elf` |
+| GDB | o `riscv32-unknown-elf-gdb` da `base-gcc`, com Python e Guile embutidos; o Python é o do `uv` que a `ci-vhdl` instala, ligado pelo diretório da série (seção 1.3.1 de [base-gcc.md](base-gcc.md)) | `/opt/riscv-foundation/riscv32-elf/bin` |
+| OpenOCD | o `openocd` da `base-gcc`, com o alvo RISC-V e os adaptadores da seção 1.4 de [base-gcc.md](base-gcc.md) | `/opt/riscv-foundation/riscv32-elf/bin` e `share/openocd` |
+| `guile-3.0-libs` | o runtime do Guile que o GDB embute (a `libguile` e os módulos Scheme dela), da série com que a `base-gcc` o construiu | `/usr/lib` e `/usr/share/guile` |
 | picolibc e libstdc++ | as bibliotecas C e C++ desse GCC, vindas da `base-picolibc` (variantes de 32 bits) e da `base-picolibc-rv64` (variantes de 64 bits), compiladas com ele. Os diretórios de biblioteca das duas imagens não se sobrepõem, e os arquivos que as duas têm (cabeçalhos, specs e scripts de ligação) são idênticos | `/opt/riscv-foundation/riscv32-elf` |
 | Spike | com o módulo de depuração em `0x70000000` | `/opt/riscv-foundation/spike` |
 | `libmpc3` e `libmpfr6` | as bibliotecas que o `cc1` do GCC RISC-V liga, do Ubuntu | `/usr/lib` |
@@ -14,7 +17,7 @@
 | `clang` e `libclang` | do mesmo LLVM: o `clang` compila o C dos crates `-sys` para o host e para o RV32, e a `libclang` é a biblioteca que o `bindgen` carrega para gerar as ligações | `/usr/bin`, `/usr/lib` |
 | Rust | o diretório da [`base-rust`](base-rust.md): o toolchain estável com `rustfmt`, `clippy`, `rust-src`, `llvm-tools` e os alvos bare-metal RV32, o `cargo-audit`, o `cargo-deny`, o `cargo-binutils` e os scripts `rust-gdb` e `rust-lldb`. O `CARGO_HOME` é gravável por qualquer usuário, para o índice e as dependências que o `cargo` baixa | `/opt/rust` (`RUSTUP_HOME` em `/opt/rust/rustup`, `CARGO_HOME` em `/opt/rust/cargo`) |
 
-O GCC, a picolibc, o Spike e o Rust já estão no `PATH`, e `RUST_GDB=riscv32-unknown-elf-gdb` faz o `rust-gdb` abrir o GDB RISC-V da `base-gcc` com os pretty-printers do Rust (eles exigem um GDB com Python). Os executáveis do GCC RISC-V têm os nomes `riscv32-unknown-elf-*`, então não conflitam com o `gcc` do host que vem da `ci-vhdl`.
+O GCC, o GDB, o OpenOCD, a picolibc, o Spike e o Rust já estão no `PATH`, e `RUST_GDB=riscv32-unknown-elf-gdb` faz o `rust-gdb` abrir o GDB RISC-V da `base-gcc` com os pretty-printers do Rust (eles exigem um GDB com Python). Os executáveis do GCC RISC-V têm os nomes `riscv32-unknown-elf-*`, então não conflitam com o `gcc` do host que vem da `ci-vhdl`.
 
 ## 2. Publicação
 
@@ -30,7 +33,7 @@ A picolibc é a `base-picolibc` e a `base-picolibc-rv64` mais recentes. O workfl
 
 O Rust é a `base-rust:latest`, que segue a release estável mais recente do Rust e de cada ferramenta. O `plan-elf` lê as versões dos rótulos dela e põe a tag dela na combinação, então um Rust ou uma ferramenta nova gera uma combinação nova, o que também reconstrói os níveis de cima. O `clang`, o `clang-format` e o `clang-tidy` seguem os pacotes do Ubuntu, como os demais pacotes.
 
-Antes de publicar, o workflow confere que os commits deixados na imagem (os arquivos `.tag`) são os fixados, que o GCC compila com a picolibc, que ele tem uma libgcc, uma libc e uma libstdc++ para cada variante de biblioteca que lista, que o Spike não coloca o módulo de depuração no endereço `0` e que o `.tag` de `/opt/rust` tem as versões dos rótulos da `base-rust`. O `Dockerfile` também compila e liga um crate `no_std` para `riscv32im-unknown-none-elf` e roda o `rust-gdb --version`.
+Antes de publicar, o workflow confere que os commits deixados na imagem (os arquivos `.tag`) são os fixados, que o GCC compila com a picolibc, que ele tem uma libgcc, uma libc e uma libstdc++ para cada variante de biblioteca que lista, que o Spike não coloca o módulo de depuração no endereço `0` e que o `.tag` de `/opt/rust` tem as versões dos rótulos da `base-rust`. O `Dockerfile` também compila e liga um crate `no_std` para `riscv32im-unknown-none-elf` e roda o `rust-gdb --version`. O próprio build falha se o GDB, num ambiente vazio (`env -i`), não roda Python, roda um Python de outra série que o `python3` da imagem, não roda Guile ou roda um Guile de outra série que a gravada no `.tag` da `base-gcc`, e se o OpenOCD não roda, não é a versão do `.openocd.tag` ou não tem o alvo `riscv` e os adaptadores `ftdi`, `usb_blaster`, `jtag_vpi`, `remote_bitbang`, `cmsis-dap` e `jlink`.
 
 ## 3. Execução manual
 
@@ -66,6 +69,8 @@ docker run --rm ci-elf spike --help
 docker run --rm ci-elf cargo clippy --version
 docker run --rm ci-elf rustup target list --installed
 docker run --rm ci-elf clang-tidy --version
+docker run --rm ci-elf riscv32-unknown-elf-gdb -batch -ex "python import sys; print(sys.version)" -ex "guile (display (version)) (newline) (force-output)"
+docker run --rm ci-elf openocd --version
 ```
 
 O segundo comando imprime uma linha para cada variante de biblioteca da [`base-gcc`](base-gcc.md).

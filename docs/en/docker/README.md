@@ -54,7 +54,7 @@ The base images, one per tool:
 | `base-yosys` | `/opt/yosys` (Yosys and SBY) | [base-yosys.md](base-yosys.md) |
 | `base-yices` | `/opt/yices` (the Yices 2 solver) | [base-yices.md](base-yices.md) |
 | `base-bitwuzla` | `/opt/bitwuzla` (the Bitwuzla solver) | [base-bitwuzla.md](base-bitwuzla.md) |
-| `base-gcc` | `/opt/riscv-foundation/riscv32-elf` (binutils, the GCC, libgcc and GDB) | [base-gcc.md](base-gcc.md) |
+| `base-gcc` | `/opt/riscv-foundation/riscv32-elf` (binutils, the GCC, libgcc, GDB with Python and Guile, and OpenOCD) | [base-gcc.md](base-gcc.md) |
 | `base-picolibc` | the files picolibc installs into the GCC's sysroot | [base-picolibc.md](base-picolibc.md) |
 | `base-picolibc-rv64` | the same files for the 64-bit variants | [base-picolibc.md](base-picolibc.md) |
 | `base-spike` | `/opt/riscv-foundation/spike` | [base-spike.md](base-spike.md) |

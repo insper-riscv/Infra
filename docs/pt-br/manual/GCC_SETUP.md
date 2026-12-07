@@ -32,7 +32,7 @@ RHEL-like (`dnf`/`yum`). O build gera estes binários (todos com o prefixo
 
 ## 1. Dependências
 
-Os submódulos do toolchain (binutils, gcc, gdb, picolibc) são baixados na seção 2. O `libncurses-dev` (`ncurses-devel` nas RHEL-like) é usado só pelo GDB.
+Os submódulos do toolchain (binutils, gcc, gdb, picolibc) são baixados na seção 2. O `libncurses-dev`, o `python3-dev`, o `guile-3.0-dev` e o `pkg-config` (`ncurses-devel`, `python3-devel`, `guile30-devel` e `pkgconf-pkg-config` nas RHEL-like) são usados só pelo GDB, que embute o Python e o Guile do sistema. Numa distribuição sem o Guile 3.0 empacotado, omita o pacote dele e troque `--with-guile=guile-3.0` por `--with-guile=no` na seção 3.
 
 ### 1.1. Debian-like (`apt`)
 
@@ -40,7 +40,7 @@ Os submódulos do toolchain (binutils, gcc, gdb, picolibc) são baixados na seç
 sudo apt-get install -y autoconf automake autotools-dev curl python3 \
   libmpc-dev libmpfr-dev libgmp-dev gawk build-essential bison flex texinfo \
   gperf libtool patchutils bc zlib1g-dev libexpat1-dev meson ninja-build git \
-  ca-certificates libncurses-dev
+  ca-certificates libncurses-dev python3-dev guile-3.0-dev pkg-config
 ```
 
 Verificar o que já está instalado:
@@ -48,7 +48,7 @@ Verificar o que já está instalado:
 dpkg -s autoconf automake autotools-dev curl python3 libmpc-dev libmpfr-dev \
   libgmp-dev gawk build-essential bison flex texinfo gperf libtool \
   patchutils bc zlib1g-dev libexpat1-dev meson ninja-build git ca-certificates \
-  libncurses-dev
+  libncurses-dev python3-dev guile-3.0-dev pkg-config
 ```
 
 ### 1.2. RHEL-like (`dnf`/`yum`)
@@ -59,7 +59,8 @@ equivalentes.
 ```bash
 sudo dnf install -y autoconf automake curl git python3 libmpc-devel \
   mpfr-devel gmp-devel gawk bison flex texinfo patchutils gcc gcc-c++ \
-  zlib-devel expat-devel meson ninja-build ca-certificates ncurses-devel
+  zlib-devel expat-devel meson ninja-build ca-certificates ncurses-devel \
+  python3-devel guile30-devel pkgconf-pkg-config
 ```
 
 Se algum pacote `-devel`, `texinfo`, `meson` ou `ninja-build` não for
@@ -73,7 +74,8 @@ Verificar o que já está instalado:
 ```bash
 rpm -q autoconf automake curl git python3 libmpc-devel mpfr-devel gmp-devel \
   gawk bison flex texinfo patchutils gcc gcc-c++ zlib-devel expat-devel \
-  meson ninja-build ca-certificates ncurses-devel
+  meson ninja-build ca-certificates ncurses-devel \
+  python3-devel guile30-devel pkgconf-pkg-config
 ```
 
 ## 2. Criar o diretório do cache e o código-fonte
@@ -205,7 +207,7 @@ git -C "$SRC_DIR/gcc" apply --check "$INFRA_DIR/docker/base/gcc/patches/riscv-rv
 "$SRC_DIR/configure" --prefix="$CACHE_DIR" --with-arch=rv32i --with-abi=ilp32 --enable-picolibc
 make -j"$(nproc)" stamps/build-binutils-picolibc
 make -j"$(nproc)" stamps/build-gdb-picolibc \
-  GDB_TARGET_FLAGS_EXTRA="--with-python=no --with-guile=no --with-libexpat-type=static"
+  GDB_TARGET_FLAGS_EXTRA="--with-python=python3 --with-guile=guile-3.0 --with-libexpat-type=static"
 
 # o compilador e a libgcc de cada variante
 mkdir gcc && cd gcc
@@ -268,7 +270,7 @@ O script tem cinco etapas.
 
 | Etapa | O que faz |
 | :--- | :--- |
-| binutils e GDB | O Makefile do riscv-gnu-toolchain os compila e instala para o alvo `riscv32-unknown-elf`; `--with-arch=rv32i` seleciona esse alvo e o ABI `ilp32`, e o GDB é construído sem Python e sem Guile, com a `libexpat` estática |
+| binutils e GDB | O Makefile do riscv-gnu-toolchain os compila e instala para o alvo `riscv32-unknown-elf`; `--with-arch=rv32i` seleciona esse alvo e o ABI `ilp32`, e o GDB é construído com o Python e o Guile do sistema embutidos e com a `libexpat` estática |
 | compilador | O `gcc/configure` é executado diretamente; `--with-multilib-generator` recebe as variantes como `<arch>-<abi>--` separadas por `;` e implica multilib, e `--with-arch`/`--with-abi` definem a variante padrão |
 | `libgcc` | Compilada com o compilador da etapa anterior, uma vez para cada variante |
 | picolibc | Compilada pelo `meson` com esse compilador, uma vez para cada largura; `-Dmultilib-list` escolhe as variantes da largura, e cada uma vira uma biblioteca instalada no sysroot |

@@ -41,13 +41,17 @@ ENV RUSTUP_HOME=/opt/rust/rustup \
 # bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# libmpc3 e libmpfr6 são o que o cc1 do GCC RISC-V liga; o Spike não precisa de nada além da
+# libmpc3 e libmpfr6 são o que o cc1 do GCC RISC-V liga; guile-3.0-libs é o runtime do Guile que o
+# GDB embute (a libguile e os módulos Scheme dela), da mesma série com que a base-gcc o construiu (o
+# Python que o GDB embute é o do uv que a ci-vhdl já traz); libusb-1.0-0, libftdi1-2, libhidapi-hidraw0
+# e libjaylink0 são as bibliotecas dos adaptadores que o OpenOCD liga; o Spike não precisa de nada além da
 # imagem base. clang-format, clang-tidy e clang, da versão do LLVM que o Ubuntu 26.04 tem: o clang compila
 # o C dos crates -sys para o host e para o RV32, e a libclang da mesma versão é o que o bindgen carrega. O
 # clang-tidy já depende do clang e da libclang versionados; o pacote clang só acrescenta o comando clang.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      libmpc3 libmpfr6 \
+      libmpc3 libmpfr6 guile-3.0-libs \
+      libusb-1.0-0 libftdi1-2 libhidapi-hidraw0 libjaylink0 \
       clang-format clang-tidy clang \
  && rm -rf /var/lib/apt/lists/*
 
@@ -106,5 +110,34 @@ RUN set -e; \
     riscv32-unknown-elf-objdump -f "$tmp/bare/target/riscv32im-unknown-none-elf/release/bare" | grep -q 'elf32-littleriscv'; \
     rm -rf "$tmp" "$CARGO_HOME/registry"; chmod -R a+rwX "$CARGO_HOME"; \
     echo "rust-gdb  $(rust-gdb --version | head -n 1)"
+
+# Falha o build se o GDB, num ambiente vazio (env -i), não roda Python, roda um Python de outra série
+# que o python3 da imagem (a libpython que ele liga é a da série), não roda Guile ou roda um Guile de
+# outra série que a do .tag; ou se o OpenOCD não roda, não é a versão do .openocd.tag ou não tem o
+# alvo riscv e os adaptadores ftdi, usb_blaster, jtag_vpi, remote_bitbang, cmsis-dap e jlink.
+RUN set -e; \
+    gdb=/opt/riscv-foundation/riscv32-elf/bin/riscv32-unknown-elf-gdb; \
+    one="$(env -i "$gdb" -batch -ex 'python print(1)')"; \
+    test "$one" = 1 || { echo "the GDB does not run Python: '$one'"; exit 1; }; \
+    gdb_python="$(env -i "$gdb" -batch -ex 'python import sys; print("%d.%d" % sys.version_info[:2])')"; \
+    image_python="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')"; \
+    test "$gdb_python" = "$image_python" \
+      || { echo "the GDB embeds Python $gdb_python and the image has Python $image_python: rebuild the GCC image with force"; exit 1; }; \
+    one="$(env -i "$gdb" -batch -ex 'guile (display 1) (force-output)')"; \
+    test "$one" = 1 || { echo "the GDB does not run Guile: '$one'"; exit 1; }; \
+    gdb_guile="$(env -i "$gdb" -batch -ex 'guile (display (effective-version)) (force-output)')"; \
+    built_guile="$(tail -n 1 /opt/riscv-foundation/riscv32-elf/.tag | sed -n 's/.*, guile \([0-9]*\.[0-9]*\)\.[0-9]*), .*/\1/p')"; \
+    { test -n "$built_guile" && test "$gdb_guile" = "$built_guile"; } \
+      || { echo "the GDB was built with Guile '$built_guile' and runs Guile '$gdb_guile'"; exit 1; }; \
+    echo "gdb       $("$gdb" --version | head -n 1) (python $gdb_python, guile $gdb_guile)"; \
+    version="$(openocd --version 2>&1 | head -n 1)"; \
+    test "$(tail -n 1 /opt/riscv-foundation/riscv32-elf/.openocd.tag)" = "$version" \
+      || { echo "openocd --version prints '$version', not the version of .openocd.tag"; exit 1; }; \
+    adapters="$(openocd -c 'adapter list' -c shutdown 2>&1)"; \
+    for a in ftdi usb_blaster jtag_vpi remote_bitbang cmsis-dap jlink; do \
+      grep -qw -- "$a" <<< "$adapters" || { echo "OpenOCD has no $a adapter"; exit 1; }; \
+    done; \
+    grep -qw riscv <<< "$(openocd -c 'target types' -c shutdown 2>&1)" || { echo "OpenOCD has no riscv target"; exit 1; }; \
+    echo "openocd   $version (commit $(head -n 1 /opt/riscv-foundation/riscv32-elf/.openocd.tag))"
 
 WORKDIR /workspace
