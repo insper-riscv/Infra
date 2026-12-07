@@ -116,6 +116,7 @@ Each base image has a workflow that runs every day (UTC) with no field to fill i
 | `CI images` | every day, 03:00, when `GHDL image`, `Yosys image`, `Yices image`, `Bitwuzla image`, `GCC image`, `Picolibc image`, `Spike image` or `Sail image` finishes, and when `Tools watch` sees a new release of Tools | the latest `uv` of series 0, Tools, the GHDL plugin, the static analysis tools, the eight bases above, GTKWave, and the image of the level below at each level |
 | `Flutter image` | every day, 03:20 | the latest stable release of Flutter |
 | `Tools watch` | every 20 minutes | the latest `vX.Y.Z` release of Tools, compared with the `tools.commit` label of `ci-vhdl:latest`; if they differ, it dispatches `CI images` with `from_level` set to `vhdl`. It does not dispatch while a `CI images` run is queued or running, nor for three hours after a failed run |
+| `Org guides watch` | every 30 minutes | the tip of the `main` of `insper-riscv/.github`, compared with the `org-guides.commit` label of `ci-vhdl:latest` and of `ci-flutter:latest`; if it differs, it dispatches `CI images` with `from_level` set to `vhdl` or `Flutter image`. An image without the label is left to the nightly run, and the queue and post-failure wait rules are those of `Tools watch` |
 
 A run builds **only if the image for that version does not exist yet**; when nothing changed it ends in seconds with a notice.
 
@@ -152,7 +153,7 @@ Every image workflow can be started in **Actions → Run workflow**. The `confir
 
 The image workflows publish to `ghcr.io/<organization>/`, with the run's own `GITHUB_TOKEN`. The visibility of each package (public or private) is set in the package's settings on GitHub, not by the workflow. All the packages must be reachable by whoever will use them, and `CI images` reads the component packages.
 
-The manual run of any of the image workflows asks for the `confirm` field, equal to the value of the `IMAGE_PUBLISH_SECRET` secret. Write access to the repository controls who triggers the workflow, and the secret controls who publishes. No `confirm` is asked of scheduled runs (their gate is the protection of `main`), of runs that follow the end of another workflow, or of the one `Tools watch` dispatches from `main`.
+The manual run of any of the image workflows asks for the `confirm` field, equal to the value of the `IMAGE_PUBLISH_SECRET` secret. Write access to the repository controls who triggers the workflow, and the secret controls who publishes. No `confirm` is asked of scheduled runs (their gate is the protection of `main`), of runs that follow the end of another workflow, or of the ones `Tools watch` and `Org guides watch` dispatch from `main`.
 
 To set it up, in the repository: **Settings → Secrets and variables → Actions → New repository secret**, named `IMAGE_PUBLISH_SECRET`, with any phrase as the value (for example `openssl rand -hex 32`).
 

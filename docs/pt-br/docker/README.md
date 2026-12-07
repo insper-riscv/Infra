@@ -116,6 +116,7 @@ Cada imagem base tem um workflow que roda todo dia (UTC), sem campo a preencher.
 | `CI images` | todo dia, 03:00, quando `GHDL image`, `Yosys image`, `Yices image`, `Bitwuzla image`, `GCC image`, `Picolibc image`, `Spike image` ou `Sail image` termina, e quando o `Tools watch` vê uma release nova do Tools | o `uv` mais recente da série 0, o Tools, o plugin do GHDL, as ferramentas de análise estática, as oito bases acima, o GTKWave e, em cada nível, a imagem do nível abaixo |
 | `Flutter image` | todo dia, 03:20 | a release estável mais recente do Flutter |
 | `Tools watch` | a cada 20 minutos | a release `vX.Y.Z` mais recente do Tools, comparada com o rótulo `tools.commit` da `ci-vhdl:latest`; se diferem, dispara o `CI images` com `from_level` em `vhdl`. Não dispara enquanto um `CI images` está na fila ou em execução, nem por três horas depois de uma execução que falhou |
+| `Org guides watch` | a cada 30 minutos | a ponta da `main` do `insper-riscv/.github`, comparada com o rótulo `org-guides.commit` da `ci-vhdl:latest` e da `ci-flutter:latest`; se diferem, dispara o `CI images` com `from_level` em `vhdl` ou o `Flutter image`. Uma imagem sem o rótulo fica para a execução da madrugada, e as regras de fila e de espera depois de falha são as do `Tools watch` |
 
 Um run constrói **só se a imagem para aquela versão ainda não existir**; sem novidade, termina em segundos com um aviso.
 
@@ -152,7 +153,7 @@ Todo workflow de imagem pode ser disparado em **Actions → Run workflow**. O ca
 
 Os workflows de imagem publicam em `ghcr.io/<organização>/`, com o `GITHUB_TOKEN` do próprio run. A visibilidade de cada pacote (público ou privado) é definida nas configurações do pacote no GitHub, e não pelo workflow. Todos os pacotes precisam ficar acessíveis a quem vai usá-los, e o `CI images` lê os pacotes dos componentes.
 
-A execução manual de qualquer um dos workflows de imagem pede o campo `confirm`, igual ao valor do secret `IMAGE_PUBLISH_SECRET`. O acesso de escrita ao repositório controla quem dispara o workflow, e o secret, quem publica. Não pedem `confirm` os runs agendados (o portão deles é a proteção da `main`), os que seguem o fim de outro workflow e o que o `Tools watch` dispara a partir da `main`.
+A execução manual de qualquer um dos workflows de imagem pede o campo `confirm`, igual ao valor do secret `IMAGE_PUBLISH_SECRET`. O acesso de escrita ao repositório controla quem dispara o workflow, e o secret, quem publica. Não pedem `confirm` os runs agendados (o portão deles é a proteção da `main`), os que seguem o fim de outro workflow e os que o `Tools watch` e o `Org guides watch` disparam a partir da `main`.
 
 Para configurar, no repositório: **Settings → Secrets and variables → Actions → New repository secret**, com o nome `IMAGE_PUBLISH_SECRET` e como valor qualquer frase (por exemplo `openssl rand -hex 32`).
 
