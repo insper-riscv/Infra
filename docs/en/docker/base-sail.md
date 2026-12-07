@@ -22,15 +22,21 @@ The build fetches the commit by its hash, downloads the Sail compiler that commi
 | Schedule | every day, 03:00 UTC |
 | Platforms | `linux/amd64` and `linux/arm64` |
 
-The commit is the latest one on the `master` branch of `riscv/sail-riscv` on which the upstream's own `ci.yml` workflow finished successfully. The upstream merges through a merge queue, so that workflow runs on `merge_group` as well as on `push`, and a success on either counts. A commit still running is waited for a few minutes and one that failed is skipped.
+The Sail version is the one ACT4 requires, read on every run from the same ACT4 commit that [`ci-act4`](ci-act4.md) follows (the latest one on the `act4` branch of `riscv/riscv-arch-test` with a green `ACT Regression` workflow). The commit is the latest one on the `master` branch of `riscv/sail-riscv` on which the upstream's own `ci.yml` workflow finished successfully and that declares that version, searched from the newest backwards among the 100 most recent commits. The upstream merges through a merge queue, so that workflow runs on `merge_group` as well as on `push`, and a success on either counts. A commit that declares another version is skipped without looking at its CI, one still running is waited for a few minutes and one that failed is skipped. When none of those commits declares the required version, the run fails, nothing is published and the `latest` tag stays where it was.
+
+| State of the chosen commit | What the run does |
+| :--- | :--- |
+| its image does not exist, or the manual run asks for `force` | builds and publishes it with the commit tag and `latest` |
+| its image exists and `latest` points to another commit, newer or older | copies its manifest to the `latest` tag, without rebuilding |
+| its image exists and is already `latest` | nothing |
 
 ## 3. Manual run
 
 | Field | Meaning |
 | :--- | :--- |
 | `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
-| `commit` | the commit to build (full hash); empty, the latest one on `master` with a green `ci.yml` |
-| `force` | rebuild and republish even if the image for that commit exists |
+| `commit` | the commit to build (full hash), which must declare the Sail version ACT4 requires, or the run fails without publishing; empty, the one chosen as in section 2 |
+| `force` | rebuild and republish even if the image for that commit exists; without it, an existing image only gets the `latest` tag |
 
 ## 4. Building locally
 

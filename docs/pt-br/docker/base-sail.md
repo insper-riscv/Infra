@@ -22,15 +22,21 @@ O build busca o commit pelo hash, baixa o compilador Sail que esse commit exige 
 | Agenda | todo dia, 03:00 UTC |
 | Plataformas | `linux/amd64` e `linux/arm64` |
 
-O commit é o mais recente da `master` do `riscv/sail-riscv` em que o workflow `ci.yml` do próprio upstream terminou com sucesso. O upstream integra por fila de merge, então esse workflow roda em `merge_group` além de `push`, e um sucesso em qualquer um dos dois vale. Um commit que ainda roda é esperado por alguns minutos e um que falhou é pulado.
+A versão do Sail é a que o ACT4 exige, lida a cada run no mesmo commit do ACT4 que a [`ci-act4`](ci-act4.md) segue (o mais recente do ramo `act4` do `riscv/riscv-arch-test` com o workflow `ACT Regression` verde). O commit é o mais recente da `master` do `riscv/sail-riscv` em que o workflow `ci.yml` do próprio upstream terminou com sucesso e que declara essa versão, procurado do mais novo para trás entre os 100 commits mais recentes. O upstream integra por fila de merge, então esse workflow roda em `merge_group` além de `push`, e um sucesso em qualquer um dos dois vale. Um commit que declara outra versão é pulado sem consulta ao CI, um que ainda roda é esperado por alguns minutos e um que falhou é pulado. Quando nenhum desses commits declara a versão exigida, o run falha, nada é publicado e a tag `latest` continua onde estava.
+
+| Situação do commit escolhido | O que o run faz |
+| :--- | :--- |
+| a imagem dele não existe, ou o run manual pede `force` | constrói e publica com a tag do commit e `latest` |
+| a imagem dele existe e `latest` aponta para outro commit, mais novo ou mais velho | copia o manifesto dela para a tag `latest`, sem reconstruir |
+| a imagem dele existe e já é a `latest` | nada |
 
 ## 3. Execução manual
 
 | Campo | Significado |
 | :--- | :--- |
 | `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
-| `commit` | o commit a construir (hash completo); vazio, o mais recente da `master` com o `ci.yml` verde |
-| `force` | reconstrói e republica mesmo que a imagem desse commit já exista |
+| `commit` | o commit a construir (hash completo), que precisa declarar a versão do Sail que o ACT4 exige, senão o run falha sem publicar; vazio, o escolhido como na seção 2 |
+| `force` | reconstrói e republica mesmo que a imagem desse commit já exista; sem ele, uma imagem existente só recebe a tag `latest` |
 
 ## 4. Construindo localmente
 
