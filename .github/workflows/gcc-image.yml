@@ -10,8 +10,9 @@ name: GCC image
 # - Roda todo dia (schedule): pega o commit mais recente em que o workflow Build do upstream
 #   passou (.github/scripts/green-commit.sh) e o constrói só se essa imagem ainda não existe,
 #   ou existe com outro número de variantes de biblioteca que o da receita atual (o
-#   commit sozinho não o diz). O Build do upstream leva horas, então o commit costuma estar cerca de
-#   um dia atrás da ponta, e um commit ainda em execução é pulado, não esperado.
+#   commit sozinho não o diz), ou com o GDB ligado a outra série do Python que a da ci-vhdl.
+#   O OpenOCD da imagem é a ponta da branch master do upstream no momento do build.
+#   O Build do upstream leva horas, então o commit costuma estar cerca de um dia atrás da ponta, e um commit ainda em execução é pulado, não esperado.
 #   Uma mudança no Dockerfile ou neste workflow não constrói por si só, então uma mudança de receita
 #   que não é uma versão nova, nem um número novo de variantes, não reconstrói uma imagem à toa:
 #   um run manual com `force` reconstrói.
@@ -37,6 +38,9 @@ on:
         description: "Rebuild and republish even if the image for that commit already exists"
         type: boolean
         default: false
+      openocd_commit:
+        description: "openocd-org/openocd commit to build into the image (empty: the head of its master branch)"
+        required: false
 
 concurrency:
   group: gcc-image
@@ -45,6 +49,8 @@ concurrency:
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-gcc
   UPSTREAM: https://github.com/riscv-collab/riscv-gnu-toolchain
+  OPENOCD_UPSTREAM: https://github.com/openocd-org/openocd
+  UV_IMAGE: ghcr.io/astral-sh/uv
 
 jobs:
   pin:
@@ -61,6 +67,11 @@ jobs:
       gcc_version: ${{ steps.pin.outputs.gcc_version }}
       build: ${{ steps.pin.outputs.build }}
       variants: ${{ steps.pin.outputs.variants }}
+      uv: ${{ steps.gdb.outputs.uv }}
+      python: ${{ steps.gdb.outputs.python }}
+      guile: ${{ steps.gdb.outputs.guile }}
+      openocd: ${{ steps.gdb.outputs.openocd }}
+      openocd_version: ${{ steps.gdb.outputs.openocd_version }}
 
     steps:
       - name: Authorize manual run
@@ -90,12 +101,53 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Resolve the uv, Python, Guile and OpenOCD versions
+        # O Python embutido no GDB é a série do ARG PYTHON_VERSION de docker/ci/vhdl/Dockerfile (a mesma
+        # fonte da ci-vhdl), na versão mais recente que o uv da imagem oficial conhece; o build recebe
+        # essa imagem do uv pela versão, então o uv que resolve é o que instala. O Guile é o do pacote
+        # guile-<série>-dev do Ubuntu da imagem base, e o OpenOCD é o commit dado ou a ponta da branch
+        # master do upstream (todo commit dela passou pela revisão e pelo build do Gerrit do OpenOCD; o
+        # workflow do GitHub do upstream só empacota para Windows). Tudo vai em argumentos de build e
+        # em rótulos que o build confere.
+        id: gdb
+        env:
+          INPUT_OPENOCD: ${{ inputs.openocd_commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv=$(docker run --rm "$UV_IMAGE:latest" --version | cut -d ' ' -f 2)
+          printf '%s' "$uv" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::not a uv version: '$uv'"; exit 1; }
+          series=$(sed -n 's/^ARG PYTHON_VERSION=//p' docker/ci/vhdl/Dockerfile)
+          printf '%s' "$series" | grep -Eq '^[0-9]+\.[0-9]+$' || { echo "::error::no Python series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
+          python=$(docker run --rm "$UV_IMAGE:$uv" python list "$series" --only-downloads --output-format json \
+                   | jq -r '[.[].version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // empty')
+          [ -n "$python" ] || { echo "::error::uv $uv knows no Python $series"; exit 1; }
+          guile_series=$(sed -n 's/^ARG GUILE_SERIES=//p' docker/base/gcc/Dockerfile)
+          base=$(sed -n 's/^ARG BASE_IMAGE=//p' docker/base/gcc/Dockerfile)
+          guile=$(docker run --rm "$base" sh -c "apt-get update -qq > /dev/null && apt-cache show --no-all-versions guile-${guile_series}-dev" \
+                  | sed -n 's/^Version: //p' | sed 's/^[0-9]*://; s/[-+~].*//')
+          printf '%s' "$guile" | grep -Eq "^${guile_series//./\\.}\.[0-9]+$" || { echo "::error::no Guile $guile_series in $base: '$guile'"; exit 1; }
+          openocd="${INPUT_OPENOCD:-$(git ls-remote "$OPENOCD_UPSTREAM" refs/heads/master | cut -f1)}"
+          printf '%s' "$openocd" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::not a full OpenOCD commit: '$openocd'"; exit 1; }
+          openocd_version=$(gh api "repos/openocd-org/openocd/contents/configure.ac?ref=$openocd" --jq .content | base64 -d \
+                            | sed -n 's/^AC_INIT(\[openocd\], *\[\([^]]*\)\].*/\1/p')
+          [ -n "$openocd_version" ] || { echo "::error::no version in the configure.ac of OpenOCD $openocd"; exit 1; }
+          echo "uv $uv, Python $python, Guile $guile, OpenOCD $openocd_version ($openocd)"
+          {
+            echo "uv=$uv"
+            echo "series=$series"
+            echo "python=$python"
+            echo "guile=$guile"
+            echo "openocd=$openocd"
+            echo "openocd_version=$openocd_version"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Resolve the commit
         id: pin
         env:
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_IGNORE_CI: ${{ inputs.ignore_ci }}
           INPUT_FORCE: ${{ inputs.force }}
+          SERIES: ${{ steps.gdb.outputs.series }}
           GH_TOKEN: ${{ github.token }}
         run: |
           commit="${INPUT_COMMIT:-}"
@@ -127,20 +179,29 @@ jobs:
 
           # a imagem do commit está atualizada só quando tem também este número de variantes: o
           # commit sozinho não o diz, então uma receita que constrói outro número reconstrói o mesmo commit
+          # nem com outra série do Python embutido no GDB: a libpython que ele liga é a da série, então
+          # uma série nova na ci-vhdl reconstrói o mesmo commit (um patch novo não, ele vem pelo
+          # diretório da série que o uv mantém)
           published=""
+          published_python=""
           if docker buildx imagetools inspect "$IMAGE:$commit" > /dev/null 2>&1; then
-            published=$(docker buildx imagetools inspect "$IMAGE:$commit" --format '{{json .Image}}' 2>/dev/null \
-              | jq -r '."linux/amd64".config.Labels["riscv-gnu-toolchain.variants"] // empty' 2>/dev/null || true)
+            labels=$(docker buildx imagetools inspect "$IMAGE:$commit" --format '{{json .Image}}' 2>/dev/null \
+              | jq -c '."linux/amd64".config.Labels // {}' 2>/dev/null || echo '{}')
+            published=$(printf '%s' "$labels" | jq -r '."riscv-gnu-toolchain.variants" // empty')
+            published_python=$(printf '%s' "$labels" | jq -r '."gdb.python" // empty' | cut -d . -f 1,2)
             exists=true
           else
             exists=false
           fi
-          if [ "$INPUT_FORCE" != "true" ] && [ "$exists" = true ] && [ "$published" = "$variants" ]; then
-            echo "::notice::$IMAGE:$commit already exists with $variants variants; nothing to build (run again with force to rebuild)."
+          if [ "$INPUT_FORCE" != "true" ] && [ "$exists" = true ] && [ "$published" = "$variants" ] && [ "$published_python" = "$SERIES" ]; then
+            echo "::notice::$IMAGE:$commit already exists with $variants variants and GDB with Python $SERIES; nothing to build (run again with force to rebuild)."
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
             if [ "$exists" = true ] && [ "$published" != "$variants" ]; then
               echo "::notice::$IMAGE:$commit has ${published:-no recorded number of} variants and the recipe builds $variants; building again."
+            fi
+            if [ "$exists" = true ] && [ "$published_python" != "$SERIES" ]; then
+              echo "::notice::$IMAGE:$commit has GDB with Python ${published_python:-none} and the VHDL image uses Python $SERIES; building again."
             fi
             echo "Building $commit."
             echo "build=true" >> "$GITHUB_OUTPUT"
@@ -165,6 +226,12 @@ jobs:
         RISCV_GNU_TOOLCHAIN_COMMIT=${{ needs.pin.outputs.commit }}
         RISCV_GNU_TOOLCHAIN_RELEASE=${{ needs.pin.outputs.release }}
         RISCV_GNU_TOOLCHAIN_GCC_VERSION=${{ needs.pin.outputs.gcc_version }}
+        UV_IMAGE=ghcr.io/astral-sh/uv:${{ needs.pin.outputs.uv }}
+        UV_VERSION=${{ needs.pin.outputs.uv }}
+        PYTHON_VERSION=${{ needs.pin.outputs.python }}
+        GUILE_VERSION=${{ needs.pin.outputs.guile }}
+        OPENOCD_COMMIT=${{ needs.pin.outputs.openocd }}
+        OPENOCD_VERSION=${{ needs.pin.outputs.openocd_version }}
       labels: |
         riscv-gnu-toolchain.commit=${{ needs.pin.outputs.commit }}
         riscv-gnu-toolchain.variants=${{ needs.pin.outputs.variants }}

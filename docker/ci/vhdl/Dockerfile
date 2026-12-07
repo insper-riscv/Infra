@@ -212,7 +212,7 @@ RUN set -e; \
     yosys -q -m ghdl -p "ghdl --std=08 p.vhd -e p; hierarchy -top p; proc; select -assert-count 1 t:\$and"; \
     echo "yosys     $(yosys -V) (.tag $(tail -n 1 /opt/yosys/.tag))"; \
     echo "uv        $(uv --version)"; \
-    python3 -c "import sys, cocotb, importlib.metadata as m; assert sys.version_info[:2] == (3, 14); print('python   ', sys.version.split()[0], 'cocotb', cocotb.__version__, 'click', m.version('click'))"; \
+    python3 -c "import sys, cocotb, importlib.metadata as m; assert sys.version_info[:2] == tuple(map(int, '${PYTHON_VERSION}'.split('.')[:2])), '${PYTHON_VERSION}'; print('python   ', sys.version.split()[0], 'cocotb', cocotb.__version__, 'click', m.version('click'))"; \
     echo "gcc host  $(gcc --version | head -n 1)"; \
     for t in ruff pycodestyle pydocstyle pylint pyright pyrefly deptry complexipy codeclone semgrep; do \
       echo "$t  $("$t" --version 2>&1 | head -n 1)"; \
