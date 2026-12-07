@@ -88,7 +88,7 @@ OpenOCD is the official one (`openocd-org/openocd`), where the RISC-V target is 
 | `cmsis-dap` | CMSIS-DAP v1 (HID) and v2 (USB) |
 | `jlink` | SEGGER J-Link |
 
-The other adapters those libraries allow are built too, and `openocd -c 'adapter list' -c shutdown` lists them. `jimtcl` (the Tcl interpreter of OpenOCD) is linked statically; `openocd` links dynamically against `libusb-1.0-0`, `libftdi1-2`, `libhidapi-hidraw0` and `libjaylink0`, installed in `ci-elf`, and `libssl3`, `libz` and `libudev1`, from the base image. The build fails if `openocd` does not run, is not the given commit and version, or lacks the `riscv` target and the adapters of the table. OpenOCD is distributed under the GPL-2.0-or-later.
+The other adapters those libraries allow are built too, and `openocd -c 'adapter list' -c shutdown` lists them. `jimtcl` (the Tcl interpreter of OpenOCD) is linked statically; `openocd` links dynamically against `libusb-1.0-0`, `libftdi1-2`, `libhidapi-hidraw0` and `libjaylink0`, installed in `ci-elf`, and `libssl3`, `libm`, `libz` and `libudev1`, from the base image. The build fails if `openocd` does not run, is not the given commit and version, or lacks the `riscv` target and the adapters of the table. OpenOCD is distributed under the GPL-2.0-or-later.
 
 ## 2. Publication
 
