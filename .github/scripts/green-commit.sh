@@ -14,6 +14,11 @@
 #   none     one never ran, for a commit older -> skip it (nothing vouches for it)
 #            than SETTLE_MINUTES
 #
+# With ACCEPT_COMMAND set, a commit is looked at only when that command, run with the commit appended
+# as its last argument, accepts it (exit 0); a commit it rejects (exit 1) is skipped without looking
+# up its workflows (state "rejected"), and any other exit stops the script with an error. The Sail
+# image uses it to take only a commit that declares the Sail version ACT4 requires.
+#
 # While a commit newer than the one found is pending, the script waits (polling every
 # POLL_SECONDS) for up to WAIT_MINUTES, then settles for the newest green one it has. The commit is
 # the only thing written to stdout; the reasoning goes to stderr (and to the step summary).
@@ -21,7 +26,8 @@
 # Environment: GH_TOKEN (the gh CLI), UPSTREAM_REPO (owner/name) and REQUIRED_WORKFLOWS (the file
 # names, separated by spaces), which are required, and optionally UPSTREAM_BRANCH (master),
 # UPSTREAM_EVENTS (push; the events, separated by spaces, whose runs count),
-# WAIT_MINUTES (60), POLL_SECONDS (60), SETTLE_MINUTES (10) and DEPTH (30).
+# WAIT_MINUTES (60), POLL_SECONDS (60), SETTLE_MINUTES (10), DEPTH (30, at most 100) and
+# ACCEPT_COMMAND (none; split on spaces, so its words must not contain any).
 set -euo pipefail
 
 repo="${UPSTREAM_REPO:?UPSTREAM_REPO is required}"
@@ -32,8 +38,22 @@ wait_minutes="${WAIT_MINUTES:-60}"
 poll_seconds="${POLL_SECONDS:-60}"
 settle_minutes="${SETTLE_MINUTES:-10}"
 depth="${DEPTH:-30}"
+accept="${ACCEPT_COMMAND:-}"
 
 log() { echo "$*" >&2; }
+
+# accepts <sha>: 0 when ACCEPT_COMMAND accepts the commit (or there is none), 1 when it rejects it;
+# any other answer of the command ends the script
+accepts() {
+  local rc=0
+  [ -n "$accept" ] || return 0
+  # shellcheck disable=SC2086 # the command and its arguments are the words of ACCEPT_COMMAND
+  $accept "$1" >&2 || rc=$?
+  case "$rc" in
+    0|1) return "$rc" ;;
+    *) log "ACCEPT_COMMAND could not judge ${1:0:7} (exit $rc): $accept"; exit 1 ;;
+  esac
+}
 
 # state_of <sha> <age in seconds>: green, failed, pending or none
 state_of() {
@@ -69,7 +89,7 @@ while true; do
   chosen=""; waiting=""; report=""
   while read -r sha date; do
     age=$(( $(date +%s) - $(date -d "$date" +%s) ))
-    st=$(state_of "$sha" "$age")
+    if accepts "$sha"; then st=$(state_of "$sha" "$age"); else st=rejected; fi
     report+="${sha:0:7} ${date:0:16} $st"$'\n'
     if [ "$st" = green ]; then chosen="$sha"; break; fi
     if [ "$st" = pending ]; then waiting="${sha:0:7}"; fi
@@ -84,18 +104,20 @@ while true; do
 done
 
 if [ -z "$chosen" ]; then
-  log "no commit among the last $depth of $repo@$branch has all of: $workflows"
+  log "no commit among the last $depth of $repo@$branch has all of: $workflows${accept:+ (looking only at the commits accepted by: $accept)}"
   log "$report"
   exit 1
 fi
 
 log "workflows required: $workflows"
+if [ -n "$accept" ]; then log "commits accepted by: $accept"; fi
 log "$report"
 log "chosen: ${chosen:0:7}${waiting:+ (the newer commit $waiting did not finish in ${wait_minutes} minutes)}"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
     echo "### Commit of $repo"
     echo "Required upstream workflows: \`$workflows\`"
+    if [ -n "$accept" ]; then echo; echo "Only the commits accepted by \`$accept\` (the others are \`rejected\`)"; fi
     echo
     echo '```'; echo "$report"; echo '```'
     echo "Chosen: \`$chosen\`"

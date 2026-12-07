@@ -53,7 +53,7 @@ Com a configuração `config/sail/sail-rv32-max` do ACT4, trocando apenas os doi
 | Rótulos | `act4.commit`, `act4.version` e `sail-riscv.commit` |
 | Agenda | no mesmo run da `ci-elf`, logo depois dela: todo dia, 03:00 UTC, e quando `Sail image` termina |
 
-O commit do ACT4 cujas dependências são instaladas é o commit mais recente do ramo `act4` do `riscv/riscv-arch-test` em que o workflow `ACT Regression` dele (`regress.yml`) passou, consultado a cada run (um commit mais novo ainda em execução é esperado por até 5 minutos), então a imagem acompanha a suíte e um commit novo gera uma tag nova. O commit só é aceito se o Sail da imagem for a versão que ele exige. Quando não é, o run mantém o commit do ACT4 da `ci-act4` publicada e avisa, e falha se esse commit também não casar com o Sail. Um projeto que usa o ACT4 como submódulo pega o commit do rótulo `act4.commit`.
+O commit do ACT4 cujas dependências são instaladas é o commit mais recente do ramo `act4` do `riscv/riscv-arch-test` em que o workflow `ACT Regression` dele (`regress.yml`) passou, consultado a cada run (um commit mais novo ainda em execução é esperado por até 5 minutos), então a imagem acompanha a suíte e um commit novo gera uma tag nova. O commit só é aceito se o Sail da imagem for a versão que ele exige, e a [`base-sail`](base-sail.md) publica justamente a versão que o commit verde mais recente do ACT4 exige. Quando não é, o run mantém o commit do ACT4 da `ci-act4` publicada e avisa, e falha se esse commit também não casar com o Sail. Um projeto que usa o ACT4 como submódulo pega o commit do rótulo `act4.commit`.
 
 | Campo (execução manual) | Significado |
 | :--- | :--- |

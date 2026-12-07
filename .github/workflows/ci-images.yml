@@ -22,8 +22,9 @@ name: CI images
 # of this workflow does not assemble by itself: a run by hand rebuilds.
 #
 # The commit of ACT4 (riscv/riscv-arch-test) that the ACT4 image prepares is the latest commit of its
-# `act4` branch on which the upstream regression workflow succeeded (green-commit.sh), as long as the
-# Sail of the image is the version that commit requires. The projects update their submodule to
+# `act4` branch on which the upstream regression workflow succeeded (green-commit.sh, through
+# sail-version.sh), as long as the Sail of the image is the version that commit requires. The Sail
+# image reads that version from the same commit of ACT4, so the two agree. The projects update their submodule to
 # the `act4.commit` label of the ci-act4 image.
 on:
   schedule:
@@ -66,10 +67,6 @@ env:
   # the major version of uv the image follows (0.x.y: the minor and the patch move to the latest
   # release); a new major is chosen by editing this line
   UV_SERIES: "0"
-  # the upstream branch and workflow whose success vouches for a commit of ACT4
-  ACT4_REPO: riscv/riscv-arch-test
-  ACT4_BRANCH: act4
-  ACT4_WORKFLOWS: regress.yml
   # the repository whose latest stable release (riscv-tools) is installed in the VHDL image
   TOOLS_REPO: insper-riscv/Tools
 
@@ -805,17 +802,10 @@ jobs:
           INPUT_ACT4: ${{ inputs.act4_commit }}
           SAIL_VERSION: ${{ steps.sail.outputs.sail_version }}
           GH_TOKEN: ${{ github.token }}
-          UPSTREAM_REPO: ${{ env.ACT4_REPO }}
-          UPSTREAM_BRANCH: ${{ env.ACT4_BRANCH }}
-          REQUIRED_WORKFLOWS: ${{ env.ACT4_WORKFLOWS }}
-          # a newer commit still running is waited for a few minutes only; then the newest green one is taken
-          WAIT_MINUTES: "5"
         run: |
-          # The Sail version a commit of ACT4 requires, from its own source.
-          required_sail() {
-            curl -fsSL "https://raw.githubusercontent.com/$ACT4_REPO/$1/framework/src/act/config.py" \
-              | sed -n 's/^REQUIRED_SAIL_VERSION *= *"\(.*\)".*/\1/p'
-          }
+          # o ramo e o workflow do ACT4 que atestam um commit, e a versão do Sail que um commit do ACT4
+          # exige, lidos do mesmo jeito que o Sail image os lê (sail-version.sh)
+          . .github/scripts/sail-version.sh
           full_hash() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'; }
 
           if [ -n "${INPUT_ACT4:-}" ]; then
@@ -829,7 +819,7 @@ jobs:
             exit 0
           fi
 
-          green=$(bash .github/scripts/green-commit.sh)
+          green=$(act4_green_commit)
           full_hash "$green" || { echo "::error::green-commit.sh did not print a commit: '$green'"; exit 1; }
           required=$(required_sail "$green")
           if [ "$required" = "$SAIL_VERSION" ]; then
@@ -859,6 +849,7 @@ jobs:
           ACT4: ${{ steps.act4.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          . .github/scripts/sail-version.sh
           release=$(curl -fsSL "https://raw.githubusercontent.com/$ACT4_REPO/$ACT4/CHANGELOG.md" 2>/dev/null \
                     | sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' | head -n 1) || true
           ahead=""
