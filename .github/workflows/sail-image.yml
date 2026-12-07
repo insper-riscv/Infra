@@ -4,14 +4,20 @@ name: Sail image
 # riscv/sail-riscv, docker/base/sail/Dockerfile), sozinho, e o publica como base-sail, com as tags desse
 # commit e `latest`, para linux/amd64 e linux/arm64.
 #
-# O commit é o mais recente da branch master em que o `ci.yml` do upstream passou (o
-# upstream integra por fila de merge, então o CI dele roda em `merge_group` além de `push`), de modo que
-# a imagem nunca recebe um Sail que o próprio CI dele rejeitou (green-commit.sh).
+# O Sail segue o ACT4. A versão é a REQUIRED_SAIL_VERSION do commit do ACT4 que o CI images escolhe (o
+# mais recente do ramo act4 do riscv/riscv-arch-test com o regress.yml verde, sail-version.sh). O commit
+# é o mais recente da branch master em que o `ci.yml` do upstream passou (o upstream integra por fila de
+# merge, então o CI dele roda em `merge_group` além de `push`) e que declara essa versão em
+# cmake/project_version.cmake, voltando pelos commits verdes até achar um (green-commit.sh com
+# ACCEPT_COMMAND). Assim a imagem nunca recebe um Sail que o próprio CI dele rejeitou nem um Sail que o
+# ACT4 recusa, e quando o ACT4 passa a exigir outra versão o run seguinte a segue. Se nenhum commit verde
+# recente declara a versão exigida, o run falha e nada é publicado.
 #
-# - Rode à mão para atualizar o Sail: constrói o commit informado, ou o verde mais recente, a menos que essa
-#   imagem já exista.
-# - Roda todo dia (schedule): pega o commit verde mais recente e o constrói só se essa imagem
-#   ainda não existe.
+# - Rode à mão para atualizar o Sail: constrói o commit informado (que precisa declarar a versão exigida
+#   pelo ACT4), ou o escolhido acima, a menos que essa imagem já exista.
+# - Roda todo dia (schedule): escolhe o commit como acima e o constrói só se essa imagem ainda não existe.
+# - Quando a imagem do commit escolhido já existe e `latest` aponta para outro commit (mais novo ou mais
+#   velho), o job latest só move `latest` para ela, sem reconstruir.
 #   Uma mudança no Dockerfile ou neste workflow não constrói por si só: um run manual com
 #   `force` reconstrói.
 #
@@ -25,10 +31,10 @@ on:
         description: "Repo secret IMAGE_PUBLISH_SECRET's value, to confirm you're allowed to publish the image"
         required: true
       commit:
-        description: "riscv/sail-riscv commit to build, full hash (empty: the latest commit of master whose upstream CI succeeded)"
+        description: "riscv/sail-riscv commit to build, full hash, which must declare the Sail version ACT4 requires (empty: the latest commit of master whose upstream CI succeeded and that declares that version)"
         required: false
       force:
-        description: "Rebuild and republish even if the image for that commit already exists"
+        description: "Rebuild and republish even if the image for that commit already exists (otherwise an existing image only gets the latest tag)"
         type: boolean
         default: false
 
@@ -44,13 +50,16 @@ env:
   UPSTREAM_BRANCH: master
   UPSTREAM_WORKFLOWS: ci.yml
   UPSTREAM_EVENTS: push merge_group
+  # quantos commits da master, do mais novo para trás, são examinados à procura de um verde com a versão
+  # que o ACT4 exige (100 é o máximo que a API devolve de uma vez)
+  UPSTREAM_DEPTH: "100"
 
 jobs:
   pin:
-    # Só decide o que construir: a imagem publicada, com tag do commit, é o que um run posterior
-    # confere para pular o build.
+    # Só decide o que fazer: construir o commit, só mover `latest` para a imagem dele já publicada (a tag
+    # do commit é o que um run posterior confere para pular o build) ou nada.
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: read
@@ -59,6 +68,7 @@ jobs:
       version: ${{ steps.pin.outputs.version }}
       commit: ${{ steps.pin.outputs.commit }}
       build: ${{ steps.pin.outputs.build }}
+      retag: ${{ steps.pin.outputs.retag }}
 
     steps:
       - name: Authorize manual run
@@ -88,6 +98,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Test the choice of the commit
+        # A seleção (esperar um commit em execução, pular um que falhou, voltar até um commit com a versão
+        # exigida) e a leitura das duas versões, contra respostas prontas da API do GitHub, sem rede.
+        run: |
+          bash .github/scripts/test-green-commit.sh
+          bash .github/scripts/test-sail-version.sh
+
       - name: Resolve the commit
         id: pin
         env:
@@ -98,38 +115,109 @@ jobs:
           WAIT_MINUTES: "5"
         run: |
           full_hash() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'; }
+          label() {
+            docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
+              | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true
+          }
+          . .github/scripts/sail-version.sh
 
-          commit="${INPUT_COMMIT:-}"
-          if [ -z "$commit" ]; then
-            commit=$(UPSTREAM_REPO="$UPSTREAM_REPO" UPSTREAM_BRANCH="$UPSTREAM_BRANCH" \
-                     UPSTREAM_EVENTS="$UPSTREAM_EVENTS" REQUIRED_WORKFLOWS="$UPSTREAM_WORKFLOWS" \
-                     bash .github/scripts/green-commit.sh)
-          fi
-          full_hash "$commit" || { echo "::error::not a full commit hash: '$commit'"; exit 1; }
-
-          # o número de release que o commit declara: o que sail_riscv_sim --version imprime e o que o ACT4 compara
-          version=$(curl -fsSL "https://raw.githubusercontent.com/$UPSTREAM_REPO/$commit/cmake/project_version.cmake" \
-                    | sed -n 's/^set(sail_riscv_release_version *"\([0-9.]*\)").*/\1/p')
-          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
-            echo "::error::could not read the release number declared by $commit: '$version'"
+          # a versão do Sail que o ACT4 exige, lida do mesmo commit do ACT4 que o CI images escolhe
+          act4=$(act4_green_commit) || { echo "::error::could not choose the commit of ACT4 ($ACT4_REPO@$ACT4_BRANCH)"; exit 1; }
+          full_hash "$act4" || { echo "::error::green-commit.sh did not print a commit of ACT4: '$act4'"; exit 1; }
+          required=$(required_sail "$act4")
+          if [ -z "$required" ]; then
+            echo "::error::could not read the Sail version ACT4 $act4 requires"
             exit 1
           fi
+
+          commit="${INPUT_COMMIT:-}"
+          if [ -n "$commit" ]; then
+            full_hash "$commit" || { echo "::error::not a full commit hash: '$commit'"; exit 1; }
+            # o número de release que o commit declara: o que sail_riscv_sim --version imprime e o que o ACT4 compara
+            version=$(sail_release_of "$UPSTREAM_REPO" "$commit")
+            if [ -z "$version" ]; then
+              echo "::error::could not read the release number declared by $commit"
+              exit 1
+            fi
+            if [ "$version" != "$required" ]; then
+              echo "::error::$UPSTREAM_REPO $commit declares Sail $version and ACT4 $act4 requires Sail $required; nothing is published"
+              exit 1
+            fi
+          else
+            # UPSTREAM_REPO, UPSTREAM_BRANCH e UPSTREAM_EVENTS já estão no ambiente do workflow
+            if ! commit=$(REQUIRED_WORKFLOWS="$UPSTREAM_WORKFLOWS" DEPTH="$UPSTREAM_DEPTH" \
+                          ACCEPT_COMMAND="bash .github/scripts/sail-version.sh sail_release_is $UPSTREAM_REPO $required" \
+                          bash .github/scripts/green-commit.sh); then
+              echo "::error::no commit among the last $UPSTREAM_DEPTH of $UPSTREAM_REPO@$UPSTREAM_BRANCH is green and declares Sail $required, the version ACT4 $act4 requires; nothing is published and $IMAGE:latest is kept"
+              exit 1
+            fi
+            full_hash "$commit" || { echo "::error::green-commit.sh did not print a commit: '$commit'"; exit 1; }
+            version="$required"
+          fi
+          echo "::notice::ACT4 ${act4:0:7} requires Sail $required, which $UPSTREAM_REPO $commit declares."
           {
             echo "version=$version"
             echo "commit=$commit"
           } >> "$GITHUB_OUTPUT"
 
-          if [ "$INPUT_FORCE" != "true" ] && docker buildx imagetools inspect "$IMAGE:$commit" > /dev/null 2>&1; then
-            echo "::notice::$IMAGE:$commit already exists; nothing to build (run again with force to rebuild)."
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
+          # A tag do commit diz se a imagem já existe, e o rótulo do `latest` diz para qual commit ele aponta.
+          # O commit escolhido pode ser mais velho que o do `latest` (o ACT4 exige um Sail anterior), e então
+          # o `latest` volta para ele.
+          latest=$(label "$IMAGE:latest" sail-riscv.commit)
+          if [ "$INPUT_FORCE" = "true" ] || ! docker buildx imagetools inspect "$IMAGE:$commit" > /dev/null 2>&1; then
             echo "Building Sail $version at $commit."
             echo "build=true" >> "$GITHUB_OUTPUT"
+          elif [ "$latest" != "$commit" ]; then
+            echo "::notice::$IMAGE:$commit already exists; latest (now ${latest:-none}) moves to it without a rebuild (run again with force to rebuild)."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "retag=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$IMAGE:$commit already exists and is latest; nothing to build (run again with force to rebuild)."
+            echo "build=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### Sail required by ACT4"
+              echo "ACT4 \`$act4\` requires Sail \`$required\`. Sail commit \`$commit\`, latest before this run \`${latest:-none}\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  latest:
+    # A imagem do commit escolhido já está publicada e `latest` aponta para outro commit: copia o manifesto
+    # dela (as duas arquiteturas e as atestações) para a tag `latest`, sem reconstruir.
+    needs: pin
+    if: needs.pin.outputs.retag == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v4.4.1
+
+      - uses: docker/login-action@v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Move latest to the image of the commit
+        env:
+          COMMIT: ${{ needs.pin.outputs.commit }}
+        run: |
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$COMMIT"
+          got=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Image}}' \
+                | jq -r '."linux/amd64".config.Labels["sail-riscv.commit"] // empty')
+          if [ "$got" != "$COMMIT" ]; then
+            echo "::error::$IMAGE:latest has sail-riscv.commit '$got' after the copy, not $COMMIT"
+            exit 1
+          fi
+          echo "::notice::$IMAGE:latest is now $IMAGE:$COMMIT."
 
   image:
     # linux/amd64 e linux/arm64, cada um construído num runner da própria arquitetura, depois um
-    # manifesto (build-image.yml).
+    # manifesto (build-image.yml). As tags são o commit e `latest`, então `latest` vai para este commit
+    # mesmo que outro mais novo já tenha imagem.
     needs: pin
     if: needs.pin.outputs.build == 'true'
     permissions:
