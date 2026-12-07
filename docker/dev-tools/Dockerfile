@@ -11,6 +11,9 @@ FROM ${GTKWAVE_IMAGE} AS gtkwave
 
 FROM ${ACT4_IMAGE}
 
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 # build-essential e pkg-config para os projetos que compilam C; gnat é o runtime Ada de que os
 # builds do próprio GHDL e algumas bibliotecas precisam. O resto é o que o GTKWave liga e usa em
 # execução (GTK 3, com os backends Wayland e X11, um tema de ícones e o banco MIME); o GTKWave
@@ -30,14 +33,17 @@ RUN apt-get update \
 COPY --from=gtkwave /opt/gtkwave /opt/gtkwave
 ENV PATH=/opt/gtkwave/bin:$PATH
 
-# Falha o build se o GTKWave não tem uma biblioteca, ligada ou carregada em execução (EGL).
-RUN ! ldd /opt/gtkwave/bin/gtkwave | grep "not found" \
- && ldconfig -p | grep -q "libEGL.so.1"
+# Falha o build se o GTKWave não tem uma biblioteca, ligada ou carregada em execução (EGL). Só o
+# primeiro grep decide, sem o status do ldd; o segundo lê a lista inteira, sem fechar o pipe antes do fim.
+RUN ! { ldd /opt/gtkwave/bin/gtkwave || true; } | grep "not found" \
+ && ldconfig -p | grep "libEGL.so.1" > /dev/null
 
-RUN useradd --create-home --shell /bin/bash dev \
+# O usuário dev tem UID e GID fixos, 1001: o 1000 é do usuário ubuntu da imagem base.
+RUN groupadd --gid 1001 dev \
+ && useradd --create-home --uid 1001 --gid 1001 --shell /bin/bash dev \
  && mkdir -p /work \
- && chown dev:dev /work
+ && chown 1001:1001 /work
 
-USER dev
+USER 1001:1001
 WORKDIR /work
 CMD ["/bin/bash"]

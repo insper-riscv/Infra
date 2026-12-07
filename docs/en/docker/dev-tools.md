@@ -7,7 +7,7 @@
 | Addition | Detail |
 | :--- | :--- |
 | GTKWave | the head of the `lts` branch (3.3 maintenance line, GTK 3 tree), copied from the `base-gtkwave` image into `/opt/gtkwave`; runs on Wayland natively and on X11 |
-| User | `dev`, with `/work` as the working directory |
+| User | `dev`, UID and GID 1001, with `/work` as the working directory |
 | Build tools | `build-essential`, `pkg-config`, `gnat` |
 | Globalization | `libicu78`, which the .NET language servers of editor extensions, such as V4P, depend on |
 

@@ -14,6 +14,9 @@ FROM ${BASE_IMAGE} AS build
 ARG GHDL_COMMIT
 ARG GHDL_VERSION=
 
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 RUN test -n "${GHDL_COMMIT}" \
  || { echo "pass --build-arg GHDL_COMMIT=<commit>"; exit 1; }
 
@@ -28,11 +31,10 @@ RUN git init /src \
  && git -C /src checkout FETCH_HEAD
 
 # A versão do .tag é GHDL_VERSION (a release cuja tag aponta para o commit) ou, para um commit que
-# não é release, a que o commit declara no configure.
+# não é release, a que o commit declara no configure. A construção é fora da árvore, em /build.
+WORKDIR /build
 RUN version="${GHDL_VERSION:-$(sed -n 's/^ghdl_version="\(.*\)"/\1/p' /src/configure)}" \
  && test -n "${version}" \
- && mkdir /build \
- && cd /build \
  && /src/configure --with-llvm-config --prefix=/opt/ghdl \
  && make -j"$(nproc)" \
  && make install \
@@ -40,8 +42,10 @@ RUN version="${GHDL_VERSION:-$(sed -n 's/^ghdl_version="\(.*\)"/\1/p' /src/confi
  && rm -rf /build /src
 
 # Falha o build, antes de publicar qualquer coisa, se o GHDL não consegue analisar, elaborar e rodar
-# um projeto VHDL-2008 (que os projetos usam) com os pacotes com que foi instalado.
-RUN set -e; d="$(mktemp -d)"; cd "$d"; \
+# um projeto VHDL-2008 (que os projetos usam) com os pacotes com que foi instalado. O diretório do
+# teste é apagado no fim.
+WORKDIR /tmp/ghdl-check
+RUN set -e; \
     printf '%s\n' \
       'library ieee; use ieee.std_logic_1164.all;' \
       'entity t is end;' \
@@ -51,7 +55,8 @@ RUN set -e; d="$(mktemp -d)"; cd "$d"; \
     /opt/ghdl/bin/ghdl --version; \
     /opt/ghdl/bin/ghdl -a --std=08 t.vhd; \
     /opt/ghdl/bin/ghdl --elab-run --std=08 t; \
-    cd /; rm -rf "$d"
+    rm -rf /tmp/ghdl-check
+WORKDIR /
 
 
 FROM scratch

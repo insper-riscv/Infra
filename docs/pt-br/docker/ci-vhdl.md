@@ -13,7 +13,7 @@
 | Yices | o solver `yices-smt2`, para o engine `smtbmc yices`, vindo de `base-yices` | `/opt/yices` |
 | Bitwuzla | o solver `bitwuzla`, para o engine `smtbmc bitwuzla`, vindo de `base-bitwuzla` | `/opt/bitwuzla` |
 | `abc` | os engines `abc bmc3` e `abc pdr`, que rodam pelo `yosys-abc`, vindo de `base-yosys` | `/opt/yosys` |
-| `uv` | gerenciador de projetos Python, instalado pelo instalador oficial da versão escolhida, que confere o binário contra o SHA-256 que ele carrega | `/usr/local/bin` |
+| `uv` | gerenciador de projetos Python, com o `uvx`, copiados da imagem oficial `ghcr.io/astral-sh/uv` da versão escolhida | `/usr/local/bin` |
 | Python | 3.14, instalado pelo `uv` para todos os usuários, com `python3` e `python` no `PATH` | `/opt/uv/python` |
 | cocotb | 2.1.0, instalado nesse Python | `/opt/uv/python` |
 | `click` | 8.5.1, a biblioteca Python que o `sby` importa, instalada pelo `uv` | `/opt/uv/python` |

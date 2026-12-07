@@ -22,6 +22,9 @@ ARG ACT4_VERSION=
 # A versão do Bundler que o Gemfile.lock do ACT4 registra ("BUNDLED WITH").
 ARG BUNDLER_VERSION=4.0.23
 
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 RUN test -n "${ACT4_COMMIT}" \
  || { echo "pass --build-arg ACT4_COMMIT=<commit>"; exit 1; }
 
@@ -41,7 +44,7 @@ ENV PATH=/opt/riscv-foundation/sail/bin:$PATH
 # for o id de usuário do contêiner. O checkout é gravável pelo mesmo motivo: a suíte escreve o
 # diretório `work/` dentro dele.
 # As gems do UDB baixam os programas auxiliares e a biblioteca Z3 ao serem instaladas, no
-# diretório de cache abaixo.
+# diretório de cache abaixo. O bundle roda no diretório do Gemfile do ACT4 e o uv na raiz do checkout.
 ENV BUNDLE_PATH=/opt/act-bundle \
     UV_CACHE_DIR=/opt/act-uv-cache \
     XDG_CACHE_HOME=/opt/act-cache
@@ -49,18 +52,19 @@ ENV BUNDLE_PATH=/opt/act-bundle \
 RUN git init /tmp/act4 \
  && git -C /tmp/act4 fetch --depth 1 https://github.com/riscv/riscv-arch-test "${ACT4_COMMIT}" \
  && git -C /tmp/act4 checkout FETCH_HEAD \
- && cd /tmp/act4/framework/src/act/data && bundle install --jobs 4 \
- && cd /tmp/act4 && uv sync --frozen --all-packages \
+ && env -C /tmp/act4/framework/src/act/data bundle install --jobs 4 \
+ && env -C /tmp/act4 uv sync --frozen --all-packages \
  && mkdir -p /opt/riscv-foundation/act4 \
  && { echo "${ACT4_COMMIT}"; echo "${ACT4_VERSION:-$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' /tmp/act4/CHANGELOG.md | head -n 1)} $(git -C /tmp/act4 log -1 --format=%cs) ($(echo "${ACT4_COMMIT}" | cut -c1-7))"; } > /opt/riscv-foundation/act4/.tag \
  && rm -rf /tmp/act4/.venv \
  && mv /tmp/act4 /opt/riscv-foundation/act4/riscv-arch-test \
  && chmod -R a+rwX /opt/act-bundle /opt/act-uv-cache /opt/act-cache /opt/riscv-foundation/act4/riscv-arch-test
 
-# Falha o build se uma ferramenta do ambiente não responde ou falta uma biblioteca.
+# Falha o build se uma ferramenta do ambiente não responde ou falta uma biblioteca. Só o grep decide:
+# o ldd termina com erro no Sail, que é estático, e o status dele fica fora do pipe.
 RUN echo "act4      $(tail -n 1 /opt/riscv-foundation/act4/.tag)" \
  && ruby --version && bundle --version && sail_riscv_sim --version \
- && ! ldd /opt/riscv-foundation/sail/bin/sail_riscv_sim | grep "not found"
+ && ! { ldd /opt/riscv-foundation/sail/bin/sail_riscv_sim || true; } | grep "not found"
 
 LABEL act4.commit="${ACT4_COMMIT}"
 

@@ -36,6 +36,9 @@ ARG CXX_BATCH=12
 # construtor (4 núcleos constroem um por vez; 28 núcleos constroem quatro, cada um com make -j7).
 ARG CXX_JOBS=auto
 
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 RUN test -n "${PICOLIBC_COMMIT}" \
  || { echo "pass --build-arg PICOLIBC_COMMIT=<commit>"; exit 1; }
 RUN test -n "${GCC_COMMIT}" \
@@ -112,20 +115,23 @@ RUN set -e; \
 
 # Falha o build, antes de publicar qualquer coisa, se o GCC não consegue usar o que foi construído: para cada
 # variante da largura, um programa compila contra ela com picolibc.specs e existe o libc.a. O resultado
-# é copiado para o prefixo do GCC, onde as bibliotecas C++ são construídas contra ele.
-RUN set -e; d="$(mktemp -d)"; cd "$d"; \
-    cp -r /out/opt/riscv-foundation/riscv32-elf/. /opt/riscv-foundation/riscv32-elf/; \
-    export PATH=/opt/riscv-foundation/riscv32-elf/bin:$PATH; \
+# é copiado para o prefixo do GCC, onde as bibliotecas C++ são construídas contra ele. O diretório
+# do teste é apagado no fim.
+WORKDIR /tmp/picolibc-check
+RUN set -e; \
+    cp -R /out/opt/riscv-foundation/riscv32-elf/. /opt/riscv-foundation/riscv32-elf/; \
+    export PATH="/opt/riscv-foundation/riscv32-elf/bin:${PATH}"; \
     if [ "${WIDTH}" = 32 ]; then pick='^(\.|rv32)'; else pick='^rv64'; fi; \
     printf '%s\n' '#include <picolibc.h>' '#include <stdio.h>' \
       'int main(void) { printf("%s\n", __PICOLIBC_VERSION__); return 0; }' > t.c; \
     riscv32-unknown-elf-gcc -print-multi-lib | grep -E "$pick" | while read -r line; do \
-      v="$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
-      riscv32-unknown-elf-gcc $v --specs=picolibc.specs -T/dev/null -c t.c -o t.o; \
-      test -s "$(riscv32-unknown-elf-gcc $v --specs=picolibc.specs -print-file-name=libc.a)" || exit 1; \
+      read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
+      riscv32-unknown-elf-gcc "${v[@]}" --specs=picolibc.specs -T/dev/null -c t.c -o t.o; \
+      test -s "$(riscv32-unknown-elf-gcc "${v[@]}" --specs=picolibc.specs -print-file-name=libc.a)" || exit 1; \
     done; \
     grep -h "__PICOLIBC_VERSION__" /opt/riscv-foundation/riscv32-elf/riscv32-unknown-elf/include/picolibc.h | head -n 1; \
-    cd /; rm -rf "$d"
+    rm -rf /tmp/picolibc-check
+WORKDIR /
 
 # As bibliotecas C++: o fonte gcc do commit do GCC (um clone raso só desse submódulo),
 # que tem de ser a versão do compilador instalado, depois libsupc++ e libstdc++ para cada variante
@@ -137,34 +143,36 @@ RUN set -e; \
     git -C /gcc-src fetch --depth 1 https://github.com/riscv-collab/riscv-gnu-toolchain "${GCC_COMMIT}"; \
     git -C /gcc-src checkout FETCH_HEAD; \
     git -C /gcc-src submodule update --init --depth 1 gcc; \
-    export PATH=/opt/riscv-foundation/riscv32-elf/bin:$PATH; \
+    export PATH="/opt/riscv-foundation/riscv32-elf/bin:${PATH}"; \
     test "$(cat /gcc-src/gcc/gcc/BASE-VER)" = "$(riscv32-unknown-elf-gcc -dumpfullversion)"; \
     bash /usr/local/bin/cxx-libs.sh "${WIDTH}" /gcc-src/gcc /opt/riscv-foundation/riscv32-elf /out "${CXX_BATCH}" "${CXX_JOBS}"; \
     rm -rf /gcc-src
 
 # Falha o build se uma variante da largura não tem libstdc++, libsupc++ ou um conjunto de cabeçalhos C++, ou se um
 # programa C++ com um contêiner, uma exceção e um construtor global não compila para ela; depois
-# escreve a tag, com a versão da picolibc e o número de variantes.
-RUN set -e; d="$(mktemp -d)"; cd "$d"; \
-    cp -r /out/opt/riscv-foundation/riscv32-elf/. /opt/riscv-foundation/riscv32-elf/; \
-    export PATH=/opt/riscv-foundation/riscv32-elf/bin:$PATH; \
+# escreve a tag, com a versão da picolibc e o número de variantes. O diretório do teste é apagado no fim.
+WORKDIR /tmp/cxx-check
+RUN set -e; \
+    cp -R /out/opt/riscv-foundation/riscv32-elf/. /opt/riscv-foundation/riscv32-elf/; \
+    export PATH="/opt/riscv-foundation/riscv32-elf/bin:${PATH}"; \
     if [ "${WIDTH}" = 32 ]; then pick='^(\.|rv32)'; tag=.picolibc.tag; else pick='^rv64'; tag=.picolibc-rv64.tag; fi; \
     printf '%s\n' '#include <vector>' '#include <string>' '#include <new>' \
       'struct G { G() { v.push_back(1); } std::vector<int> v; } g;' \
       'int f(int x) { try { if (x) throw x; } catch (int e) { return e; } return new int(x) != nullptr; }' > t.cc; \
     riscv32-unknown-elf-gcc -print-multi-lib | grep -E "$pick" | while read -r line; do \
-      v="$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
-      riscv32-unknown-elf-g++ $v --specs=picolibc.specs -c t.cc -o t.o; \
+      read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
+      riscv32-unknown-elf-g++ "${v[@]}" --specs=picolibc.specs -c t.cc -o t.o; \
       for lib in libstdc++.a libsupc++.a; do \
-        test -s "$(riscv32-unknown-elf-g++ $v --specs=picolibc.specs -print-file-name=$lib)" || exit 1; \
+        test -s "$(riscv32-unknown-elf-g++ "${v[@]}" --specs=picolibc.specs -print-file-name="$lib")" || exit 1; \
       done; \
     done; \
     ver="$(sed -n 's/.*__PICOLIBC_VERSION__ "\(.*\)".*/\1/p' /opt/riscv-foundation/riscv32-elf/riscv32-unknown-elf/include/picolibc.h | head -n 1)"; \
     n="$(riscv32-unknown-elf-gcc -print-multi-lib | grep -cE "$pick")"; \
     printf '%s %s (%.7s), %s variants, libstdc++ %s\n' "$ver" "$(git -C /src log -1 --format=%cs)" "${PICOLIBC_COMMIT}" "$n" \
       "$(riscv32-unknown-elf-gcc -dumpfullversion)" >> /out/opt/riscv-foundation/riscv32-elf/.picolibc.tag; \
-    if [ "$tag" != .picolibc.tag ]; then mv /out/opt/riscv-foundation/riscv32-elf/.picolibc.tag /out/opt/riscv-foundation/riscv32-elf/$tag; fi; \
-    cd /; rm -rf "$d"
+    if [ "$tag" != .picolibc.tag ]; then mv /out/opt/riscv-foundation/riscv32-elf/.picolibc.tag "/out/opt/riscv-foundation/riscv32-elf/$tag"; fi; \
+    rm -rf /tmp/cxx-check
+WORKDIR /
 
 
 FROM scratch

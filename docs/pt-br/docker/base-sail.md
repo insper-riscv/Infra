@@ -9,7 +9,7 @@
 | `sail_riscv_sim` | o executável do modelo, ligado estaticamente, em `/opt/riscv-foundation/sail/bin` |
 | `/opt/riscv-foundation/sail/.tag` | duas linhas. A primeira é o commit do `sail-riscv`, e a segunda é o número de release que o commit declara, a data do commit e o commit curto (`0.16 2026-11-03 (dc286e6)`) |
 
-O build busca o commit pelo hash, baixa o compilador Sail que esse commit exige (`cmake/sail_required_version.txt`, o binário da release do `rems-project/sail` para a arquitetura da build) e compila o modelo com CMake e Ninja, como o upstream compila a release. Em seguida confere que `sail_riscv_sim --version` imprime o número de release que o commit declara em `cmake/project_version.cmake`, que é o valor que o ACT4 compara com o seu requisito, e que o executável não tem biblioteca faltando. Qualquer divergência falha o build.
+O build busca o commit pelo hash, baixa o compilador Sail que esse commit exige (`cmake/sail_required_version.txt`, o binário da release do `rems-project/sail` para a arquitetura da build), confere o pacote baixado com `sha256sum` contra o SHA-256 do argumento de build da arquitetura ou, sem ele, contra o digest que o GitHub publica para o asset na API de releases, e compila o modelo com CMake e Ninja, como o upstream compila a release. Em seguida confere que `sail_riscv_sim --version` imprime o número de release que o commit declara em `cmake/project_version.cmake`, que é o valor que o ACT4 compara com o seu requisito, e que o executável não tem biblioteca faltando. Qualquer divergência falha o build.
 
 ## 2. Publicação
 
@@ -45,6 +45,8 @@ docker build -f docker/base/sail/Dockerfile -t base-sail \
 | `BASE_IMAGE` | `ubuntu:26.04` | imagem base (multi-arquitetura) |
 | `SAIL_COMMIT` | nenhum | o commit do `riscv/sail-riscv` |
 | `SAIL_VERSION` | nenhum | o número de release que o commit declara |
+| `SAIL_COMPILER_SHA256_AMD64` | vazio (o digest do asset na API de releases do GitHub) | SHA-256 de `sail-Linux-x86_64.tar.gz` da release do compilador Sail |
+| `SAIL_COMPILER_SHA256_ARM64` | vazio (o digest do asset na API de releases do GitHub) | SHA-256 de `sail-Linux-aarch64.tar.gz` da release do compilador Sail |
 
 ---
 

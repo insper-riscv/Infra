@@ -14,6 +14,9 @@ ARG RISCV_ISA_SIM_COMMIT
 # A release a que o commit pertence (a tag de release mais próxima com -dev), escrita no .tag antes da data.
 ARG RISCV_ISA_SIM_RELEASE=
 
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 RUN test -n "${RISCV_ISA_SIM_COMMIT}" \
  || { echo "pass --build-arg RISCV_ISA_SIM_COMMIT=<commit>"; exit 1; }
 
@@ -29,18 +32,19 @@ RUN git init /src \
  && git -C /src submodule update --init --depth 1 berkeley-softfloat-3 \
  && sed -i "s/^#define DEBUG_START .*/#define DEBUG_START        0x70000000/" /src/riscv/platform.h
 
-RUN mkdir /build \
- && cd /build \
- && /src/configure --prefix=/opt/riscv-foundation/spike \
+# Construção fora da árvore, em /build.
+WORKDIR /build
+RUN /src/configure --prefix=/opt/riscv-foundation/spike \
  && make -j"$(nproc)" \
  && make install \
  && { echo "${RISCV_ISA_SIM_COMMIT}-debug-start"; echo "${RISCV_ISA_SIM_RELEASE:+${RISCV_ISA_SIM_RELEASE} }$(git -C /src log -1 --format=%cs) ($(echo "${RISCV_ISA_SIM_COMMIT}" | cut -c1-7))"; } > /opt/riscv-foundation/spike/.tag \
  && rm -rf /build /src
+WORKDIR /
 
 # Falha o build, antes de publicar qualquer coisa, se o módulo de depuração ainda
 # se sobrepõe a uma ROM no endereço 0.
 RUN out=$(/opt/riscv-foundation/spike/bin/spike --isa=rv32i -m0x0:0x10000 --pc=0 --disable-dtb /dev/null 2>&1 || true) \
- && if echo "$out" | grep -q overlap; then echo "Spike still places its debug module at address 0"; exit 1; fi
+ && if grep -q overlap <<< "$out"; then echo "Spike still places its debug module at address 0"; exit 1; fi
 
 
 FROM scratch

@@ -20,6 +20,9 @@ ARG YOSYS_VERSION=
 ARG SBY_COMMIT
 ARG SBY_VERSION=
 
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 RUN test -n "${YOSYS_COMMIT}" && test -n "${SBY_COMMIT}" \
  || { echo "pass --build-arg YOSYS_COMMIT=<commit> --build-arg SBY_COMMIT=<commit>"; exit 1; }
 
@@ -40,8 +43,8 @@ RUN git init /yosys \
  && git -C /yosys checkout FETCH_HEAD \
  && git -C /yosys submodule update --init --depth 1 abc libs/symfpu libs/cxxopts libs/fmt libs/tomlplusplus
 
-RUN cd /yosys \
- && cmake -B build . \
+WORKDIR /yosys
+RUN cmake -B build . \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/opt/yosys \
       -DYOSYS_USE_BUNDLED_LIBS=ON \
@@ -51,6 +54,7 @@ RUN cd /yosys \
  && cmake --install build --strip \
  && { echo "${YOSYS_COMMIT}"; echo "${YOSYS_VERSION:-unknown} $(git -C /yosys log -1 --format=%cs) ($(echo "${YOSYS_COMMIT}" | cut -c1-7))"; } > /opt/yosys/.tag \
  && rm -rf /yosys
+WORKDIR /
 
 # O sby é Python: instala-se ao lado do Yosys, no mesmo share/yosys/python3. A string de versão dele
 # vem do `git describe`, que um clone de um só commit não responde, então ela é informada: a maior tag
@@ -67,7 +71,9 @@ RUN git init /sby \
 # Falha o build, antes de publicar qualquer coisa, se os dois não funcionam juntos: uma prova pequena com o
 # motor abc (pdr), que roda dentro do Yosys e não precisa de solver SMT. A propriedade tem de ser uma que o abc
 # enxergue: com uma sempre verdadeira (um contador de 2 bits abaixo de 4) o motor não acha saída e termina em erro.
-RUN set -e; d="$(mktemp -d)"; cd "$d"; export PATH=/opt/yosys/bin:$PATH; \
+# O diretório da prova é apagado no fim.
+WORKDIR /tmp/yosys-check
+RUN set -e; export PATH="/opt/yosys/bin:${PATH}"; \
     yosys -V; \
     printf '%s\n' \
       'module t (input clk, input en);' \
@@ -79,7 +85,8 @@ RUN set -e; d="$(mktemp -d)"; cd "$d"; export PATH=/opt/yosys/bin:$PATH; \
       '[script]' 'read_verilog -formal -sv f.sv' 'prep -top t' '[files]' 'f.sv' > f.sby; \
     sby -f f.sby > sby.log 2>&1 || { cat sby.log; exit 1; }; \
     tail -n 1 sby.log; \
-    cd /; rm -rf "$d"
+    rm -rf /tmp/yosys-check
+WORKDIR /
 
 
 FROM scratch
