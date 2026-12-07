@@ -1,6 +1,7 @@
-# Nível 2 das imagens: a imagem VHDL mais o GCC RISC-V, a picolibc (com libstdc++) e o Spike, para
-# linux/amd64 e linux/arm64. O GCC, a picolibc e o Spike são copiados de base-gcc, base-picolibc e
-# base-spike, e as variantes de 64 bits da picolibc de base-picolibc-rv64. Ver docs/pt-br/docker/ci-elf.md.
+# Nível 2 das imagens: a imagem VHDL mais o GCC RISC-V, a picolibc (com libstdc++), o Spike, o
+# clang-format, o clang-tidy e o Rust com rustfmt, clippy, cargo-audit e cargo-deny, para linux/amd64 e
+# linux/arm64. O GCC, a picolibc e o Spike são copiados de base-gcc, base-picolibc e base-spike, e as
+# variantes de 64 bits da picolibc de base-picolibc-rv64. Ver docs/pt-br/docker/ci-elf.md.
 #   docker buildx build --platform linux/amd64,linux/arm64 -f docker/ci/elf/Dockerfile -t ci-elf \
 #     --build-arg VHDL_IMAGE=ci-vhdl --build-arg GCC_IMAGE=base-gcc \
 #     --build-arg PICOLIBC_IMAGE=base-picolibc --build-arg PICOLIBC_RV64_IMAGE=base-picolibc-rv64 \
@@ -11,26 +12,89 @@ ARG GCC_IMAGE=ghcr.io/insper-riscv/base-gcc:latest
 ARG PICOLIBC_IMAGE=ghcr.io/insper-riscv/base-picolibc:latest
 ARG PICOLIBC_RV64_IMAGE=ghcr.io/insper-riscv/base-picolibc-rv64:latest
 ARG SPIKE_IMAGE=ghcr.io/insper-riscv/base-spike:latest
+# O toolchain do Rust que o rustup instala e as versões do cargo-audit e do cargo-deny. O workflow CI
+# images passa a release estável mais recente de cada um (X.Y.Z); o padrão, para build local, é a
+# release estável mais recente, resolvida no build.
+ARG RUST_TOOLCHAIN=stable
+ARG CARGO_AUDIT_VERSION=latest
+ARG CARGO_DENY_VERSION=latest
 
 FROM ${GCC_IMAGE} AS gcc
 FROM ${PICOLIBC_IMAGE} AS picolibc
 FROM ${PICOLIBC_RV64_IMAGE} AS picolibc-rv64
 FROM ${SPIKE_IMAGE} AS spike
 
-FROM ${VHDL_IMAGE}
+# O Rust em /opt/rust: o rustup-init da arquitetura, conferido pelo sha256 publicado ao lado dele,
+# instala o toolchain com o perfil mínimo mais rustfmt e clippy; o cargo-deny é o executável da release,
+# conferido pelo sha256 que o projeto publica, e o cargo-audit é compilado com cargo install --locked, porque
+# o projeto não publica checksum. O .tag guarda as três versões.
+FROM ${VHDL_IMAGE} AS rust
+ARG RUST_TOOLCHAIN
+ARG CARGO_AUDIT_VERSION
+ARG CARGO_DENY_VERSION
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ENV RUSTUP_HOME=/opt/rust/rustup \
+    CARGO_HOME=/opt/rust/cargo
+WORKDIR /tmp/rust
+RUN set -eu; \
+    arch=$(uname -m); \
+    sha_of() { grep -oE '^[0-9a-f]{64}' | head -n 1; }; \
+    base="https://static.rust-lang.org/rustup/dist/$arch-unknown-linux-gnu"; \
+    curl -fsSLO "$base/rustup-init"; \
+    echo "$(curl -fsSL "$base/rustup-init.sha256" | sha_of)  rustup-init" | sha256sum -c -; \
+    chmod +x rustup-init; \
+    ./rustup-init -y --no-modify-path --profile minimal --default-toolchain "${RUST_TOOLCHAIN}" \
+      --component rustfmt,clippy; \
+    if [ "${CARGO_AUDIT_VERSION}" = latest ]; then \
+      "$CARGO_HOME/bin/cargo" install cargo-audit --locked --root "$CARGO_HOME"; \
+    else \
+      "$CARGO_HOME/bin/cargo" install cargo-audit --locked --root "$CARGO_HOME" --version "${CARGO_AUDIT_VERSION}"; \
+    fi; \
+    audit=$("$CARGO_HOME/bin/cargo-audit" audit --version | awk '{print $NF}'); \
+    deny="${CARGO_DENY_VERSION}"; \
+    if [ "$deny" = latest ]; then \
+      deny=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/EmbarkStudios/cargo-deny/releases/latest \
+             | sed 's|.*/tag/||'); \
+    fi; \
+    name="cargo-deny-$deny-$arch-unknown-linux-musl"; \
+    curl -fsSLO "https://github.com/EmbarkStudios/cargo-deny/releases/download/$deny/$name.tar.gz"; \
+    echo "$(curl -fsSL "https://github.com/EmbarkStudios/cargo-deny/releases/download/$deny/$name.tar.gz.sha256" | sha_of)  $name.tar.gz" \
+      | sha256sum -c -; \
+    tar -xzf "$name.tar.gz"; \
+    install -m 0755 "$name/cargo-deny" "$CARGO_HOME/bin/cargo-deny"; \
+    { "$CARGO_HOME/bin/rustc" --version | cut -d' ' -f2; echo "$audit"; echo "$deny"; } > /opt/rust/.tag; \
+    rm -rf /tmp/rust "$CARGO_HOME/registry"; \
+    chmod -R a+rX /opt/rust/rustup; \
+    chmod -R a+rwX /opt/rust/cargo
 
-# O GCC RISC-V e o Spike, copiados abaixo, no PATH.
-ENV PATH=/opt/riscv-foundation/riscv32-elf/bin:/opt/riscv-foundation/spike/bin:$PATH
+FROM ${VHDL_IMAGE}
+ARG RUST_TOOLCHAIN
+ARG CARGO_AUDIT_VERSION
+ARG CARGO_DENY_VERSION
+
+# O GCC RISC-V, o Spike e o Rust, copiados abaixo, no PATH. O CARGO_HOME é gravável por qualquer
+# usuário do contêiner, para o cargo guardar nele o índice e as dependências que baixa.
+ENV RUSTUP_HOME=/opt/rust/rustup \
+    CARGO_HOME=/opt/rust/cargo \
+    PATH=/opt/riscv-foundation/riscv32-elf/bin:/opt/riscv-foundation/spike/bin:/opt/rust/cargo/bin:$PATH
 
 # bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # libmpc3 e libmpfr6 são o que o cc1 do GCC RISC-V liga; o Spike não precisa de nada além da
-# imagem base.
+# imagem base. clang-format e clang-tidy, da versão do LLVM que o Ubuntu 26.04 tem.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       libmpc3 libmpfr6 \
+      clang-format clang-tidy \
  && rm -rf /var/lib/apt/lists/*
+
+COPY --from=rust /opt/rust /opt/rust
+# Os rótulos registram as versões do Rust, do cargo-audit e do cargo-deny pedidas ao build.
+LABEL rust.version="${RUST_TOOLCHAIN}" \
+      cargo-audit.version="${CARGO_AUDIT_VERSION}" \
+      cargo-deny.version="${CARGO_DENY_VERSION}"
 
 COPY --from=gcc /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
 # As duas imagens da picolibc instalam no mesmo prefixo: os diretórios de biblioteca delas não se sobrepõem, e
@@ -62,6 +126,9 @@ RUN set -e; \
       test -s "$(riscv32-unknown-elf-g++ "${v[@]}" --specs=picolibc.specs -print-file-name=libstdc++.a)" || exit 1; \
     done; \
     test -s /opt/riscv-foundation/spike/.tag; \
-    echo "spike     $(spike --help 2>&1 | head -n 1) (commit $(tail -n 1 /opt/riscv-foundation/spike/.tag))"
+    echo "spike     $(spike --help 2>&1 | head -n 1) (commit $(tail -n 1 /opt/riscv-foundation/spike/.tag))"; \
+    echo "clang     $(clang-format --version), $(clang-tidy --version | grep -m 1 version)"; \
+    echo "rust      $(cargo --version), $(cargo fmt --version), $(cargo clippy --version)"; \
+    echo "cargo     $(cargo audit --version), $(cargo deny --version)"
 
 WORKDIR /workspace

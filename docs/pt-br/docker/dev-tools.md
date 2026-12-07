@@ -11,7 +11,7 @@
 | Ferramentas de compilação | `build-essential`, `pkg-config`, `gnat` |
 | Globalização | `libicu78`, de que dependem os servidores .NET de extensões do editor, como a V4P |
 
-O GHDL, o Yosys, o GCC RISC-V com picolibc, o Spike, o Sail, as dependências do ACT4, o `uv`, o Python 3.14 e o cocotb 2.1.0 vêm da `ci-act4`, que também explica por que o Python é fixado em 3.14 (o cocotb o fixa). A imagem não tem o comando `pip` no `PATH`; um projeto Python instala as outras dependências com `uv sync`, que encontra esse Python.
+O GHDL, o Yosys, o GCC RISC-V com picolibc, o Spike, o Sail, as dependências do ACT4, o `uv`, o Python 3.14, o cocotb 2.1.0, as ferramentas de análise estática, o `shellcheck`, o `shfmt`, o `hadolint`, o `clang-format`, o `clang-tidy`, o Rust com `rustfmt`, `clippy`, `cargo-audit` e `cargo-deny` e os guias de contribuição em `/opt/org-guides` vêm da `ci-act4`, que também explica por que o Python é fixado em 3.14 (o cocotb o fixa). A imagem não tem o comando `pip` no `PATH`; um projeto Python instala as outras dependências com `uv sync`, que encontra esse Python.
 
 ## 2. Como usar
 
