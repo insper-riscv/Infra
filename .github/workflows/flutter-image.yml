@@ -5,7 +5,10 @@ name: Flutter image
 # for, so it does not use build-image.yml.
 #
 # - Runs every day (schedule): it takes the latest stable release of Flutter and builds it only if
-#   the image of that version does not exist yet.
+#   the image of that version does not exist yet, or when the tip of the main of insper-riscv/.github
+#   (copied to /opt/org-guides) or the newest release of shellcheck, shfmt or hadolint differs from the
+#   label of the published latest.
+# - Org guides watch dispatches it when the main of insper-riscv/.github changes.
 # - Run by hand to build a release now. A change of the Dockerfile or of this workflow does not
 #   build by itself: the Recipe PR warning workflow says it, and a run by hand with `force` rebuilds.
 on:
@@ -42,7 +45,10 @@ jobs:
 
     steps:
       - name: Authorize manual run
-        if: github.event_name == 'workflow_dispatch'
+        # The dispatch that the workflow Org guides watch makes with the GITHUB_TOKEN of this repository
+        # (actor github-actions[bot], from main) is not handed the secret, because an input of a dispatch is
+        # readable in the run; branch protection on main is the gate for it, as for a scheduled run.
+        if: github.event_name == 'workflow_dispatch' && !(github.actor == 'github-actions[bot]' && github.ref == 'refs/heads/main')
         env:
           CONFIRM: ${{ inputs.confirm }}
           SECRET: ${{ secrets.IMAGE_PUBLISH_SECRET }}
@@ -62,27 +68,47 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Resolve the lint tools and the guides
+        # The newest release of shellcheck, shfmt and hadolint that has an official image and the tip of the
+        # main of insper-riscv/.github. They are not in the tag of the image; the next step compares them with
+        # the labels of the published latest.
+        id: lint
+        run: bash .github/scripts/latest-lint.sh | grep -E '^(shellcheck|shfmt|hadolint|org_guides)=' | tee -a "$GITHUB_OUTPUT"
+
       - name: Resolve the stable release of Flutter
         id: pin
         env:
           FORCE: ${{ inputs.force }}
+          SHELLCHECK: ${{ steps.lint.outputs.shellcheck }}
+          SHFMT: ${{ steps.lint.outputs.shfmt }}
+          HADOLINT: ${{ steps.lint.outputs.hadolint }}
+          GUIDES: ${{ steps.lint.outputs.org_guides }}
         run: |
           release=$(curl -fsSL "$RELEASES" | jq -c '
             .current_release.stable as $hash
             | [.releases[] | select(.hash == $hash and .channel == "stable")] | first')
           version=$(jq -er .version <<< "$release")
           sha=$(jq -er .sha256 <<< "$release")
-          printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::not a version: $version"; exit 1; }
-          printf '%s' "$sha" | grep -Eq '^[0-9a-f]{64}$' || { echo "::error::not a sha256: $sha"; exit 1; }
+          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$version" || { echo "::error::not a version: $version"; exit 1; }
+          grep -Eq '^[0-9a-f]{64}$' <<< "$sha" || { echo "::error::not a sha256: $sha"; exit 1; }
           {
             echo "version=$version"
             echo "sha=$sha"
           } >> "$GITHUB_OUTPUT"
-          if [ "$FORCE" != "true" ] && docker buildx imagetools inspect "$IMAGE:$version" > /dev/null 2>&1; then
+          # the labels of the published latest that differ from what this run resolved; an empty label (an
+          # image published before the recipe recorded it) does not count
+          changed=""
+          labels=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Image}}' 2>/dev/null \
+                   | jq -c '(."linux/amd64" // .).config.Labels // {}' 2>/dev/null || echo '{}')
+          for pair in "org-guides.commit=$GUIDES" "shellcheck.version=$SHELLCHECK" "shfmt.version=$SHFMT" "hadolint.version=$HADOLINT"; do
+            published=$(jq -r --arg k "${pair%%=*}" '.[$k] // empty' <<< "$labels")
+            if [ -n "$published" ] && [ "$published" != "${pair#*=}" ]; then changed="${changed:+$changed, }${pair%%=*} $published -> ${pair#*=}"; fi
+          done
+          if [ "$FORCE" != "true" ] && [ -z "$changed" ] && docker buildx imagetools inspect "$IMAGE:$version" > /dev/null 2>&1; then
             echo "::notice::$IMAGE:$version already exists; nothing to build."
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
-            echo "Building Flutter $version."
+            echo "Building Flutter $version${changed:+ ($changed)}."
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -98,15 +124,27 @@ jobs:
           build-args: |
             FLUTTER_VERSION=${{ steps.pin.outputs.version }}
             FLUTTER_SHA256=${{ steps.pin.outputs.sha }}
+            SHELLCHECK_VERSION=${{ steps.lint.outputs.shellcheck }}
+            SHFMT_VERSION=${{ steps.lint.outputs.shfmt }}
+            HADOLINT_VERSION=${{ steps.lint.outputs.hadolint }}
+            ORG_GUIDES_COMMIT=${{ steps.lint.outputs.org_guides }}
 
       # Fail before publishing anything if the image lacks a piece.
       - name: Check the image
         if: steps.pin.outputs.build == 'true'
         env:
           VERSION: ${{ steps.pin.outputs.version }}
+          GUIDES: ${{ steps.lint.outputs.org_guides }}
+          SHELLCHECK: ${{ steps.lint.outputs.shellcheck }}
+          SHFMT: ${{ steps.lint.outputs.shfmt }}
+          HADOLINT: ${{ steps.lint.outputs.hadolint }}
         run: |
-          docker run --rm -e VERSION ci-image:flutter bash -euo pipefail -c '
+          docker run --rm -e VERSION -e GUIDES -e SHELLCHECK -e SHFMT -e HADOLINT ci-image:flutter bash -euo pipefail -c '
             test "$(cat /opt/flutter/.tag)" = "$VERSION"
+            test "$(head -n 1 /opt/org-guides/.tag)" = "$GUIDES"
+            test "v$(shellcheck --version | sed -n "s/^version: //p")" = "$SHELLCHECK"
+            test "$(shfmt --version)" = "$SHFMT"
+            hadolint --version | grep -F "${HADOLINT#v}"
             test "$(id -u)" = 1001
             cd /tmp && flutter create --platforms=linux probe > /dev/null
             cd probe && flutter build linux --release'
@@ -127,6 +165,10 @@ jobs:
           build-args: |
             FLUTTER_VERSION=${{ steps.pin.outputs.version }}
             FLUTTER_SHA256=${{ steps.pin.outputs.sha }}
+            SHELLCHECK_VERSION=${{ steps.lint.outputs.shellcheck }}
+            SHFMT_VERSION=${{ steps.lint.outputs.shfmt }}
+            HADOLINT_VERSION=${{ steps.lint.outputs.hadolint }}
+            ORG_GUIDES_COMMIT=${{ steps.lint.outputs.org_guides }}
           labels: |
             flutter.version=${{ steps.pin.outputs.version }}
             org.opencontainers.image.title=Insper RISC-V Flutter

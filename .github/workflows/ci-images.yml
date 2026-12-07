@@ -18,8 +18,11 @@ name: CI images
 # It runs when the GHDL, Yosys, Yices, Bitwuzla, GCC, Picolibc, Spike or Sail image workflow
 # finishes, every day at
 # 03:00 UTC (the `uv` has no component image, so it is looked up here, and the GTKWave image is
-# picked up here too), and on demand. A change of a Dockerfile in docker/ci or docker/dev-tools or
-# of this workflow does not assemble by itself: a run by hand rebuilds.
+# picked up here too), when Tools watch or Org guides watch dispatches it, and on demand. A change of
+# a Dockerfile in docker/ci or docker/dev-tools or of this workflow does not assemble by itself: a run
+# by hand rebuilds. What the images copy without a fixed version (shellcheck, shfmt, hadolint, the
+# guides of insper-riscv/.github, Rust, cargo-audit and cargo-deny) is not in the tags; plan-vhdl and
+# plan-elf compare it with the labels of the published latest and build the level when it differs.
 #
 # The commit of ACT4 (riscv/riscv-arch-test) that the ACT4 image prepares is the latest commit of its
 # `act4` branch on which the upstream regression workflow succeeded (green-commit.sh, through
@@ -104,6 +107,13 @@ jobs:
       static_analysis: ${{ steps.analysis.outputs.pins }}
       plugin: ${{ steps.plugin.outputs.commit }}
       plugin_version: ${{ steps.plugin.outputs.version }}
+      shellcheck: ${{ steps.lint.outputs.shellcheck }}
+      shfmt: ${{ steps.lint.outputs.shfmt }}
+      hadolint: ${{ steps.lint.outputs.hadolint }}
+      org_guides: ${{ steps.lint.outputs.org_guides }}
+      rust: ${{ steps.lint.outputs.rust }}
+      cargo_audit: ${{ steps.lint.outputs.cargo_audit }}
+      cargo_deny: ${{ steps.lint.outputs.cargo_deny }}
 
     steps:
       - name: Authorize manual run
@@ -170,7 +180,7 @@ jobs:
             echo "::error::no release of the uv series ${UV_SERIES}"
             exit 1
           fi
-          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$version"; then
             echo "::error::not a uv version: $version"
             exit 1
           fi
@@ -197,9 +207,9 @@ jobs:
           series=$(sed -n 's/^ARG PYTHON_VERSION=//p' docker/ci/vhdl/Dockerfile)
           cocotb=$(sed -n 's/^ARG COCOTB_VERSION=//p' docker/ci/vhdl/Dockerfile)
           click=$(sed -n 's/^ARG CLICK_VERSION=//p' docker/ci/vhdl/Dockerfile)
-          printf '%s' "$series" | grep -Eq '^[0-9]+\.[0-9]+$' || { echo "::error::no Python series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
+          grep -Eq '^[0-9]+\.[0-9]+$' <<< "$series" || { echo "::error::no Python series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
           for v in "$cocotb" "$click"; do
-            printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::not a version in docker/ci/vhdl/Dockerfile: '$v'"; exit 1; }
+            grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$v" || { echo "::error::not a version in docker/ci/vhdl/Dockerfile: '$v'"; exit 1; }
           done
           curl -fsSL "https://astral.sh/uv/$UV/install.sh" -o "$RUNNER_TEMP/uv-install.sh"
           UV_UNMANAGED_INSTALL="$RUNNER_TEMP/uv-bin" sh "$RUNNER_TEMP/uv-install.sh" > /dev/null
@@ -245,6 +255,15 @@ jobs:
             echo "hash=$(printf '%s' "$pins" | sha256sum | cut -c1-7)"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Resolve the lint tools, the guides and Rust
+        # What the images copy without a fixed version: the newest release of shellcheck, shfmt and hadolint
+        # that has an official image, the tip of the main of insper-riscv/.github (its contributing/ goes to
+        # /opt/org-guides), and the latest stable Rust, cargo-audit and cargo-deny (for the ELF level). They
+        # are not in the tags, which are close to the limit of 128 characters; the plan stages compare them
+        # with the labels of the published latest, and a difference builds the level.
+        id: lint
+        run: bash .github/scripts/latest-lint.sh | tee -a "$GITHUB_OUTPUT"
+
       - name: Choose the commit of the GHDL plugin for Yosys
         # The latest release tag ghdl-v<series>.N.P of the plugin, of the series docker/ci/vhdl/Dockerfile sets
         # (the major of GHDL). Its version is in the tag of the combination, so a new tag makes a new image.
@@ -252,13 +271,13 @@ jobs:
         run: |
           upstream=https://github.com/ghdl/ghdl-yosys-plugin
           series=$(sed -n 's/^ARG GHDL_YOSYS_PLUGIN_SERIES=//p' docker/ci/vhdl/Dockerfile)
-          printf '%s' "$series" | grep -Eq '^[0-9]+$' || { echo "::error::no plugin series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
+          grep -Eq '^[0-9]+$' <<< "$series" || { echo "::error::no plugin series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
           tag=$(git ls-remote --tags --refs "$upstream" "ghdl-v${series}.*" | sed 's|.*refs/tags/||' \
                 | grep -E "^ghdl-v${series}\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1)
           [ -n "$tag" ] || { echo "::error::no release tag of the series ${series} in $upstream"; exit 1; }
           # an annotated tag has a second line, peeled to the commit (^{})
           commit=$(git ls-remote "$upstream" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f1)
-          printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::could not resolve the commit of $tag: '$commit'"; exit 1; }
+          grep -Eq '^[0-9a-f]{40}$' <<< "$commit" || { echo "::error::could not resolve the commit of $tag: '$commit'"; exit 1; }
           echo "$tag $commit"
           . .github/scripts/name-of.sh
           {
@@ -277,7 +296,7 @@ jobs:
         env:
           INPUT_TOOLS: ${{ inputs.tools_commit }}
         run: |
-          full_hash() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'; }
+          full_hash() { grep -Eq '^[0-9a-f]{40}$' <<< "$1"; }
           if [ -n "${INPUT_TOOLS:-}" ]; then
             full_hash "$INPUT_TOOLS" || { echo "::error::not a full commit hash: $INPUT_TOOLS"; exit 1; }
             commit="$INPUT_TOOLS"
@@ -383,6 +402,10 @@ jobs:
           MISSING: ${{ steps.pins.outputs.missing }}
           COMBINATION: ${{ steps.pins.outputs.short }}
           FROM: ${{ steps.from.outputs.from }}
+          SHELLCHECK: ${{ steps.lint.outputs.shellcheck }}
+          SHFMT: ${{ steps.lint.outputs.shfmt }}
+          HADOLINT: ${{ steps.lint.outputs.hadolint }}
+          GUIDES: ${{ steps.lint.outputs.org_guides }}
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -398,11 +421,25 @@ jobs:
             done
           fi
 
+          # the labels of ci-vhdl:latest that differ from what this run resolved; an empty label (an image
+          # published before the recipe recorded it) does not count, so a recipe without the labels does
+          # not rebuild every run
+          changed=""
+          labels=$(docker buildx imagetools inspect "$OWNER/ci-vhdl:latest" --format '{{json .Image}}' 2>/dev/null \
+                   | jq -c '."linux/amd64".config.Labels // {}' 2>/dev/null || echo '{}')
+          for pair in "org-guides.commit=$GUIDES" "shellcheck.version=$SHELLCHECK" "shfmt.version=$SHFMT" "hadolint.version=$HADOLINT"; do
+            published=$(jq -r --arg k "${pair%%=*}" '.[$k] // empty' <<< "$labels")
+            if [ -n "$published" ] && [ "$published" != "${pair#*=}" ]; then changed="${changed:+$changed, }${pair%%=*} $published -> ${pair#*=}"; fi
+          done
+
           if [ "$MISSING" = "true" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           elif [ "$pending" -gt 0 ]; then
             echo "::notice::a component image run is still going; it triggers this workflow when it finishes."
             echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$changed" ]; then
+            echo "::notice::rebuilding ci-vhdl: $changed."
+            echo "build=true" >> "$GITHUB_OUTPUT"
           elif [ "$FROM" -le 1 ] || ! docker buildx imagetools inspect "$OWNER/ci-vhdl:$COMBINATION" > /dev/null 2>&1; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
@@ -432,13 +469,17 @@ jobs:
           SBY: ${{ steps.pins.outputs.sby_show }}
           YICES: ${{ steps.pins.outputs.yices_show }}
           BITWUZLA: ${{ steps.pins.outputs.bitwuzla_show }}
+          SHELLCHECK: ${{ steps.lint.outputs.shellcheck }}
+          SHFMT: ${{ steps.lint.outputs.shfmt }}
+          HADOLINT: ${{ steps.lint.outputs.hadolint }}
+          GUIDES: ${{ steps.lint.outputs.org_guides }}
         run: |
           . .github/scripts/summary-row.sh
           if [ "$SKIP" = "true" ]; then decision="nothing to assemble now";
           elif [ "$BUILD" = "true" ]; then decision="the image is built";
           else decision="the image of this combination is reused"; fi
           ghdl="${GHDL_RELEASE:+$GHDL_RELEASE }$GHDL_DATE (${GHDL_COMMIT:0:7})"
-          echo "::notice title=Stage 1, VHDL::uv $UV, Python $PYTHON, cocotb $COCOTB, click $CLICK, Tools $TOOLS, GHDL $ghdl, Yosys $YOSYS, SBY $SBY, Yices $YICES, Bitwuzla $BITWUZLA, GHDL plugin $PLUGIN, static analysis $ANALYSIS. ${decision^}."
+          echo "::notice title=Stage 1, VHDL::uv $UV, Python $PYTHON, cocotb $COCOTB, click $CLICK, Tools $TOOLS, GHDL $ghdl, Yosys $YOSYS, SBY $SBY, Yices $YICES, Bitwuzla $BITWUZLA, GHDL plugin $PLUGIN, static analysis $ANALYSIS, shellcheck $SHELLCHECK, shfmt $SHFMT, hadolint $HADOLINT, guides ${GUIDES:0:7}. ${decision^}."
           {
             echo "### Stage 1, VHDL"
             echo
@@ -456,6 +497,10 @@ jobs:
             summary_row "Bitwuzla" "$BITWUZLA"
             summary_row "GHDL plugin" "$PLUGIN"
             for pin in $ANALYSIS; do summary_row "${pin%%[\[=]*}" "${pin##*==}"; done
+            summary_row "shellcheck" "$SHELLCHECK"
+            summary_row "shfmt" "$SHFMT"
+            summary_row "hadolint" "$HADOLINT"
+            echo "| Org guides | | | ${GUIDES:0:7} |"
             echo
             echo "Combination \`${SHORT:-none}\`, $decision."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -490,6 +535,10 @@ jobs:
         YOSYS_IMAGE=ghcr.io/${{ github.repository_owner }}/base-yosys:${{ needs.plan-vhdl.outputs.yosys }}-${{ needs.plan-vhdl.outputs.sby }}
         YICES_IMAGE=ghcr.io/${{ github.repository_owner }}/base-yices:${{ needs.plan-vhdl.outputs.yices }}
         BITWUZLA_IMAGE=ghcr.io/${{ github.repository_owner }}/base-bitwuzla:${{ needs.plan-vhdl.outputs.bitwuzla }}
+        SHELLCHECK_VERSION=${{ needs.plan-vhdl.outputs.shellcheck }}
+        SHFMT_VERSION=${{ needs.plan-vhdl.outputs.shfmt }}
+        HADOLINT_VERSION=${{ needs.plan-vhdl.outputs.hadolint }}
+        ORG_GUIDES_COMMIT=${{ needs.plan-vhdl.outputs.org_guides }}
       labels: |
         uv.version=${{ needs.plan-vhdl.outputs.uv }}
         python.version=${{ needs.plan-vhdl.outputs.python }}
@@ -520,6 +569,10 @@ jobs:
         expect tools    "${{ needs.plan-vhdl.outputs.tools }}"                "$(head -n 1 /opt/riscv-tools/.tag)"
         expect plugin   "${{ needs.plan-vhdl.outputs.plugin }}"               "$(head -n 1 /opt/yosys/.ghdl-yosys-plugin.tag)"
         expect uv       "${{ needs.plan-vhdl.outputs.uv }}"                   "$(uv --version | cut -d' ' -f2)"
+        expect guides   "${{ needs.plan-vhdl.outputs.org_guides }}"         "$(head -n 1 /opt/org-guides/.tag)"
+        expect shellcheck "${{ needs.plan-vhdl.outputs.shellcheck }}"       "v$(shellcheck --version | sed -n 's/^version: //p')"
+        expect shfmt    "${{ needs.plan-vhdl.outputs.shfmt }}"              "$(shfmt --version)"
+        hadolint --version | grep -F "$(printf '%s' '${{ needs.plan-vhdl.outputs.hadolint }}' | sed 's/^v//')"
         expect python   "${{ needs.plan-vhdl.outputs.python }}"               "$(python3 -c 'import platform; print(platform.python_version())')"
         expect cocotb   "${{ needs.plan-vhdl.outputs.cocotb }}"               "$(python3 -c 'import cocotb; print(cocotb.__version__)')"
         expect click    "${{ needs.plan-vhdl.outputs.click }}"                "$(python3 -c 'import importlib.metadata as m; print(m.version("click"))')"
@@ -628,6 +681,9 @@ jobs:
           SPIKE_NAME: ${{ steps.pins.outputs.spike_name }}
           VARIANTS: ${{ steps.pins.outputs.variants }}
           FROM: ${{ needs.plan-vhdl.outputs.from }}
+          RUST: ${{ needs.plan-vhdl.outputs.rust }}
+          CARGO_AUDIT: ${{ needs.plan-vhdl.outputs.cargo_audit }}
+          CARGO_DENY: ${{ needs.plan-vhdl.outputs.cargo_deny }}
         run: |
           vhdl="${BUILT:-$(docker buildx imagetools inspect "$OWNER/ci-vhdl:$VHDL_SHORT" --format '{{.Manifest.Digest}}')}"
           [ -n "$vhdl" ] || { echo "::error::no ci-vhdl image for $VHDL_SHORT"; exit 1; }
@@ -639,7 +695,18 @@ jobs:
             echo "vhdl=$vhdl"
             echo "short=$short"
           } >> "$GITHUB_OUTPUT"
-          if [ "$FROM" -le 2 ] || ! docker buildx imagetools inspect "$OWNER/ci-elf:$short" > /dev/null 2>&1; then
+          # the Rust labels of ci-elf:latest that differ from what plan-vhdl resolved (an empty one does not count)
+          changed=""
+          labels=$(docker buildx imagetools inspect "$OWNER/ci-elf:latest" --format '{{json .Image}}' 2>/dev/null \
+                   | jq -c '."linux/amd64".config.Labels // {}' 2>/dev/null || echo '{}')
+          for pair in "rust.version=$RUST" "cargo-audit.version=$CARGO_AUDIT" "cargo-deny.version=$CARGO_DENY"; do
+            published=$(jq -r --arg k "${pair%%=*}" '.[$k] // empty' <<< "$labels")
+            if [ -n "$published" ] && [ "$published" != "${pair#*=}" ]; then changed="${changed:+$changed, }${pair%%=*} $published -> ${pair#*=}"; fi
+          done
+          if [ -n "$changed" ]; then
+            echo "::notice::rebuilding ci-elf: $changed."
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          elif [ "$FROM" -le 2 ] || ! docker buildx imagetools inspect "$OWNER/ci-elf:$short" > /dev/null 2>&1; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::$OWNER/ci-elf:$short already exists."
@@ -658,6 +725,9 @@ jobs:
           SPIKE_RELEASE: ${{ steps.pins.outputs.spike_release }}
           SPIKE_DATE: ${{ steps.pins.outputs.spike_date }}
           VARIANTS: ${{ steps.pins.outputs.variants }}
+          RUST: ${{ needs.plan-vhdl.outputs.rust }}
+          CARGO_AUDIT: ${{ needs.plan-vhdl.outputs.cargo_audit }}
+          CARGO_DENY: ${{ needs.plan-vhdl.outputs.cargo_deny }}
         run: |
           . .github/scripts/summary-row.sh
           if [ "$MISSING" = "true" ]; then decision="nothing to assemble now";
@@ -665,7 +735,7 @@ jobs:
           else decision="the image of this combination is reused"; fi
           gcc="${GCC_VERSION:+$GCC_VERSION }$GCC_DATE (${GCC_COMMIT:0:7})"
           spike="${SPIKE_RELEASE:+$SPIKE_RELEASE }$SPIKE_DATE (${SPIKE_COMMIT:0:7})"
-          echo "::notice title=Stage 2, ELF::GCC $gcc, picolibc $PICOLIBC, Spike $spike, ${VARIANTS:-unknown} library variants. ${decision^}."
+          echo "::notice title=Stage 2, ELF::GCC $gcc, picolibc $PICOLIBC, Spike $spike, ${VARIANTS:-unknown} library variants, Rust $RUST, cargo-audit $CARGO_AUDIT, cargo-deny $CARGO_DENY. ${decision^}."
           {
             echo "### Stage 2, ELF"
             echo
@@ -675,13 +745,16 @@ jobs:
             summary_row "Picolibc" "$PICOLIBC"
             summary_row "Spike" "$spike"
             echo "| Multilib variants | ${VARIANTS:-unknown} | | |"
+            summary_row "Rust" "$RUST"
+            summary_row "cargo-audit" "$CARGO_AUDIT"
+            summary_row "cargo-deny" "$CARGO_DENY"
             echo
             echo "Combination \`${SHORT:-none}\`, $decision."
           } >> "$GITHUB_STEP_SUMMARY"
 
   elf:
     # Level 2.
-    needs: [plan-elf]
+    needs: [plan-vhdl, plan-elf]
     if: ${{ !cancelled() && needs.plan-elf.result == 'success' && needs.plan-elf.outputs.skip != 'true' && needs.plan-elf.outputs.build == 'true' }}
     permissions:
       contents: read
@@ -699,6 +772,9 @@ jobs:
         PICOLIBC_IMAGE=ghcr.io/${{ github.repository_owner }}/base-picolibc:${{ needs.plan-elf.outputs.picolibc }}-${{ needs.plan-elf.outputs.gcc }}
         PICOLIBC_RV64_IMAGE=ghcr.io/${{ github.repository_owner }}/base-picolibc-rv64:${{ needs.plan-elf.outputs.picolibc }}-${{ needs.plan-elf.outputs.gcc }}
         SPIKE_IMAGE=ghcr.io/${{ github.repository_owner }}/base-spike:${{ needs.plan-elf.outputs.spike }}
+        RUST_TOOLCHAIN=${{ needs.plan-vhdl.outputs.rust }}
+        CARGO_AUDIT_VERSION=${{ needs.plan-vhdl.outputs.cargo_audit }}
+        CARGO_DENY_VERSION=${{ needs.plan-vhdl.outputs.cargo_deny }}
       labels: |
         riscv-gnu-toolchain.commit=${{ needs.plan-elf.outputs.gcc }}
         picolibc.commit=${{ needs.plan-elf.outputs.picolibc }}
@@ -713,6 +789,15 @@ jobs:
         expect picolibc "${{ needs.plan-elf.outputs.picolibc }}"             "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc.tag)"
         expect picolibc-rv64 "${{ needs.plan-elf.outputs.picolibc }}"         "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc-rv64.tag)"
         expect spike    "${{ needs.plan-elf.outputs.spike }}-debug-start"    "$(head -n 1 /opt/riscv-foundation/spike/.tag)"
+        expect rust     "${{ needs.plan-vhdl.outputs.rust }}"              "$(sed -n 1p /opt/rust/.tag)"
+        expect cargo-audit "${{ needs.plan-vhdl.outputs.cargo_audit }}"    "$(sed -n 2p /opt/rust/.tag)"
+        expect cargo-deny "${{ needs.plan-vhdl.outputs.cargo_deny }}"      "$(sed -n 3p /opt/rust/.tag)"
+        cargo fmt --version
+        cargo clippy --version
+        cargo audit --version
+        cargo deny --version
+        clang-format --version
+        clang-tidy --version | head -n 2
         ghdl --version | head -n 1
         riscv32-unknown-elf-gcc --version | head -n 1
         riscv32-unknown-elf-gcc --specs=picolibc.specs -E -x c /dev/null -o /dev/null
@@ -806,7 +891,7 @@ jobs:
           # o ramo e o workflow do ACT4 que atestam um commit, e a versão do Sail que um commit do ACT4
           # exige, lidos do mesmo jeito que o Sail image os lê (sail-version.sh)
           . .github/scripts/sail-version.sh
-          full_hash() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'; }
+          full_hash() { grep -Eq '^[0-9a-f]{40}$' <<< "$1"; }
 
           if [ -n "${INPUT_ACT4:-}" ]; then
             full_hash "$INPUT_ACT4" || { echo "::error::not a full commit hash: $INPUT_ACT4"; exit 1; }
