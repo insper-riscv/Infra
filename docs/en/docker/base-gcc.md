@@ -1,6 +1,6 @@
 # base-gcc
 
-`ghcr.io/<organization>/base-gcc` holds the RISC-V GCC and GDB, with no C library, in `/opt/riscv-foundation/riscv32-elf`. [`base-picolibc`](base-picolibc.md) is compiled with it, and [`ci-elf`](ci-elf.md) copies both. The overview of the images is in [README.md](README.md), and the step by step of building the GCC by hand is in [GCC_SETUP.md](../manual/GCC_SETUP.md).
+`ghcr.io/<organization>/base-gcc` holds the RISC-V GCC, GDB (with Python and Guile) and OpenOCD, with no C library, in `/opt/riscv-foundation/riscv32-elf`. [`base-picolibc`](base-picolibc.md) is compiled with it, and [`ci-elf`](ci-elf.md) copies both. The overview of the images is in [README.md](README.md), and the step by step of building the GCC by hand is in [GCC_SETUP.md](../manual/GCC_SETUP.md).
 
 ## 1. What it holds
 
@@ -9,8 +9,10 @@
 | binutils | the assembler, linker and archiver for the `riscv32-unknown-elf` target |
 | RISC-V GCC | `riscv32-unknown-elf` target, C and C++ front ends, with the library variants of section 1.1 |
 | libgcc | the compiler's support library, built with that compiler |
-| GDB | the debugger for the `riscv32-unknown-elf` target, with the RISC-V simulator of the GDB tree and the two scripts it installs, described in section 1.3 |
-| `/opt/riscv-foundation/riscv32-elf/.tag` | two lines. The first is the `riscv-gnu-toolchain` commit the install was built from, and the second is the GCC version the commit bundles (with `-dev` when its `gcc` is not a release), the date of the release (the date of the commit when it is not a release named for its date), the short commit, the GDB version and the number of library variants (`16.1.0 2026-10-29 (317ee3d), gdb 17.2, 384 variants`) |
+| GDB | the debugger for the `riscv32-unknown-elf` target, with Python and Guile embedded, the RISC-V simulator of the GDB tree and the two scripts it installs, described in section 1.3 |
+| OpenOCD | the on-chip debug server, with the RISC-V target and the adapters of section 1.4 |
+| `/opt/riscv-foundation/riscv32-elf/.tag` | two lines. The first is the `riscv-gnu-toolchain` commit the install was built from, and the second is the GCC version the commit bundles (with `-dev` when its `gcc` is not a release), the date of the release (the date of the commit when it is not a release named for its date), the short commit, the GDB version with the versions of the embedded Python, of the `uv` that installed it and of the embedded Guile, and the number of library variants (`16.1.0 2026-10-29 (317ee3d), gdb 17.2 (python 3.14.10, uv 0.13.13, guile 3.0.11), 384 variants`) |
+| `/opt/riscv-foundation/riscv32-elf/.openocd.tag` | two lines, the OpenOCD commit and the version it prints in `openocd --version` |
 
 ### 1.1. Variants
 
@@ -50,7 +52,7 @@ The build fails with a message that names the patch if it stops applying. That m
 
 ### 1.3. GDB
 
-GDB comes from the `gdb` submodule of `riscv-gnu-toolchain` and is built by the `stamps/build-gdb-picolibc` rule of its Makefile, into the same prefix and with the same `configure` as binutils, without Python and without Guile and with `libexpat` (the XML target descriptions) linked statically. It installs these programs, with the `riscv32-unknown-elf-` prefix, besides its data files in `share/gdb`:
+GDB comes from the `gdb` submodule of `riscv-gnu-toolchain` and is built by the `stamps/build-gdb-picolibc` rule of its Makefile, into the same prefix and with the same `configure` as binutils, with Python and Guile embedded (section 1.3.1) and with `libexpat` (the XML target descriptions) linked statically. It installs these programs, with the `riscv32-unknown-elf-` prefix, besides its data files in `share/gdb`:
 
 | Program | Role |
 | :--- | :--- |
@@ -59,7 +61,34 @@ GDB comes from the `gdb` submodule of `riscv-gnu-toolchain` and is built by the 
 | `gdb-add-index` | script that adds to an ELF the symbol index `gdb` reads to load it faster |
 | `gstack` | script that prints the call stack of a process through `gdb` |
 
-`gdb` links dynamically against `libncursesw6` and `libtinfo6`, from the Ubuntu base image, `libgmp10` and `libstdc++6`, installed in `ci-vhdl`, and `libmpfr6`, installed in `ci-elf`. The build fails if `gdb` does not run, does not accept the `riscv:rv32` architecture, does not read an `rv32im` ELF compiled by the GCC of the image, or does not have the version recorded in the `.tag`.
+`gdb` links dynamically against `libncursesw6` and `libtinfo6`, from the Ubuntu base image, `libgmp10` and `libstdc++6`, installed in `ci-vhdl`, `libmpfr6` and `libguile-3.0` (package `guile-3.0-libs`), installed in `ci-elf`, and the `libpython3.14` of the `uv` Python that `ci-vhdl` installs in `/opt/uv/python`. The build fails if `gdb` does not run, does not accept the `riscv:rv32` architecture, does not read an `rv32im` ELF compiled by the GCC of the image, does not have the version recorded in the `.tag`, or if, in an empty environment (`env -i`), the embedded Python or Guile does not run or is not the version recorded in the `.tag` and asked for in the build arguments.
+
+#### 1.3.1. Embedded Python and Guile
+
+The embedded Python is the same as in `ci-vhdl`. The build stage copies `uv` from the official `ghcr.io/astral-sh/uv` image and installs with it the Python of the series of the `ARG PYTHON_VERSION` of `docker/ci/vhdl/Dockerfile` in `/opt/uv/python`, the path `ci-vhdl` uses. Next to the directory of the version (`cpython-3.14.10-linux-<architecture>-gnu`), `uv` keeps there a link named for the series (`cpython-3.14-linux-<architecture>-gnu`) that points to the installed version. GDB is configured through the directory of the series, with `--with-python=<series>/bin/python3`, `--with-python-libdir=<series>/lib` and the `rpath` of `libpython` at `<series>/lib`. Python exists only in the build stage; the final `FROM scratch` image holds only the GDB files, and in `ci-elf` GDB uses the Python that comes from `ci-vhdl` at the same path.
+
+At startup GDB hands `libpython` the path `<series>/bin/python` as the program name, and `libpython` resolves the link and finds the standard library in the directory of the installed version. That is why GDB runs Python in an empty environment, with no `PYTHONHOME` and no `PATH`, and does not depend on the `/usr/local/bin/python3` link.
+
+| Change in the Python of `ci-vhdl` | Effect on GDB | What to do |
+| :--- | :--- | :--- |
+| new version of the same series (`3.14.10` to `3.14.11`) | the link of the series now points to the new version, and GDB uses it without being rebuilt | nothing |
+| new series (`3.14` to `3.15`) | the link of the old series no longer exists and the `ci-elf` build fails the series check | the scheduled `GCC image` run rebuilds the image when the `gdb.python` label has another series; by hand, run `GCC image` with `force` and then `CI images` with `from_level` set to `elf` |
+
+Guile is the one of the Ubuntu of the base image, the `guile-<series>-dev` package at build time (series `3.0`, the `GUILE_SERIES` argument), linked as a shared library. `ci-elf` installs the runtime of the same series, the `guile-3.0-libs` package, with `libguile` and its Scheme modules, which `libguile` finds through the paths recorded in it, with no `GUILE_LOAD_PATH`.
+
+### 1.4. OpenOCD
+
+OpenOCD is the official one (`openocd-org/openocd`), where the RISC-V target is in `src/target/riscv`, built in a stage of its own and copied into the same prefix, the `bin/openocd` executable and the configuration scripts in `share/openocd`. The commit is the one given in `OPENOCD_COMMIT`; the workflow uses the head of the `master` branch, where every commit went through the review and the build of the OpenOCD Gerrit.
+
+| Adapter | Use |
+| :--- | :--- |
+| `usb_blaster` | Intel USB Blaster, both generations (`usb_blaster lowlevel_driver ublast2` for the II) |
+| `ftdi` | FTDI based adapters (MPSSE) |
+| `jtag_vpi` and `remote_bitbang` | JTAG over TCP, to debug the processor simulated in GHDL and Spike |
+| `cmsis-dap` | CMSIS-DAP v1 (HID) and v2 (USB) |
+| `jlink` | SEGGER J-Link |
+
+The other adapters those libraries allow are built too, and `openocd -c 'adapter list' -c shutdown` lists them. `jimtcl` (the Tcl interpreter of OpenOCD) is linked statically; `openocd` links dynamically against `libusb-1.0-0`, `libftdi1-2`, `libhidapi-hidraw0` and `libjaylink0`, installed in `ci-elf`, and `libssl3`, `libz` and `libudev1`, from the base image. The build fails if `openocd` does not run, is not the given commit and version, or lacks the `riscv` target and the adapters of the table. OpenOCD is distributed under the GPL-2.0-or-later.
 
 ## 2. Publication
 
@@ -68,11 +97,11 @@ GDB comes from the `gdb` submodule of `riscv-gnu-toolchain` and is built by the 
 | Recipe | `docker/base/gcc/Dockerfile` |
 | Workflow | `GCC image` |
 | Tags | `<GCC commit>` and `latest` |
-| Labels | `riscv-gnu-toolchain.commit`, `riscv-gnu-toolchain.variants` (the number of library variants) and `riscv-gnu-toolchain.gdb` (the GDB version), besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
+| Labels | `riscv-gnu-toolchain.commit`, `riscv-gnu-toolchain.variants` (the number of library variants), `riscv-gnu-toolchain.gdb` (the GDB version), `gdb.python`, `gdb.uv` and `gdb.guile` (the versions of the Python, `uv` and Guile embedded in GDB), `openocd.commit` and `openocd.version`, besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
 | Schedule | every day, 03:00 UTC |
 | Platforms | `linux/amd64` and `linux/arm64` |
 
-The GCC has no release to follow, so the scheduled run takes the latest commit of the `master` branch of `riscv-gnu-toolchain` on which its `Build` workflow succeeded, and builds only if the image for that commit does not exist or exists with another number of library variants than the recipe builds. The upstream `Build` takes hours, so that commit is usually about a day behind the head, and a commit still running is skipped, not waited for. A commit whose `Build` failed or was cancelled is skipped too. The image depends on no other image. The number of library variants is in a label because the commit alone does not say it: the run compares the label of the image of the commit with the number the recipe builds, and builds the same commit again when they differ. `Picolibc image` and `CI images` follow, as `README.md` describes.
+The GCC has no release to follow, so the scheduled run takes the latest commit of the `master` branch of `riscv-gnu-toolchain` on which its `Build` workflow succeeded, and builds only if the image for that commit does not exist or exists with another number of library variants than the recipe builds. The upstream `Build` takes hours, so that commit is usually about a day behind the head, and a commit still running is skipped, not waited for. A commit whose `Build` failed or was cancelled is skipped too. The image depends on no other image. The number of library variants is in a label because the commit alone does not say it: the run compares the label of the image of the commit with the number the recipe builds, and builds the same commit again when they differ. For the same reason, the run rebuilds the commit when the series of the `gdb.python` label differs from the series of the Python of `ci-vhdl`. The Python version is the latest of the series the latest `uv` knows, the Guile version is that of the Ubuntu package, and OpenOCD is the head of the `master` branch at build time. `Picolibc image` and `CI images` follow, as `README.md` describes.
 
 ## 3. Manual run
 
@@ -80,6 +109,7 @@ The GCC has no release to follow, so the scheduled run takes the latest commit o
 | :--- | :--- |
 | `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the `riscv-gnu-toolchain` commit; empty, the latest one whose upstream `Build` succeeded |
+| `openocd_commit` | the OpenOCD commit; empty, the head of the `master` branch |
 | `ignore_ci` | with no `commit`, take the head of the default branch whatever its CI says |
 | `force` | rebuild and republish even if the image for that commit exists |
 
@@ -87,7 +117,9 @@ The GCC has no release to follow, so the scheduled run takes the latest commit o
 
 ```bash
 docker build -f docker/base/gcc/Dockerfile -t base-gcc \
-  --build-arg RISCV_GNU_TOOLCHAIN_COMMIT="$(git ls-remote https://github.com/riscv-collab/riscv-gnu-toolchain HEAD | cut -f1)" .
+  --build-arg RISCV_GNU_TOOLCHAIN_COMMIT="$(git ls-remote https://github.com/riscv-collab/riscv-gnu-toolchain HEAD | cut -f1)" \
+  --build-arg PYTHON_VERSION="$(sed -n 's/^ARG PYTHON_VERSION=//p' docker/ci/vhdl/Dockerfile)" \
+  --build-arg OPENOCD_COMMIT="$(git ls-remote https://github.com/openocd-org/openocd refs/heads/master | cut -f1)" .
 ```
 
 The build takes from tens of minutes to over an hour, depending on the machine.
@@ -99,6 +131,13 @@ The build takes from tens of minutes to over an hour, depending on the machine.
 | `RISCV_GNU_TOOLCHAIN_RELEASE` | empty | the release the commit belongs to; a release named for its date gives the date of line 2 of the `.tag`, and without one the date of the commit is used |
 | `RISCV_GNU_TOOLCHAIN_GCC_VERSION` | empty | the GCC version on line 2 of the `.tag`; empty, it reads the `BASE-VER` of the GCC it builds |
 | `RISCV_GNU_TOOLCHAIN_GDB_VERSION` | empty | the GDB version of the `riscv-gnu-toolchain.gdb` label; when given, the build fails if it differs from the version of the GDB it builds; empty, the label is empty |
+| `PYTHON_VERSION` | none | the Python embedded in GDB, the series of the `ARG PYTHON_VERSION` of `docker/ci/vhdl/Dockerfile` (`3.14`) or a full version of it (`3.14.10`), which goes in the `gdb.python` label; with the full version, the build fails if the installed Python is another one |
+| `UV_IMAGE` | `ghcr.io/astral-sh/uv:latest` | the official `uv` image the build stage copies the `uv` that installs that Python from |
+| `UV_VERSION` | empty | the `uv` version of the `gdb.uv` label; when given, the build fails if the copied `uv` is another one |
+| `GUILE_SERIES` | `3.0` | the series of the Guile embedded in GDB, the Ubuntu package `guile-<series>-dev` |
+| `GUILE_VERSION` | empty | the Guile version of the `gdb.guile` label; when given, the build fails if the linked Guile is another one |
+| `OPENOCD_COMMIT` | none | the OpenOCD commit, which goes in the `openocd.commit` label and on line 1 of `.openocd.tag` |
+| `OPENOCD_VERSION` | empty | the version in the `configure.ac` of that commit (`0.12.0+dev`), for the `openocd.version` label; when given, the build fails if the built OpenOCD is another one |
 | `MULTILIB` | the list of `scripts/gcc-multilib.sh` (the 384 variants) | the variants, in the format of the GCC option `--with-multilib-generator` |
 
 ---
