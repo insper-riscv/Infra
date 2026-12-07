@@ -199,7 +199,7 @@ RUN prefix=/opt/riscv-foundation/riscv32-elf \
  && /src/configure --prefix="$prefix" --disable-werror --disable-doxygen-html \
       --enable-ftdi --enable-usb-blaster --enable-usb-blaster-2 --enable-cmsis-dap --enable-cmsis-dap-v2 \
       --enable-jlink --enable-jtag_vpi --enable-remote-bitbang \
-      LIBS="-l:libssl.so.3 -l:libcrypto.so.3 -l:libz.so.1" \
+      LIBS="-l:libssl.so.3 -l:libcrypto.so.3 -l:libz.so.1 -l:libm.so.6" \
  && make -j"$(nproc)" \
  && make install \
  && strip --strip-unneeded "$prefix/bin/openocd" \
