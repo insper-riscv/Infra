@@ -139,7 +139,7 @@ build_batch() (
   # próprios diretórios, então nenhum lote sobrescreve o que outro instalou.
   if [ "$width" = 64 ] || ! grep -q '^\.;' "$lines"; then
     find "$dir/inst$prefix/$tuple/lib" -maxdepth 1 -type f \( -name 'libstdc++*' -o -name 'libsupc++*' \) -delete
-    find "$dir"/inst"$prefix/$tuple"/include/c++/*/"$tuple" -mindepth 1 -maxdepth 1 ! -name 'rv*' -exec rm -rf {} +
+    find "$dir/inst$prefix/$tuple"/include/c++/*/"$tuple" -mindepth 1 -maxdepth 1 ! -name 'rv*' -exec rm -rf {} +
   fi
   # Um lote por vez escreve em destdir: os lotes compartilham diretórios pai e os cabeçalhos
   # que todo lote instala com o mesmo conteúdo.

@@ -9,6 +9,8 @@
 | Flutter | a release estável, em `/opt/flutter`, com os artefatos de desktop para Linux já baixados |
 | `/opt/flutter/.tag` | a versão do Flutter |
 | Ferramentas de build | `clang`, `cmake`, `ninja`, `pkg-config` e os cabeçalhos do GTK 3 |
+| Ferramentas de lint | `shellcheck`, `shfmt` e `hadolint`, executáveis estáticos copiados das imagens oficiais `koalaman/shellcheck`, `mvdan/shfmt` e `hadolint/hadolint`, na release mais recente de cada um, em `/usr/local/bin` |
+| Guias de contribuição | a pasta `contributing/` da `main` de `insper-riscv/.github`, em `/opt/org-guides`, com o commit e a data dele no `.tag` |
 | Usuário | `flutter`, UID 1001, o mesmo dos executores do GitHub, e GID 1001 |
 
 A imagem existe só para `linux/amd64`.
@@ -20,10 +22,10 @@ A imagem existe só para `linux/amd64`.
 | Receita | `docker/ci/flutter/Dockerfile` |
 | Workflow | `Flutter image` |
 | Tags | `<versão do Flutter>` e `latest` |
-| Rótulo | `flutter.version` |
+| Rótulos | `flutter.version`, e do `Dockerfile` `org-guides.commit`, `shellcheck.version`, `shfmt.version` e `hadolint.version` |
 | Agenda | todo dia, 03:20 UTC |
 
-O workflow constrói só quando a release estável mais recente ainda não tem imagem. O pacote do Flutter é conferido pelo sha256 que a própria lista de releases publica.
+O workflow constrói quando a release estável mais recente ainda não tem imagem, ou quando a ponta da `main` do `.github` ou a release mais recente do `shellcheck`, do `shfmt` ou do `hadolint` difere do rótulo da `ci-flutter:latest`. O pacote do Flutter é conferido pelo sha256 que a própria lista de releases publica.
 
 ## 3. Execução manual
 
@@ -51,6 +53,10 @@ docker build -f docker/ci/flutter/Dockerfile -t ci-flutter .
 | `BASE_IMAGE` | `ubuntu:26.04` | imagem base (multi-arquitetura) |
 | `FLUTTER_VERSION` | vazio (a release estável mais recente) | versão estável do Flutter |
 | `FLUTTER_SHA256` | vazio (o `sha256` que a lista de releases publica para a versão) | `sha256` do pacote do Flutter |
+| `SHELLCHECK_VERSION` | `stable` | tag da imagem `koalaman/shellcheck` de onde vem o `shellcheck` |
+| `SHFMT_VERSION` | `latest` | tag da imagem `mvdan/shfmt` de onde vem o `shfmt` |
+| `HADOLINT_VERSION` | `latest` | tag da imagem `hadolint/hadolint` de onde vem o `hadolint` |
+| `ORG_GUIDES_COMMIT` | vazio (a ponta da `main`) | commit de `insper-riscv/.github` cujo `contributing/` vai para `/opt/org-guides` |
 
 ---
 

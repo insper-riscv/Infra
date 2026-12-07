@@ -9,7 +9,7 @@ The project's Docker images hold what the RISC-V test flow needs. There are four
 | Base | `base-*` | one tool per image (GHDL, Yosys with SBY, the SMT solvers Yices and Bitwuzla, the GCC, picolibc, Spike, Sail, GTKWave) and nothing else; they exist to be copied from |
 | CI | `ci-*` | the images a project's CI runs in; each is the one before it plus more tools, in levels |
 | Final | `dev_tools` | the last level, for the Dev Container |
-| Standalone | `ci-flutter` | Flutter for GTK applications, for the PlatformApp CI, outside the chain of levels |
+| Standalone | `ci-flutter` | Flutter for GTK applications, with `shellcheck`, `shfmt`, `hadolint` and the contribution guides, for the PlatformApp CI, outside the chain of levels |
 
 The `Dockerfile`s are in the `docker` folder of this repository (`base/`, `ci/` and `dev-tools/`), and one workflow per base image and for `ci-flutter`, plus a single one (`CI images`) for the four assembled images, publishes them to the GitHub Container Registry, under `ghcr.io/<organization>/`. Every image is published for `linux/amd64` and `linux/arm64`, except `ci-flutter` (`linux/amd64` only), with the same versions of the same tools; GHDL has the LLVM backend on both, so a simulation behaves the same on a PC and on an ARM machine such as a Mac.
 
@@ -19,12 +19,12 @@ The `Dockerfile`s are in the `docker` folder of this repository (`base/`, `ci/` 
 base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
      └───────────┴──────────┴──────────────┘
                  ▼
-            ci-vhdl            GHDL, Yosys, solvers, uv, Python, cocotb, static analysis, riscv-tools
+            ci-vhdl            GHDL, Yosys, solvers, uv, Python, cocotb, static analysis, lint, guides, riscv-tools
                  │
                  │      base-gcc → base-picolibc(-rv64)  base-spike
                  │              └────────┬─────────────────┘
                  ▼                       ▼
-            ci-elf   = ci-vhdl + GCC with picolibc and libstdc++ + Spike
+            ci-elf   = ci-vhdl + GCC with picolibc and libstdc++ + Spike + clang-format/tidy + Rust
                  │
                  │      base-sail
                  │          │
@@ -39,8 +39,8 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
 
 | Level | Image | For | Adds to the level before |
 | :--- | :--- | :--- | :--- |
-| 1 | [`ci-vhdl`](ci-vhdl.md) | VHDL tests (cocotb, formal proofs) | GHDL, Yosys with SBY, the Yices and Bitwuzla solvers, `uv`, Python 3.14, cocotb, static analysis tools, `riscv-tools` |
-| 2 | [`ci-elf`](ci-elf.md) | building ELFs (compiling assembly and C) and running them on Spike | the RISC-V GCC with picolibc, Spike |
+| 1 | [`ci-vhdl`](ci-vhdl.md) | VHDL tests (cocotb, formal proofs) | GHDL, Yosys with SBY, the Yices and Bitwuzla solvers, `uv`, Python 3.14, cocotb, static analysis tools, `shellcheck`, `shfmt`, `hadolint`, the contribution guides in `/opt/org-guides`, `riscv-tools` |
+| 2 | [`ci-elf`](ci-elf.md) | building ELFs (compiling assembly and C) and running them on Spike | the RISC-V GCC with picolibc, Spike, `clang-format`, `clang-tidy`, Rust with `rustfmt`, `clippy`, `cargo-audit` and `cargo-deny` |
 | 3 | [`ci-act4`](ci-act4.md) | ACT4 certification | Sail, Ruby, Bundler, the dependencies of one ACT4 commit |
 | 4 | [`dev_tools`](dev-tools.md) | Dev Container | GTKWave, the user `dev` |
 
