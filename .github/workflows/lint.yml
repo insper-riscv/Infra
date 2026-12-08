@@ -83,3 +83,24 @@ jobs:
           # O ambiente do projeto vai primeiro no PATH para o pyrefly achar o dulwich dos testes
           uv sync --frozen
           PATH="$PWD/.venv/bin:$PATH" riscv-tools --root . check-guides
+
+  # Os testes de `check_version_bump.py`, a regra da ação version-bump que o check obrigatório de todos os
+  # repositórios da organização usa: uma regressão nela derrubaria o merge de todos eles.
+  unit-tests:
+    name: "Python: Unit-Test"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    container:
+      image: ghcr.io/insper-riscv/ci-vhdl:latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Tests (pytest)
+        run: |
+          # O ambiente do projeto traz o pytest e o dulwich que o script importa
+          uv sync --frozen
+          uv run --frozen pytest tests

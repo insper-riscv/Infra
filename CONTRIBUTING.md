@@ -37,11 +37,12 @@ Qualquer alteração em código, configuração ou documentação deve passar se
 ```bash
 riscv-tools --root . check-tree --kind infra                       # Árvore do repositório
 riscv-tools --root . check-guides                                  # Guias da organização (Dockerfile, Bash, Markdown e Python)
+uv run pytest tests                                                # Testes do script da ação `version-bump`
 ```
 
 O job `Repository: Tree`, de um workflow à parte, confere a árvore do repositório com `riscv-tools check-tree`.
 
-O workflow `lint` tem os jobs `CI: Lint` e `Repository: Guides`, que conferem os Dockerfiles, os scripts, os workflows e o script Python com as ferramentas dos guias da organização, e todas as linguagens que o `riscv-tools check-guides` cobre (Dockerfile, Bash, Markdown e as demais do repositório). Os dois jobs instalam antes o ambiente do `pyproject.toml` com `uv sync --frozen`, que traz o `dulwich` para o pyright e o pyrefly resolverem os imports do script da ação `version-bump` e dos testes.
+O workflow `lint` tem os jobs `CI: Lint`, `Repository: Guides` e `Python: Unit-Test`. Os dois primeiros conferem os Dockerfiles, os scripts, os workflows e o script Python com as ferramentas dos guias da organização, e todas as linguagens que o `riscv-tools check-guides` cobre (Dockerfile, Bash, Markdown e as demais do repositório), e o terceiro roda o `pytest` sobre `tests/`, os testes do script `check_version_bump.py`. Os três jobs instalam antes o ambiente do `pyproject.toml` com `uv sync --frozen`, que traz o `dulwich` para o pyright e o pyrefly resolverem os imports do script da ação `version-bump` e dos testes.
 
 Ao adicionar, renomear ou remover qualquer arquivo versionado, atualize imediatamente:
 - `.github/workflows/`

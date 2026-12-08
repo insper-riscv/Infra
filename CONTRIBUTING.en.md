@@ -37,11 +37,12 @@ Any change to code, configuration, or documentation must pass the commands below
 ```bash
 riscv-tools --root . check-tree --kind infra                     # Repository tree
 riscv-tools --root . check-guides                                # Organization guides (Dockerfile, Bash, Markdown and Python)
+uv run pytest tests                                              # Tests of the `version-bump` action script
 ```
 
 The `Repository: Tree` job, in its own workflow, checks the repository tree with `riscv-tools check-tree`.
 
-The `lint` workflow has the `CI: Lint` and `Repository: Guides` jobs, which check the Dockerfiles, scripts, workflows and Python script with the tools of the organization guides, and every language that `riscv-tools check-guides` covers (Dockerfile, Bash, Markdown and the others in the repository). Both jobs first install the environment of `pyproject.toml` with `uv sync --frozen`, which brings the `dulwich` so that pyright and pyrefly resolve the imports of the `version-bump` action script and of the tests.
+The `lint` workflow has the `CI: Lint`, `Repository: Guides` and `Python: Unit-Test` jobs. The first two check the Dockerfiles, scripts, workflows and Python script with the tools of the organization guides, and every language that `riscv-tools check-guides` covers (Dockerfile, Bash, Markdown and the others in the repository), and the third runs `pytest` over `tests/`, the tests of the `check_version_bump.py` script. The three jobs first install the environment of `pyproject.toml` with `uv sync --frozen`, which brings the `dulwich` so that pyright and pyrefly resolve the imports of the `version-bump` action script and of the tests.
 
 When adding, renaming, or removing any versioned file, immediately update:
 - `.github/workflows/`
