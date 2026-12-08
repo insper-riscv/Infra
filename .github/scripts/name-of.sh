@@ -8,11 +8,16 @@
 # name_of <repository url> <commit> prints how a component is named in a tag: that version, or the
 # first 7 characters of the commit when there is none (Spike, Sail, GTKWave and ACT4 follow a
 # branch, and a commit of the GCC that is not a dated release has no version either).
+# gcc_version_of is in gcc-version-of.sh, sourced here so that sourcing this
+# file defines it too.
+# shellcheck source=.github/scripts/gcc-version-of.sh
+source "$(dirname "${BASH_SOURCE[0]}")/gcc-version-of.sh"
+
 version_of() {
   local tag
   tag=$(git ls-remote --tags "$1" 2>/dev/null \
-        | awk -v c="$2" '$1 == c { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2 }' \
-        | grep -E '^(v|[Yy]ices-)?[0-9]+(\.[0-9]+)+$' | sort -V | tail -n 1) || true
+    | awk -v c="$2" '$1 == c { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2 }' \
+    | grep -E '^(v|[Yy]ices-)?[0-9]+(\.[0-9]+)+$' | sort -V | tail -n 1) || true
   if [ -n "$tag" ]; then printf '%s' "${tag#v}" | sed 's/^[Yy]ices-//'; fi
 }
 
@@ -41,11 +46,13 @@ commit_date() {
 release_of() {
   local v dir
   v=$(version_of "$1" "$2")
-  if [ -n "$v" ]; then printf '%s' "$v"; return 0; fi
+  if [ -n "$v" ]; then
+    printf '%s' "$v"; return 0
+  fi
   dir=$(mktemp -d)
   git -C "$dir" init -q
   v=$(git -C "$dir" fetch -q --filter=tree:0 --tags "$1" "$2" 2>/dev/null \
-      && git -C "$dir" describe --tags --abbrev=0 --match 'v[0-9]*' --match '[0-9]*' FETCH_HEAD 2>/dev/null) || true
+    && git -C "$dir" describe --tags --abbrev=0 --match 'v[0-9]*' --match '[0-9]*' FETCH_HEAD 2>/dev/null) || true
   rm -rf "$dir"
   if [ -n "$v" ]; then printf '%s-dev' "${v#v}"; fi
 }
@@ -60,22 +67,6 @@ release_date_of() {
     [0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]) printf '%s' "${v//./-}" ;;
     *) commit_date "$1" "$2" ;;
   esac
-}
-
-# gcc_version_of <riscv-gnu-toolchain commit> prints the version of the GCC the commit bundles: the BASE-VER of the
-# commit the gcc submodule points to (16.1.0), with -dev when that commit is not the one of the releases/gcc-<version>
-# tag, as it is for a snapshot of the development branch. It needs GH_TOKEN, and prints nothing when the lookup fails.
-gcc_version_of() {
-  local info sub url repo ver released
-  info=$(gh api "repos/riscv-collab/riscv-gnu-toolchain/contents/gcc?ref=$1" \
-         --jq '"\(.sha) \(.submodule_git_url)"' 2>/dev/null) || return 0
-  sub=${info%% *}; url=${info#* }; repo=${url#https://github.com/}; repo=${repo%.git}
-  [ -n "$sub" ] && [ -n "$repo" ] || return 0
-  ver=$(curl -fsSL "https://raw.githubusercontent.com/$repo/$sub/gcc/BASE-VER" 2>/dev/null | head -n 1) || true
-  [ -n "$ver" ] || return 0
-  released=$(git ls-remote --tags "https://github.com/$repo" "refs/tags/releases/gcc-$ver" "refs/tags/releases/gcc-$ver^{}" 2>/dev/null \
-             | awk -v c="$sub" '$1 == c { print $1 }' | head -n 1) || true
-  if [ -n "$released" ]; then printf '%s' "$ver"; else printf '%s-dev' "$ver"; fi
 }
 
 # describe_of <repository url> <commit> prints how the summaries show a component: "<version> <date> (<commit>)",
@@ -94,6 +85,6 @@ describe_of() {
 tag_show_of() {
   local commit
   commit=$(git ls-remote "$1" "refs/tags/$2" "refs/tags/$2^{}" "refs/tags/v$2" "refs/tags/v$2^{}" 2>/dev/null \
-           | awk '{ c = $1 } END { print c }') || true
+    | awk '{ c = $1 } END { print c }') || true
   if [ -n "$commit" ]; then describe_of "$1" "$commit"; fi
 }

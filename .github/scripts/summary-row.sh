@@ -8,9 +8,13 @@
 summary_row() {
   local version date commit
   if [[ $2 =~ ^(.*[^[:space:]])?[[:space:]]*([0-9]{4}-[0-9]{2}-[0-9]{2})\ \(([0-9a-f]+)\)$ ]]; then
-    version=${BASH_REMATCH[1]}; date=${BASH_REMATCH[2]}; commit=${BASH_REMATCH[3]}
+    version=${BASH_REMATCH[1]}
+    date=${BASH_REMATCH[2]}
+    commit=${BASH_REMATCH[3]}
   else
-    version=$2; date=""; commit=""
+    version=$2
+    date=""
+    commit=""
   fi
   printf '| %s | %s | %s | %s |\n' "$1" "$version" "$date" "${commit:+\`$commit\`}"
 }

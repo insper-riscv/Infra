@@ -30,21 +30,21 @@ is_version() { printf '%s' "$1" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; }
 
 act4_green_commit() {
   UPSTREAM_REPO="$ACT4_REPO" UPSTREAM_BRANCH="$ACT4_BRANCH" UPSTREAM_EVENTS=push \
-  REQUIRED_WORKFLOWS="$ACT4_WORKFLOWS" WAIT_MINUTES=5 DEPTH=30 \
+    REQUIRED_WORKFLOWS="$ACT4_WORKFLOWS" WAIT_MINUTES=5 DEPTH=30 \
     bash "$sail_version_dir/green-commit.sh"
 }
 
 required_sail() {
   local v
   v=$(curl -fsSL "https://raw.githubusercontent.com/$ACT4_REPO/$1/framework/src/act/config.py" 2>/dev/null \
-      | sed -n 's/^REQUIRED_SAIL_VERSION *= *"\(.*\)".*/\1/p' | head -n 1) || true
+    | sed -n 's/^REQUIRED_SAIL_VERSION *= *"\(.*\)".*/\1/p' | head -n 1) || true
   if is_version "$v"; then printf '%s' "$v"; fi
 }
 
 sail_release_of() {
   local v
   v=$(curl -fsSL "https://raw.githubusercontent.com/$1/$2/cmake/project_version.cmake" 2>/dev/null \
-      | sed -n 's/^set(sail_riscv_release_version *"\([0-9.]*\)").*/\1/p' | head -n 1) || true
+    | sed -n 's/^set(sail_riscv_release_version *"\([0-9.]*\)").*/\1/p' | head -n 1) || true
   if is_version "$v"; then printf '%s' "$v"; fi
 }
 
@@ -60,7 +60,9 @@ sail_release_is() {
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   case "${1:-}" in
-    act4_green_commit|required_sail|sail_release_of|sail_release_is) "$@" ;;
-    *) echo "usage: $0 act4_green_commit | required_sail <commit> | sail_release_of <repo> <commit> | sail_release_is <repo> <version> <commit>" >&2; exit 64 ;;
+    act4_green_commit | required_sail | sail_release_of | sail_release_is) "$@" ;;
+    *)
+      echo "usage: $0 act4_green_commit | required_sail <commit> | sail_release_of <repo> <commit> | sail_release_is <repo> <version> <commit>" >&2; exit 64
+      ;;
   esac
 fi

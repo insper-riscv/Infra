@@ -12,8 +12,8 @@ set -euo pipefail
 image_tag() {
   local repo="$1" pattern="$2" regex="$3" image="$4" tag
   for tag in $(git ls-remote --tags --refs "$repo" "$pattern" | sed 's|.*refs/tags/||' \
-               | grep -E "$regex" | sort -V | tail -n 5 | tac); do
-    if docker buildx imagetools inspect "$image:$tag" > /dev/null 2>&1; then
+    | grep -E "$regex" | sort -V | tail -n 5 | tac); do
+    if docker buildx imagetools inspect "$image:$tag" >/dev/null 2>&1; then
       echo "$tag"
       return 0
     fi
@@ -28,9 +28,11 @@ shfmt=$(image_tag https://github.com/mvdan/sh 'v3.*' "$semver" mvdan/shfmt)
 hadolint=$(image_tag https://github.com/hadolint/hadolint 'v*' "$semver" hadolint/hadolint)
 
 guides=$(git ls-remote https://github.com/insper-riscv/.github refs/heads/main | cut -f1)
-grep -Eq '^[0-9a-f]{40}$' <<< "$guides" || { echo "::error::could not read the main of insper-riscv/.github: '$guides'" >&2; exit 1; }
+grep -Eq '^[0-9a-f]{40}$' <<<"$guides" || {
+  echo "::error::could not read the main of insper-riscv/.github: '$guides'" >&2; exit 1
+}
 
-cat << EOF
+cat <<EOF
 shellcheck=$shellcheck
 shfmt=$shfmt
 hadolint=$hadolint
