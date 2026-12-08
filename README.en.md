@@ -38,6 +38,7 @@ Every image is published to `ghcr.io/insper-riscv` for `linux/amd64` and `linux/
 | `.github/workflows/` | one workflow per base image and `Flutter image`, `CI images` for the four levels (`ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools`), the shared build, `Tools watch`, the warning about changed recipes, the check of the tree and the cleanup of old versions |
 | `.github/scripts/` | the choice of the latest upstream commit whose CI passed and of the Sail version, each with its own self-test (`test-green-commit.sh` and `test-sail-version.sh`), the latest versions of Rust and the `base-rust` tag, the version names and the summary of the runs |
 | `scripts/` | the list of GCC variants, the build of the C++ libraries and the cleanup of old versions of the packages |
+| `pyproject.toml` | the ruff exception (`S603`) of the script of the `version-bump` action, which `check-guides` reads |
 | `docs/` | the guides, in `en/` and `pt-br/` |
 
 ## 4. Composite actions and CI workflows of the repositories

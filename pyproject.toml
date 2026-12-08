@@ -1,0 +1,11 @@
+[project]
+name = "infra"
+version = "0.1.0"
+description = "Imagens Docker e scripts de CI da organização"
+requires-python = ">=3.14"
+dependencies = []
+
+# A exceção do ruff que o guia de Python da organização permite a um repositório: o script de CI chama
+# o git por subprocess, sem shell e com o caminho absoluto dele, e o S603 marca toda chamada assim.
+[tool.ruff.lint.per-file-ignores]
+".github/actions/version-bump/check_version_bump.py" = ["S603"]
