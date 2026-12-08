@@ -12,17 +12,19 @@ latest_tag() {
 
 semver='^[0-9]+\.[0-9]+\.[0-9]+$'
 rust=$(curl -fsSL https://static.rust-lang.org/dist/channel-rust-stable.toml \
-       | sed -n '/^\[pkg\.rust\]/,/^version/ s/^version = "\([0-9]*\.[0-9]*\.[0-9]*\) .*/\1/p' | head -n 1)
+  | sed -n '/^\[pkg\.rust\]/,/^version/ s/^version = "\([0-9]*\.[0-9]*\.[0-9]*\) .*/\1/p' | head -n 1)
 cargo_audit=$(latest_tag https://github.com/rustsec/rustsec 'cargo-audit/v*' 'cargo-audit/v' "$semver")
 # the release GitHub marks as the latest (published with its files), not just the newest tag
 cargo_deny=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/EmbarkStudios/cargo-deny/releases/latest \
-             | sed 's|.*/tag/||')
+  | sed 's|.*/tag/||')
 cargo_binutils=$(latest_tag https://github.com/rust-embedded/cargo-binutils 'v*' 'v' "$semver")
 for v in "$rust" "$cargo_audit" "$cargo_deny" "$cargo_binutils"; do
-  grep -Eq "$semver" <<< "$v" || { echo "::error::not a version: '$v'" >&2; exit 1; }
+  grep -Eq "$semver" <<<"$v" || {
+    echo "::error::not a version: '$v'" >&2; exit 1
+  }
 done
 
-cat << EOF
+cat <<EOF
 rust=$rust
 cargo_audit=$cargo_audit
 cargo_deny=$cargo_deny

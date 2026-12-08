@@ -40,60 +40,26 @@ settle_minutes="${SETTLE_MINUTES:-10}"
 depth="${DEPTH:-30}"
 accept="${ACCEPT_COMMAND:-}"
 
-log() { echo "$*" >&2; }
+# log, accepts and state_of are in green-commit-lib.sh.
+# shellcheck source=.github/scripts/green-commit-lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/green-commit-lib.sh"
 
-# accepts <sha>: 0 when ACCEPT_COMMAND accepts the commit (or there is none), 1 when it rejects it;
-# any other answer of the command ends the script
-accepts() {
-  local rc=0
-  [ -n "$accept" ] || return 0
-  # shellcheck disable=SC2086 # the command and its arguments are the words of ACCEPT_COMMAND
-  $accept "$1" >&2 || rc=$?
-  case "$rc" in
-    0|1) return "$rc" ;;
-    *) log "ACCEPT_COMMAND could not judge ${1:0:7} (exit $rc): $accept"; exit 1 ;;
-  esac
-}
-
-# state_of <sha> <age in seconds>: green, failed, pending or none
-state_of() {
-  local sha="$1" age="$2" failed=0 pending=0 none=0 wf ev runs
-  for wf in $workflows; do
-    runs=$(for ev in $events; do
-             gh api "repos/$repo/actions/workflows/$wf/runs?head_sha=$sha&event=$ev&per_page=20" \
-               --jq '[.workflow_runs[] | {s: .status, c: .conclusion}]'
-           done | jq -s 'add')
-    if jq -e 'any(.[]; .c == "success")' <<< "$runs" > /dev/null; then
-      continue                                   # a re-run that succeeded counts
-    elif jq -e 'any(.[]; .s != "completed")' <<< "$runs" > /dev/null; then
-      pending=1
-    elif jq -e 'length == 0' <<< "$runs" > /dev/null; then
-      none=1
-    else
-      failed=1
-    fi
-  done
-  if   [ "$failed" = 1 ]; then echo failed
-  elif [ "$pending" = 1 ]; then echo pending
-  elif [ "$none" = 1 ]; then
-    # a commit pushed a moment ago may not have its runs yet
-    if [ "$age" -lt $((settle_minutes * 60)) ]; then echo pending; else echo none; fi
-  else echo green
-  fi
-}
-
-deadline=$(( $(date +%s) + wait_minutes * 60 ))
+deadline=$(($(date +%s) + wait_minutes * 60))
 while true; do
   commits=$(gh api "repos/$repo/commits?sha=$branch&per_page=$depth" \
-              --jq '.[] | "\(.sha) \(.commit.committer.date)"')
-  chosen=""; waiting=""; report=""
+    --jq '.[] | "\(.sha) \(.commit.committer.date)"')
+  chosen=""
+  waiting=""
+  report=""
   while read -r sha date; do
-    age=$(( $(date +%s) - $(date -d "$date" +%s) ))
+    age=$(($(date +%s) - $(date -d "$date" +%s)))
     if accepts "$sha"; then st=$(state_of "$sha" "$age"); else st=rejected; fi
     report+="${sha:0:7} ${date:0:16} $st"$'\n'
-    if [ "$st" = green ]; then chosen="$sha"; break; fi
+    if [ "$st" = green ]; then
+      chosen="$sha"; break
+    fi
     if [ "$st" = pending ]; then waiting="${sha:0:7}"; fi
-  done <<< "$commits"
+  done <<<"$commits"
 
   if [ -n "$waiting" ] && [ "$(date +%s)" -lt "$deadline" ]; then
     log "commit $waiting is still running its workflows; checking again in ${poll_seconds}s"
@@ -117,10 +83,15 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
     echo "### Commit of $repo"
     echo "Required upstream workflows: \`$workflows\`"
-    if [ -n "$accept" ]; then echo; echo "Only the commits accepted by \`$accept\` (the others are \`rejected\`)"; fi
+    if [ -n "$accept" ]; then
+      echo
+      echo "Only the commits accepted by \`$accept\` (the others are \`rejected\`)"
+    fi
     echo
-    echo '```'; echo "$report"; echo '```'
+    echo '```'
+    echo "$report"
+    echo '```'
     echo "Chosen: \`$chosen\`"
-  } >> "$GITHUB_STEP_SUMMARY"
+  } >>"$GITHUB_STEP_SUMMARY"
 fi
 echo "$chosen"
