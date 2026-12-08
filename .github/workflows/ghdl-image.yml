@@ -111,7 +111,7 @@ jobs:
             fi
             commit=$(tag_commit "$tag")
           fi
-          if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
+          if ! grep -Eq '^[0-9a-f]{40}$' <<< "$commit"; then
             echo "::error::not a full commit hash: '$commit' (is there a $tag tag in $UPSTREAM?)"
             exit 1
           fi

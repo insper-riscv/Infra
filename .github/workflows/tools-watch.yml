@@ -46,7 +46,7 @@ jobs:
                 | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
           [ -n "$tag" ] || { echo "::error::no release tag (vX.Y.Z) in $upstream"; exit 1; }
           commit=$(git ls-remote "$upstream" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f1)
-          printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::could not resolve $tag: '$commit'"; exit 1; }
+          grep -Eq '^[0-9a-f]{40}$' <<< "$commit" || { echo "::error::could not resolve $tag: '$commit'"; exit 1; }
           published=$(docker buildx imagetools inspect "$OWNER/ci-vhdl:latest" --format '{{json .Image}}' 2>/dev/null \
                 | jq -r '."linux/amd64".config.Labels["tools.commit"] // empty' 2>/dev/null || true)
           echo "release $tag ($commit); image has ${published:-nothing}"

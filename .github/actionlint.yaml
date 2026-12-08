@@ -1,0 +1,7 @@
+# Rótulos de runner que o actionlint não conhece: as imagens Ubuntu 26.04 hospedadas pelo GitHub e a
+# classe build dos runners autohospedados.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - ubuntu-26.04-arm
+    - build
