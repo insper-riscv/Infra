@@ -98,7 +98,7 @@ docker build -f docker/ci/vhdl/Dockerfile -t ci-vhdl \
 | `BITWUZLA_IMAGE` | `base-bitwuzla:latest` | de onde vem o Bitwuzla |
 | `GHDL_YOSYS_PLUGIN_SERIES` | `6` | série `ghdl-v<série>.N.P` do plugin do GHDL |
 | `GHDL_YOSYS_PLUGIN_VERSION` | vazio | versão do plugin gravada no `.tag` dele, quando `GHDL_YOSYS_PLUGIN_REF` é dado |
-| `UV_VERSION` | nenhum (obrigatório) | versão do `uv`; o build falha com uma mensagem se faltar |
+| `UV_VERSION` | `0.13.13` (só para build local; o workflow passa a release mais recente da série 0) | versão do `uv`; o build falha com uma mensagem se ela vier vazia |
 | `STATIC_ANALYSIS_PINS` | vazio (a release mais recente da major de cada ferramenta em `static-analysis.txt`) | versões exatas das ferramentas de análise estática, separadas por espaço |
 | `PYTHON_VERSION` | `3.14` | Python instalado pelo `uv` |
 | `COCOTB_VERSION` | `2.1.0` | cocotb instalado nele |

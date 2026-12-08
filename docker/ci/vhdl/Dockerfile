@@ -26,9 +26,10 @@ ARG TOOLS_COMMIT=c20e29e7a589f34656de80775cec8145511a47f6
 ARG GHDL_YOSYS_PLUGIN_SERIES=6
 ARG GHDL_YOSYS_PLUGIN_REF=
 ARG GHDL_YOSYS_PLUGIN_VERSION=
-# A versão do uv (0.x.y), sem valor padrão: a imagem oficial ghcr.io/astral-sh/uv dessa versão
-# fornece os executáveis uv e uvx.
-ARG UV_VERSION
+# A versão do uv (0.x.y): a imagem oficial ghcr.io/astral-sh/uv dessa versão fornece os executáveis uv e
+# uvx. O padrão serve ao build local; o workflow CI images sempre o sobrescreve com a release mais
+# recente da série 0.
+ARG UV_VERSION=0.13.13
 # As tags das imagens oficiais do shellcheck, do shfmt e do hadolint de onde os executáveis são copiados.
 # O workflow CI images passa a release mais recente de cada um (vX.Y.Z); o padrão, para build local,
 # é a tag flutuante que cada projeto publica.
