@@ -39,9 +39,9 @@ riscv-tools --root . check-tree --kind infra                       # Árvore do 
 riscv-tools --root . check-guides                                  # Guias da organização (Dockerfile, Bash, Markdown e Python)
 ```
 
-O job `tree`, de um workflow à parte, confere a árvore do repositório com `riscv-tools check-tree`.
+O job `Repository: Tree`, de um workflow à parte, confere a árvore do repositório com `riscv-tools check-tree`.
 
-O workflow `lint` tem os jobs `lint` e `guides`, que conferem os Dockerfiles, os scripts, os workflows e o script Python com as ferramentas dos guias da organização, e todas as linguagens que o `riscv-tools check-guides` cobre (Dockerfile, Bash, Markdown e as demais do repositório). Os dois jobs instalam antes o ambiente do `pyproject.toml` com `uv sync --frozen`, que traz o `dulwich` para o pyright e o pyrefly resolverem os imports do script da ação `version-bump` e dos testes.
+O workflow `lint` tem os jobs `CI: Lint` e `Repository: Guides`, que conferem os Dockerfiles, os scripts, os workflows e o script Python com as ferramentas dos guias da organização, e todas as linguagens que o `riscv-tools check-guides` cobre (Dockerfile, Bash, Markdown e as demais do repositório). Os dois jobs instalam antes o ambiente do `pyproject.toml` com `uv sync --frozen`, que traz o `dulwich` para o pyright e o pyrefly resolverem os imports do script da ação `version-bump` e dos testes.
 
 Ao adicionar, renomear ou remover qualquer arquivo versionado, atualize imediatamente:
 - `.github/workflows/`
