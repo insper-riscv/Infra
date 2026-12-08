@@ -1,0 +1,57 @@
+name: version-bump-selftest
+
+# Roda a ação version-bump desta branch (e não a da main) num runner hospedado, com o uv do runner e sem
+# ele, da mesma forma que os repositórios da organização a chamam. Uma regressão na ação derrubaria o check
+# obrigatório de todos eles, então ela é provada aqui antes de chegar à main.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: version-bump-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    name: selftest (${{ matrix.uv }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        uv: [runner, absent]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the base branch
+        env:
+          BASE: ${{ github.base_ref || 'main' }}
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+
+      - name: Report uv in the runner
+        run: |
+          echo "uv in PATH: $(command -v uv || echo none)"
+          uv --version || true
+          python3 --version || true
+
+      - name: Hide uv from the PATH
+        if: matrix.uv == 'absent'
+        run: |
+          while command -v uv > /dev/null; do
+            sudo mv "$(command -v uv)" "$(command -v uv).hidden"
+          done
+          echo "uv in PATH: $(command -v uv || echo none)"
+
+      - name: Run the action under test
+        id: action
+        uses: ./.github/actions/version-bump
+        with:
+          base: origin/${{ github.base_ref || 'main' }}
+
+      - name: Confirm which uv ran
+        run: echo "uv in PATH after the action: $(command -v uv || echo none)"

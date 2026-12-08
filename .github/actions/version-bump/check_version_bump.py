@@ -9,43 +9,83 @@ PR passa quando:
    proprio projeto em ``uv.lock`` traz essa mesma versao.
 
 Repositorio sem ``pyproject.toml`` na base nao tem versao a exigir.
+
+O repositorio e lido com a biblioteca ``dulwich``, sem chamar o ``git``.
 """
+
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["dulwich"]
+# ///
 
 from __future__ import annotations
 
 import argparse
 import re
-import shutil
-import subprocess
 import sys
 import tomllib
+from dataclasses import dataclass
 
-GITLINK = "160000"
+from dulwich.diff_tree import tree_changes
+from dulwich.errors import NotGitRepository
+from dulwich.objects import Blob, Commit, Tree
+from dulwich.objectspec import parse_commit
+from dulwich.repo import Repo
+
+GITLINK = 0o160000
 VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)")
 
 
-def git_path() -> str:
-    """Caminho absoluto do git; sem ele, encerra com mensagem."""
-    path = shutil.which("git")
-    if path is None:
-        sys.exit("::error::git is not on the PATH.")
-    return path
+@dataclass(frozen=True)
+class Snapshot:
+    """Arvore de um commit, com o repositorio de onde ela vem."""
+
+    repo: Repo
+    tree: Tree
+
+    def show(self, path: str) -> str | None:
+        """Conteudo de um arquivo no commit, ou None se nao existir."""
+        try:
+            _, sha = self.tree.lookup_path(
+                self.repo.object_store.__getitem__, path.encode()
+            )
+            blob = self.repo.object_store[sha]
+        except KeyError:
+            return None
+        return blob.data.decode() if isinstance(blob, Blob) else None
 
 
-def run_git(*args: str) -> subprocess.CompletedProcess[bytes]:
-    """Roda o git com os argumentos dados, sem shell."""
-    return subprocess.run(
-        [git_path(), *args], capture_output=True, check=False
-    )
+def parent_of(repo: Repo, commit: Commit, index: int) -> Commit:
+    """Pai de um commit pelo numero de ordem (0 e o primeiro)."""
+    parent = repo.object_store[commit.parents[index]]
+    if not isinstance(parent, Commit):
+        raise KeyError(commit.parents[index])
+    return parent
 
 
-def git(*args: str) -> bytes:
-    """Roda o git e devolve a saida; um erro encerra com mensagem."""
-    done = run_git(*args)
-    if done.returncode != 0:
-        message = done.stderr.decode().strip()
-        sys.exit(f"::error::git {' '.join(args)}: {message}")
-    return done.stdout
+def commit_of(repo: Repo, ref: str) -> Commit:
+    """Commit de uma revisao, com os sufixos ``~N`` e ``^N`` do git."""
+    cut = re.search(r"[~^]", ref)
+    commit = parse_commit(repo, ref if cut is None else ref[: cut.start()])
+    steps = "" if cut is None else ref[cut.start() :]
+    for sign, digits in re.findall(r"([~^])(\d*)", steps):
+        number = int(digits or 1)
+        if sign == "~":
+            for _ in range(number):
+                commit = parent_of(repo, commit, 0)
+        elif number:
+            commit = parent_of(repo, commit, number - 1)
+    return commit
+
+
+def snapshot(ref: str) -> Snapshot | None:
+    """Arvore do commit de uma revisao, ou None se nao existir."""
+    try:
+        repo = Repo.discover(".")
+        tree = repo.object_store[commit_of(repo, ref).tree]
+    except NotGitRepository, KeyError, ValueError, IndexError:
+        return None
+    return Snapshot(repo, tree) if isinstance(tree, Tree) else None
 
 
 def glob_regex(pattern: str) -> re.Pattern[str]:
@@ -67,28 +107,25 @@ def glob_regex(pattern: str) -> re.Pattern[str]:
     return re.compile(out + r"\Z")
 
 
-def changed(base: str) -> list[tuple[str, bool]]:
+def changed(base: Snapshot, head: Snapshot) -> list[tuple[str, bool]]:
     """Caminhos que o HEAD muda na base, e se sao ponteiros."""
-    raw = git("diff", "--raw", "-z", "--no-renames", base, "HEAD").split(b"\0")
-    paths: list[tuple[str, bool]] = []
-    i = 0
-    while i + 1 < len(raw) and raw[i]:
-        meta = raw[i].decode().lstrip(":").split()
-        paths.append((raw[i + 1].decode(), GITLINK in (meta[0], meta[1])))
-        i += 2
-    return paths
+    pointers: dict[bytes, bool] = {}
+    for change in tree_changes(
+        base.repo.object_store, base.tree.id, head.tree.id
+    ):
+        for entry in (change.old, change.new):
+            if entry is not None:
+                is_pointer = entry.mode == GITLINK
+                pointers[entry.path] = pointers.get(entry.path, False) or (
+                    is_pointer
+                )
+    return [(path.decode(), pointers[path]) for path in sorted(pointers)]
 
 
 def version_of(text: str) -> tuple[str, str]:
     """Nome e versao do projeto em um pyproject.toml."""
     project = tomllib.loads(text)["project"]
     return str(project["name"]), str(project["version"])
-
-
-def show(ref: str, path: str) -> str | None:
-    """Conteudo de um arquivo em um commit, ou None se nao existir."""
-    done = run_git("show", f"{ref}:{path}")
-    return done.stdout.decode() if done.returncode == 0 else None
 
 
 def triple(version: str) -> tuple[int, int, int]:
@@ -112,21 +149,23 @@ def lock_version(lock: str, name: str) -> str | None:
     return None
 
 
-def required_paths(base: str, exempt_globs: str) -> list[str]:
+def required_paths(
+    base: Snapshot, head: Snapshot, exempt_globs: str
+) -> list[str]:
     """Caminhos alterados que nao sao ponteiro nem glob isento."""
     exempt = [
         glob_regex(p.strip()) for p in exempt_globs.splitlines() if p.strip()
     ]
     return [
         path
-        for path, pointer in changed(base)
+        for path, pointer in changed(base, head)
         if not pointer and not any(rx.match(path) for rx in exempt)
     ]
 
 
-def bump_errors(base: str, base_toml: str) -> list[str]:
+def bump_errors(base_ref: str, base_toml: str, head: Snapshot) -> list[str]:
     """Erros de versao do HEAD em relacao a base; vazio quando subiu."""
-    head_toml = show("HEAD", "pyproject.toml")
+    head_toml = head.show("pyproject.toml")
     if head_toml is None:
         sys.exit("::error::pyproject.toml was removed.")
     name, new = version_of(head_toml)
@@ -135,9 +174,9 @@ def bump_errors(base: str, base_toml: str) -> list[str]:
     if triple(new) <= triple(old):
         errors.append(
             f"pyproject.toml version {new} is not greater than {old} of "
-            f"{base}. Run `uv version --bump patch` (or minor/major)."
+            f"{base_ref}. Run `uv version --bump patch` (or minor/major)."
         )
-    lock = show("HEAD", "uv.lock")
+    lock = head.show("uv.lock")
     if lock is None:
         errors.append("uv.lock is missing.")
     elif lock_version(lock, name) != new:
@@ -154,16 +193,21 @@ def main() -> int:
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--exempt", default="")
     args = parser.parse_args()
-    base = str(args.base)
+    base_ref = str(args.base)
 
-    base_toml = show(base, "pyproject.toml")
-    if base_toml is None:
+    base = snapshot(base_ref)
+    base_toml = None if base is None else base.show("pyproject.toml")
+    if base is None or base_toml is None:
         print(
             "::notice::The base has no pyproject.toml: no version to require."
         )
         return 0
 
-    required = required_paths(base, str(args.exempt))
+    head = snapshot("HEAD")
+    if head is None:
+        sys.exit("::error::HEAD is not a commit.")
+
+    required = required_paths(base, head, str(args.exempt))
     if not required:
         print(
             "::notice::Only submodule pointers and exempt paths changed: "
@@ -171,7 +215,7 @@ def main() -> int:
         )
         return 0
 
-    errors = bump_errors(base, base_toml)
+    errors = bump_errors(base_ref, base_toml, head)
     if errors:
         print(
             f"{len(required)} changed path(s) ask for a bump, "
@@ -180,7 +224,7 @@ def main() -> int:
         for error in errors:
             print(f"::error::{error}")
         return 1
-    new = version_of(show("HEAD", "pyproject.toml") or "")[1]
+    new = version_of(head.show("pyproject.toml") or "")[1]
     old = version_of(base_toml)[1]
     print(f"Version {old} -> {new} in pyproject.toml and uv.lock.")
     return 0
