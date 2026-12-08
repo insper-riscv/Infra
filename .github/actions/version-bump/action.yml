@@ -24,8 +24,21 @@ inputs:
 runs:
   using: composite
   steps:
+    # The script reads the repository with the dulwich library (declared in its inline metadata) and runs
+    # with uv, which installs dulwich on the fly and takes the Python of the runner or downloads one.
+    # The CI images and many runners already have uv; the others get it here.
+    - id: uv
+      shell: bash
+      run: |
+        if command -v uv > /dev/null; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
+
+    - if: steps.uv.outputs.present != 'true'
+      uses: astral-sh/setup-uv@v10.4.2
+      with:
+        enable-cache: false
+
     - shell: bash
       env:
         BASE: ${{ inputs.base }}
         EXEMPT: ${{ inputs.exempt }}
-      run: python3 -I "$GITHUB_ACTION_PATH/check_version_bump.py" --base "$BASE" --exempt "$EXEMPT"
+      run: uv run --script "$GITHUB_ACTION_PATH/check_version_bump.py" --base "$BASE" --exempt "$EXEMPT"

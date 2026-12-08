@@ -57,12 +57,11 @@ jobs:
         env:
           SCRIPT: .github/actions/version-bump/check_version_bump.py
         run: |
-          # S603 marca toda chamada de subprocess sem shell, e o script chama o git; a exceção vale só
-          # para este arquivo, como o guia permite
-          ruff check --config /opt/org-guides/referencias/python/ruff.toml \
-            --config "lint.per-file-ignores = {\"$SCRIPT\" = [\"S603\"]}" "$SCRIPT"
+          # O ambiente do projeto traz o dulwich que o script importa, para o pyright resolver os tipos
+          uv sync --frozen
+          ruff check --config /opt/org-guides/referencias/python/ruff.toml "$SCRIPT"
           ruff format --config /opt/org-guides/referencias/python/ruff.toml --check "$SCRIPT"
-          pyright -p /opt/org-guides/referencias/python/pyrightconfig.json "$SCRIPT"
+          uv run --frozen pyright -p /opt/org-guides/referencias/python/pyrightconfig.json "$SCRIPT"
 
   # Os guias de todas as linguagens que o riscv-tools confere (Dockerfile, Markdown, Bash e as demais que o
   # repositório tiver), pelo riscv-tools.
@@ -80,4 +79,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Guides (riscv-tools check-guides)
-        run: riscv-tools --root . check-guides
+        run: |
+          # O ambiente do projeto vai primeiro no PATH para o pyrefly achar o dulwich dos testes
+          uv sync --frozen
+          PATH="$PWD/.venv/bin:$PATH" riscv-tools --root . check-guides

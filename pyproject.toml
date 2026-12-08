@@ -1,0 +1,11 @@
+[project]
+name = "infra"
+version = "0.1.0"
+description = "Imagens Docker e scripts de CI da organização"
+requires-python = ">=3.14"
+dependencies = []
+
+# Os testes e as ferramentas dos guias rodam neste ambiente, e o dulwich é o que o script da ação
+# version-bump importa (ele o declara de novo nos metadados inline, para rodar fora deste projeto).
+[dependency-groups]
+dev = ["deptry", "dulwich", "pylint", "pytest", "pyright[nodejs]", "ruff"]

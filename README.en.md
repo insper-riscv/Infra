@@ -38,6 +38,8 @@ Every image is published to `ghcr.io/insper-riscv` for `linux/amd64` and `linux/
 | `.github/workflows/` | one workflow per base image and `Flutter image`, `CI images` for the four levels (`ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools`), the shared build, `Tools watch`, the warning about changed recipes, the check of the tree and the cleanup of old versions |
 | `.github/scripts/` | the choice of the latest upstream commit whose CI passed and of the Sail version, each with its own self-test (`test-green-commit.sh` and `test-sail-version.sh`), the latest versions of Rust and the `base-rust` tag, the version names and the summary of the runs |
 | `scripts/` | the list of GCC variants, the build of the C++ libraries and the cleanup of old versions of the packages |
+| `tests/` | the tests of the `version-bump` action |
+| `pyproject.toml` and `uv.lock` | the environment of the tests and of the Python tools of the guides (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` and `ruff`) |
 | `docs/` | the guides, in `en/` and `pt-br/` |
 
 ## 4. Composite actions and CI workflows of the repositories
@@ -48,7 +50,7 @@ The repositories of the project reuse three composite actions of this repository
 | :--- | :--- | :--- | :--- |
 | `ci-plan` | Resolves the CI images (always the tag `latest`) and tells, for each expensive job the caller declares, whether the result of an earlier run can be reused | `gates`, one line `name\|image\|paths` per job, and `token` | `images` and `gates`, in JSON, with `key`, `artifact` and `skip` per job |
 | `host-dns` | Discovers the DNS resolvers of the runner and returns the TOML list the image build uses in the `[dns]` section of BuildKit, without the loopback ones and with 1.1.1.1 and 8.8.8.8 at the end | none | `nameservers` |
-| `version-bump` | Fails the pull request that changes the repository without raising the version in `pyproject.toml` and `uv.lock` | `base`, the ref already fetched (`origin/main`), and `exempt`, globs of exempt paths | none |
+| `version-bump` | Fails the pull request that changes the repository without raising the version in `pyproject.toml` and `uv.lock`, reading the repository with the `dulwich` library through `uv run --script` (the action installs `uv` when it is missing) | `base`, the ref already fetched (`origin/main`), and `exempt`, globs of exempt paths | none |
 
 Rules of `ci-plan`:
 
@@ -56,7 +58,7 @@ Rules of `ci-plan`:
 - The job that passes uploads an artifact named as `artifact`; without it nothing is reused.
 - Nothing is skipped in a scheduled or manual run or with debug logging, when the digest cannot be read anonymously, or when the artifact came from a fork.
 
-`version-bump` asks for no version when the base has no `pyproject.toml`, or when only submodule pointers and exempt paths changed, which by default are `docs/**`, `**/*.md`, `LICENSE`, `AUTHORS*`, `CITATION.cff`, `codeclone.baseline.json` and `.github/**`.
+`version-bump` asks for no version when the base has no `pyproject.toml`, or when only submodule pointers and exempt paths changed, which by default are `docs/**`, `**/*.md`, `LICENSE`, `AUTHORS*`, `CITATION.cff`, `codeclone.baseline.json` and `.github/**`. The `version-bump-selftest.yml` workflow runs the action of the branch on a hosted runner, with the `uv` of the runner and without it, before any change reaches the repositories that use it as a required check.
 
 The `tools-watch.yml` workflow triggers the rebuild of the images when Tools publishes a new release, and the repositories use the new image with no edit. It does not dispatch while a `CI images` run is queued or running, nor for three hours after a failed run. The image build resolves names through the DNS of the runner first and then through 1.1.1.1 and 8.8.8.8; the variable `BUILD_DNS`, a TOML list such as `["1.1.1.1"]`, replaces that list. The repositories call the actions as `insper-riscv/Infra/.github/actions/<action>@main`.
 
