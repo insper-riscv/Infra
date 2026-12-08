@@ -28,7 +28,7 @@ The static analysis tools live in their own environment and do not see a project
 
 Python is pinned to 3.14 because the latest cocotb, 2.1.0, supports Python up to 3.14, which is why the projects require it (`>=3.14,<3.15`). A newer Python waits for a cocotb that supports it. The series is written only in `PYTHON_VERSION`: the check of the `Dockerfile` reads it from there, and the `CI images` workflow compares the exact version that the plan read from it. Another minor changes `PYTHON_VERSION` and `COCOTB_VERSION`, and the GDB of `base-gcc` has to be rebuilt for it.
 
-Ubuntu also provides `git`, `make`, `curl`, `jq` and `ca-certificates` (the checkout of a workflow, the projects' Makefiles, the installers, `tclsh` from the `tcl` package, with which the tests of `riscv-tools` run the Tcl scripts of Quartus, the reading of JSON by scripts such as the aggregation of the formal results, and the certificates with which `curl` and `git` verify HTTPS servers), the library `libglib2.0-0t64`, which the command-line tools of a Quartus installation mounted from the host use and the Ubuntu base image does not have, the libraries GHDL links against (`libgnat`, `libllvm`, `zlib1g-dev`, `libedit2`) the ones Yosys links against (`libreadline8t64`, `libtcl8.6`, `libffi8`), `libgmp10`, which `yices-smt2` links against, and `libstdc++6` and `libgcc-s1`, the C++ runtime.
+Ubuntu also provides `git`, `make`, `curl`, `jq` and `ca-certificates` (the checkout of a workflow, the projects' Makefiles, the installers, `tclsh` from the `tcl` package, with which the tests of `riscv-tools` run the Tcl scripts of Quartus, the reading of JSON by scripts such as the aggregation of the formal results, and the certificates with which `curl` and `git` verify HTTPS servers), the library `libglib2.0-0t64`, which the command-line tools of a Quartus installation mounted from the host use and the Ubuntu base image does not have, the libraries GHDL links against (`libgnat-14`, `libllvm21`, `zlib1g-dev`, `libedit2`) the ones Yosys links against (`libreadline8t64`, `libtcl8.6`, `libffi8`), `libgmp10`, which `yices-smt2` links against, and `libstdc++6` and `libgcc-s1`, the C++ runtime.
 
 ### 1.1. What updates by itself and what is fixed
 
@@ -103,7 +103,7 @@ docker build -f docker/ci/vhdl/Dockerfile -t ci-vhdl \
 | `PYTHON_VERSION` | `3.14` | Python installed by `uv` |
 | `COCOTB_VERSION` | `2.1.0` | cocotb installed in it |
 | `CLICK_VERSION` | `8.5.1` | `click`, used by `sby` |
-| `TOOLS_COMMIT` | a pinned commit (local builds only; the workflow passes the commit of the latest Tools release) | commit of Tools the image installs |
+| `TOOLS_COMMIT` | `c20e29e7a589f34656de80775cec8145511a47f6` (local builds only; the workflow passes the commit of the latest Tools release) | commit of Tools the image installs |
 | `TOOLS_VERSION` | empty | version of the Tools release written in the `.tag` of `riscv-tools` |
 | `TOOLS_DATE` | empty | date of the Tools commit written in the `.tag` of `riscv-tools` |
 | `SHELLCHECK_VERSION` | `stable` | tag of the `koalaman/shellcheck` image `shellcheck` comes from |

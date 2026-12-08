@@ -9,6 +9,8 @@
 | GTKWave | a ponta do branch `lts` (linha de manutenção 3.3, árvore GTK 3), copiado da imagem `base-gtkwave` para `/opt/gtkwave`; roda em Wayland nativo e em X11 |
 | Usuário | `dev`, UID e GID 1001, com `/work` como diretório de trabalho |
 | Ferramentas de compilação | `build-essential`, `pkg-config`, `gnat` |
+| Bibliotecas do GTKWave | `libgtk-3-0t64`, `libjudydebian1`, `libbz2-1.0`, `liblzma5`, e para o EGL em tempo de execução `libegl1`, `libegl-mesa0`, `libgl1`, `libgl1-mesa-dri`, `adwaita-icon-theme` e `shared-mime-info` |
+| Tcl | `tcl` (o `tclsh`), com que os testes do `riscv-tools` rodam os scripts Tcl do Quartus que ele gera |
 | Globalização | `libicu78`, de que dependem os servidores .NET de extensões do editor, como a V4P |
 
 O GHDL, o Yosys, o GCC RISC-V com picolibc, o GDB com Python e Guile, o OpenOCD (o servidor de depuração para a placa por USB Blaster ou FTDI e para o processador simulado por `jtag_vpi` ou `remote_bitbang`), o Spike, o Sail, as dependências do ACT4, o `uv`, o Python 3.14, o cocotb 2.1.0, as ferramentas de análise estática, o `shellcheck`, o `shfmt`, o `hadolint`, o `clang` com a `libclang`, o `clang-format`, o `clang-tidy`, o Rust com os alvos bare-metal RV32, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` e `cargo-binutils` e os guias de contribuição em `/opt/org-guides` vêm da `ci-act4`, que também explica por que o Python é fixado em 3.14 (o cocotb o fixa). A imagem não tem o comando `pip` no `PATH`; um projeto Python instala as outras dependências com `uv sync`, que encontra esse Python.
