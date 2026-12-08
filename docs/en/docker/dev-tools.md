@@ -9,6 +9,8 @@
 | GTKWave | the head of the `lts` branch (3.3 maintenance line, GTK 3 tree), copied from the `base-gtkwave` image into `/opt/gtkwave`; runs on Wayland natively and on X11 |
 | User | `dev`, UID and GID 1001, with `/work` as the working directory |
 | Build tools | `build-essential`, `pkg-config`, `gnat` |
+| GTKWave libraries | `libgtk-3-0t64`, `libjudydebian1`, `libbz2-1.0`, `liblzma5`, and for EGL at run time `libegl1`, `libegl-mesa0`, `libgl1`, `libgl1-mesa-dri`, `adwaita-icon-theme` and `shared-mime-info` |
+| Tcl | `tcl` (`tclsh`), with which the tests of `riscv-tools` run the Tcl scripts of Quartus that it generates |
 | Globalization | `libicu78`, which the .NET language servers of editor extensions, such as V4P, depend on |
 
 GHDL, Yosys, the RISC-V GCC with picolibc, GDB with Python and Guile, OpenOCD (the debug server for the board through USB Blaster or FTDI and for the simulated processor through `jtag_vpi` or `remote_bitbang`), Spike, Sail, the ACT4 dependencies, `uv`, Python 3.14, cocotb 2.1.0, the static analysis tools, `shellcheck`, `shfmt`, `hadolint`, `clang` with `libclang`, `clang-format`, `clang-tidy`, Rust with the RV32 bare-metal targets, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` and `cargo-binutils`, and the contribution guides in `/opt/org-guides` come from `ci-act4`, which explains why Python is pinned to 3.14 (cocotb fixes it). The image has no `pip` command on the `PATH`; a Python project installs its other dependencies with `uv sync`, which finds that Python.

@@ -28,7 +28,7 @@ As ferramentas de análise estática ficam num ambiente próprio e não enxergam
 
 O Python é fixado em 3.14 porque o cocotb mais recente, o 2.1.0, suporta o Python até a versão 3.14, e é por isso que os projetos exigem essa versão (`>=3.14,<3.15`). Um Python mais novo espera um cocotb que o suporte. A série está escrita só em `PYTHON_VERSION`: a conferência do `Dockerfile` a lê de lá, e o workflow `CI images` compara a versão exata que o plano leu dele. Outro minor muda `PYTHON_VERSION` e `COCOTB_VERSION`, e o GDB da `base-gcc` precisa ser reconstruído para ele.
 
-Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checkout de um workflow, os Makefiles dos projetos, os instaladores, o `tclsh` do pacote `tcl`, com que os testes do `riscv-tools` rodam os scripts Tcl do Quartus, a leitura de JSON por scripts como a agregação dos resultados formais e os certificados com que `curl` e `git` verificam servidores HTTPS), a biblioteca `libglib2.0-0t64`, que as ferramentas de linha de comando de um Quartus montado do host usam e a imagem base do Ubuntu não traz, as bibliotecas que o GHDL liga (`libgnat`, `libllvm`, `zlib1g-dev`, `libedit2`) as que o Yosys liga (`libreadline8t64`, `libtcl8.6`, `libffi8`), a `libgmp10`, que o `yices-smt2` liga, e a `libstdc++6` e a `libgcc-s1`, o runtime de C++.
+Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checkout de um workflow, os Makefiles dos projetos, os instaladores, o `tclsh` do pacote `tcl`, com que os testes do `riscv-tools` rodam os scripts Tcl do Quartus, a leitura de JSON por scripts como a agregação dos resultados formais e os certificados com que `curl` e `git` verificam servidores HTTPS), a biblioteca `libglib2.0-0t64`, que as ferramentas de linha de comando de um Quartus montado do host usam e a imagem base do Ubuntu não traz, as bibliotecas que o GHDL liga (`libgnat-14`, `libllvm21`, `zlib1g-dev`, `libedit2`) as que o Yosys liga (`libreadline8t64`, `libtcl8.6`, `libffi8`), a `libgmp10`, que o `yices-smt2` liga, e a `libstdc++6` e a `libgcc-s1`, o runtime de C++.
 
 ### 1.1. O que se atualiza sozinho e o que é fixo
 
@@ -103,7 +103,7 @@ docker build -f docker/ci/vhdl/Dockerfile -t ci-vhdl \
 | `PYTHON_VERSION` | `3.14` | Python instalado pelo `uv` |
 | `COCOTB_VERSION` | `2.1.0` | cocotb instalado nele |
 | `CLICK_VERSION` | `8.5.1` | `click`, usado pelo `sby` |
-| `TOOLS_COMMIT` | um commit fixo (só para build local; o workflow passa o commit da release mais recente do Tools) | commit do Tools que a imagem instala |
+| `TOOLS_COMMIT` | `c20e29e7a589f34656de80775cec8145511a47f6` (só para build local; o workflow passa o commit da release mais recente do Tools) | commit do Tools que a imagem instala |
 | `TOOLS_VERSION` | vazio | versão da release do Tools gravada no `.tag` do `riscv-tools` |
 | `TOOLS_DATE` | vazio | data do commit do Tools gravada no `.tag` do `riscv-tools` |
 | `SHELLCHECK_VERSION` | `stable` | tag da imagem `koalaman/shellcheck` de onde vem o `shellcheck` |
