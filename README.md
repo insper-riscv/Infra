@@ -38,6 +38,8 @@ Toda imagem é publicada em `ghcr.io/insper-riscv` para `linux/amd64` e `linux/a
 | `.github/workflows/` | um workflow por imagem base e o `Flutter image`, o `CI images` para os quatro níveis (`ci-vhdl`, `ci-elf`, `ci-act4` e `dev_tools`), o build compartilhado, o `Tools watch`, o aviso de receitas alteradas, a conferência da árvore e a limpeza de versões antigas |
 | `.github/scripts/` | a escolha do commit mais recente do upstream cujo CI passou e a da versão do Sail, cada uma com o seu autoteste (`test-green-commit.sh` e `test-sail-version.sh`), as versões mais recentes do Rust e a tag da `base-rust`, os nomes de versão e o resumo dos runs |
 | `scripts/` | a lista de variantes do GCC, o build das bibliotecas C++ e a limpeza de versões antigas dos pacotes |
+| `tests/` | os testes da ação `version-bump` |
+| `pyproject.toml` e `uv.lock` | o ambiente dos testes e das ferramentas de Python dos guias (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` e `ruff`) |
 | `docs/` | os guias, em `en/` e `pt-br/` |
 
 ## 4. Ações compostas e workflows de CI dos repositórios
@@ -48,7 +50,7 @@ Os repositórios do projeto reutilizam três ações compostas deste repositóri
 | :--- | :--- | :--- | :--- |
 | `ci-plan` | Resolve as imagens de CI (sempre a tag `latest`) e diz, para cada trabalho caro que o chamador declara, se o resultado de uma execução anterior pode ser reaproveitado | `gates`, uma linha `nome\|imagem\|caminhos` por trabalho, e `token` | `images` e `gates`, em JSON, com `key`, `artifact` e `skip` por trabalho |
 | `host-dns` | Descobre os DNS do runner e devolve a lista TOML que o build das imagens usa na seção `[dns]` do BuildKit, sem os de loopback e com 1.1.1.1 e 8.8.8.8 no fim | nenhuma | `nameservers` |
-| `version-bump` | Falha o pull request que muda o repositório sem subir a versão do `pyproject.toml` e do `uv.lock` | `base`, a ref já buscada (`origin/main`), e `exempt`, globs de caminhos isentos | nenhuma |
+| `version-bump` | Falha o pull request que muda o repositório sem subir a versão do `pyproject.toml` e do `uv.lock`, lendo o repositório com a biblioteca `dulwich` pelo `uv run --script` (a ação instala o `uv` quando falta) | `base`, a ref já buscada (`origin/main`), e `exempt`, globs de caminhos isentos | nenhuma |
 
 Regras do `ci-plan`:
 
