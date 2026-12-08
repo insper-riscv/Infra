@@ -2,5 +2,7 @@
 !docker/ci/vhdl/static-analysis.txt
 !scripts/gcc-multilib.sh
 !scripts/cxx-libs.sh
+!scripts/cxx-libs-wrappers.sh
+!scripts/cxx-libs-batch.sh
 !docker/base/gcc/patches/*.patch
 !docker/base/picolibc/patches/*.patch

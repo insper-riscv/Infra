@@ -137,7 +137,7 @@ WORKDIR /
 # que tem de ser a versão do compilador instalado, depois libsupc++ e libstdc++ para cada variante
 # da largura, em lotes (scripts/cxx-libs.sh). Os cabeçalhos vão para o sysroot, e uma variante
 # sem a biblioteca não compila C++.
-COPY scripts/cxx-libs.sh /usr/local/bin/cxx-libs.sh
+COPY scripts/cxx-libs.sh scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh /usr/local/bin/
 RUN set -e; \
     git init /gcc-src; \
     git -C /gcc-src fetch --depth 1 https://github.com/riscv-collab/riscv-gnu-toolchain "${GCC_COMMIT}"; \
