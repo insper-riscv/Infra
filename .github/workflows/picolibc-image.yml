@@ -169,7 +169,7 @@ jobs:
           if [ -z "$commit" ]; then
             commit=$(upstream_commit)
           fi
-          if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
+          if ! grep -Eq '^[0-9a-f]{40}$' <<< "$commit"; then
             echo "::error::not a full commit hash: $commit"
             exit 1
           fi

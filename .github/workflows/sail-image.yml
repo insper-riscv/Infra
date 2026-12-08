@@ -114,7 +114,7 @@ jobs:
           # um commit mais novo ainda em execução é esperado só por alguns minutos; depois pega-se o verde mais novo
           WAIT_MINUTES: "5"
         run: |
-          full_hash() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'; }
+          full_hash() { grep -Eq '^[0-9a-f]{40}$' <<< "$1"; }
           label() {
             docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
               | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true

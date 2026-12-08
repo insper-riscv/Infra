@@ -121,9 +121,9 @@ jobs:
           docker rm "$cid" > /dev/null
           chmod +x "$RUNNER_TEMP/uv"
           uv=$("$RUNNER_TEMP/uv" --version | cut -d ' ' -f 2)
-          printf '%s' "$uv" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::not a uv version: '$uv'"; exit 1; }
+          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$uv" || { echo "::error::not a uv version: '$uv'"; exit 1; }
           series=$(sed -n 's/^ARG PYTHON_VERSION=//p' docker/ci/vhdl/Dockerfile)
-          printf '%s' "$series" | grep -Eq '^[0-9]+\.[0-9]+$' || { echo "::error::no Python series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
+          grep -Eq '^[0-9]+\.[0-9]+$' <<< "$series" || { echo "::error::no Python series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
           python=$("$RUNNER_TEMP/uv" python list "$series" --only-downloads --output-format json \
                    | jq -r '[.[].version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // empty')
           [ -n "$python" ] || { echo "::error::uv $uv knows no Python $series"; exit 1; }
@@ -131,9 +131,9 @@ jobs:
           base=$(sed -n 's/^ARG BASE_IMAGE=//p' docker/base/gcc/Dockerfile)
           guile=$(docker run --rm "$base" sh -c "apt-get update -qq > /dev/null && apt-cache show --no-all-versions guile-${guile_series}-dev" \
                   | sed -n 's/^Version: //p' | sed 's/^[0-9]*://; s/[-+~].*//')
-          printf '%s' "$guile" | grep -Eq "^${guile_series//./\\.}\.[0-9]+$" || { echo "::error::no Guile $guile_series in $base: '$guile'"; exit 1; }
+          grep -Eq "^${guile_series//./\\.}\.[0-9]+$" <<< "$guile" || { echo "::error::no Guile $guile_series in $base: '$guile'"; exit 1; }
           openocd="${INPUT_OPENOCD:-$(git ls-remote "$OPENOCD_UPSTREAM" refs/heads/master | cut -f1)}"
-          printf '%s' "$openocd" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::not a full OpenOCD commit: '$openocd'"; exit 1; }
+          grep -Eq '^[0-9a-f]{40}$' <<< "$openocd" || { echo "::error::not a full OpenOCD commit: '$openocd'"; exit 1; }
           openocd_version=$(gh api "repos/openocd-org/openocd/contents/configure.ac?ref=$openocd" --jq .content | base64 -d \
                             | sed -n 's/^AC_INIT(\[openocd\], *\[\([^]]*\)\].*/\1/p')
           [ -n "$openocd_version" ] || { echo "::error::no version in the configure.ac of OpenOCD $openocd"; exit 1; }
@@ -166,7 +166,7 @@ jobs:
             commit=$(UPSTREAM_REPO=riscv-collab/riscv-gnu-toolchain UPSTREAM_BRANCH=master \
                      REQUIRED_WORKFLOWS="build.yaml" WAIT_MINUTES=0 .github/scripts/green-commit.sh)
           fi
-          if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
+          if ! grep -Eq '^[0-9a-f]{40}$' <<< "$commit"; then
             echo "::error::not a full commit hash: $commit"
             exit 1
           fi

@@ -125,7 +125,7 @@ jobs:
           # o sby é lançado com a mesma versão do Yosys
           [ -n "$sby" ] || sby=$(tag_commit "$SBY_UPSTREAM" "$tag")
           for c in "$commit" "$sby"; do
-            if ! printf '%s' "$c" | grep -Eq '^[0-9a-f]{40}$'; then
+            if ! grep -Eq '^[0-9a-f]{40}$' <<< "$c"; then
               echo "::error::not a full commit hash: '$c' (is there a $tag tag in both repositories?)"
               exit 1
             fi

@@ -1,0 +1,78 @@
+name: lint
+
+on:
+  # Push só na main: em outra branch o pull_request já roda o mesmo workflow.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Confere as receitas, os scripts, os workflows e o script Python do repositório com as ferramentas e
+  # as configurações de referência dos guias da organização, que a ci-vhdl traz em /opt/org-guides.
+  lint:
+    name: lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/insper-riscv/ci-vhdl:latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Dockerfiles (hadolint)
+        run: |
+          git ls-files -z 'Dockerfile' '**/Dockerfile' '**/Dockerfile.*' | xargs -0 -r hadolint --config .hadolint.yaml
+
+      - name: Shell scripts (shellcheck)
+        run: |
+          git ls-files -z '*.sh' | xargs -0 -r shellcheck --rcfile /opt/org-guides/referencias/bash/.shellcheckrc
+
+      - name: Workflows (actionlint, with the shellcheck of the package for the run steps)
+        run: uvx --from actionlint-py actionlint -color
+
+      - name: YAML (yamllint)
+        # o `on:` dos workflows é uma chave, não um booleano, e os comentários longos dos workflows ficam
+        # numa linha só
+        run: |
+          git ls-files -z '*.yml' '*.yaml' | xargs -0 -r uvx yamllint --strict \
+            -d '{extends: default, rules: {document-start: disable, line-length: disable, truthy: {check-keys: false}}}'
+
+      - name: Python (ruff and pyright strict)
+        env:
+          SCRIPT: .github/actions/version-bump/check_version_bump.py
+        run: |
+          # S603 marca toda chamada de subprocess sem shell, e o script chama o git; a exceção vale só
+          # para este arquivo, como o guia permite
+          ruff check --config /opt/org-guides/referencias/python/ruff.toml \
+            --config "lint.per-file-ignores = {\"$SCRIPT\" = [\"S603\"]}" "$SCRIPT"
+          ruff format --config /opt/org-guides/referencias/python/ruff.toml --check "$SCRIPT"
+          pyright -p /opt/org-guides/referencias/python/pyrightconfig.json "$SCRIPT"
+
+  # Os guias de Dockerfile e de Markdown da organização pelo riscv-tools. O guia de Bash (shfmt e o limite
+  # de linhas) fica de fora até os scripts de scripts/ cumprirem o formato.
+  guides:
+    name: guides
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    container:
+      image: ghcr.io/insper-riscv/ci-vhdl:latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Guides (riscv-tools check-guides)
+        run: riscv-tools --root . check-guides --lang dockerfile,markdown

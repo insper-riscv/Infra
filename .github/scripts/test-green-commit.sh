@@ -151,4 +151,9 @@ printf '%s\n' "$B" > "$s/accept"
 run_case "accept: a rejected running commit is not waited for" "$s" $B WAIT_MINUTES=5 ACCEPT_COMMAND="accept-listed $s/accept"
 if [ "$(cat "$s/polls")" != 1 ]; then echo "WRONG accept: polled $(cat "$s/polls") times, wanted 1"; fail=1; fi
 
-[ "$fail" -eq 0 ] && echo "all cases passed" || { echo "FAILED"; exit 1; }
+if [ "$fail" -eq 0 ]; then
+  echo "all cases passed"
+else
+  echo "FAILED"
+  exit 1
+fi

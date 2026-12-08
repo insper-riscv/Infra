@@ -1,5 +1,2 @@
-# O DL3008 (fixar a versão de cada pacote do apt) fica ignorado: as imagens de CI ficam em :latest e se
-# atualizam sozinhas a cada reconstrução, então o apt instala a versão mais nova do Ubuntu 26.04, sem
-# versões fixadas. Ver a seção 2 do CONTRIBUTING.md.
 ignored:
   - DL3008
