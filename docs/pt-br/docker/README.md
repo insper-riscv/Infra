@@ -11,7 +11,7 @@ As imagens Docker do projeto reúnem o que o fluxo de testes RISC-V precisa. Há
 | Final | `dev_tools` | o último nível, para o Dev Container |
 | Avulsa | `ci-flutter` | o Flutter para aplicativos GTK, com `shellcheck`, `shfmt`, `hadolint` e os guias de contribuição, para o CI do PlatformApp, fora da cadeia dos níveis |
 
-Os `Dockerfile`s ficam na pasta `docker` do repositório (`base/`, `ci/` e `dev-tools/`) e um workflow por imagem base e por `ci-flutter`, mais um só (`CI images`) para as quatro montadas, as publica no GitHub Container Registry, em `ghcr.io/<organização>/`. Toda imagem é publicada para `linux/amd64` e `linux/arm64`, exceto a `ci-flutter` (só `linux/amd64`), com as mesmas versões das mesmas ferramentas; o GHDL usa o backend LLVM nas duas, então uma simulação se comporta igual num PC e num ARM como o Mac.
+Os `Dockerfile`s ficam na pasta `docker` do repositório (`base/`, `ci/` e `dev-tools/`) e um workflow por imagem base e por `ci-flutter`, mais um só (`CI images`) para as quatro montadas, publica as imagens no GitHub Container Registry, em `ghcr.io/<organização>/`. Toda imagem é publicada para `linux/amd64` e `linux/arm64`, exceto a `ci-flutter` (só `linux/amd64`), com as mesmas versões das mesmas ferramentas; o GHDL usa o backend LLVM nas duas, então uma simulação se comporta igual num PC e num ARM como o Mac.
 
 ## 1. Os níveis
 
