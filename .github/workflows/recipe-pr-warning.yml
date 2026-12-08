@@ -52,7 +52,7 @@ jobs:
               docker/base/gtkwave/*|.github/workflows/gtkwave-image.yml) echo "GTKWave image" ;;
               docker/base/sail/*|.github/workflows/sail-image.yml) echo "Sail image" ;;
               # the script that picks the latest green commit of an upstream branch
-              .github/scripts/green-commit.sh) printf '%s\n' "GCC image" "Spike image" "Sail image" "CI images" ;;
+              .github/scripts/green-commit.sh|.github/scripts/green-commit-lib.sh|.github/scripts/gcc-version-of.sh) printf '%s\n' "GCC image" "Spike image" "Sail image" "CI images" ;;
               # the reusable workflow every image is built with
               .github/workflows/build-image.yml)
                 printf '%s\n' "GHDL image" "GCC image" "Picolibc image" "Spike image" "Rust image" "Yosys image" \

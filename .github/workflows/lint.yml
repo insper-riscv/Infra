@@ -38,6 +38,11 @@ jobs:
         run: |
           git ls-files -z '*.sh' | xargs -0 -r shellcheck --rcfile /opt/org-guides/referencias/bash/.shellcheckrc
 
+      - name: Shell scripts (shfmt and 100-line limit)
+        run: |
+          git ls-files -z '*.sh' | xargs -0 -r shfmt -i 2 -ln bash -ci -bn -d
+          git ls-files -z '*.sh' | xargs -0 -r wc -l | awk '$2 != "total" && $1 > 100 { print; bad = 1 } END { exit bad }'
+
       - name: Workflows (actionlint, with the shellcheck of the package for the run steps)
         run: uvx --from actionlint-py actionlint -color
 
@@ -59,8 +64,8 @@ jobs:
           ruff format --config /opt/org-guides/referencias/python/ruff.toml --check "$SCRIPT"
           pyright -p /opt/org-guides/referencias/python/pyrightconfig.json "$SCRIPT"
 
-  # Os guias de Dockerfile e de Markdown da organização pelo riscv-tools. O guia de Bash (shfmt e o limite
-  # de linhas) fica de fora até os scripts de scripts/ cumprirem o formato.
+  # Os guias de todas as linguagens que o riscv-tools confere (Dockerfile, Markdown, Bash e as demais que o
+  # repositório tiver), pelo riscv-tools.
   guides:
     name: guides
     runs-on: ubuntu-26.04
@@ -75,4 +80,4 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Guides (riscv-tools check-guides)
-        run: riscv-tools --root . check-guides --lang dockerfile,markdown
+        run: riscv-tools --root . check-guides

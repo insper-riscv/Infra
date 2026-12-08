@@ -13,7 +13,7 @@ owner="${GITHUB_REPOSITORY_OWNER,,}"
 
 images='{}'
 for name in ci-vhdl ci-elf ci-act4 dev_tools; do
-  images=$(jq -c --arg k "$name" --arg v "ghcr.io/$owner/$name:latest" '. + {($k): $v}' <<< "$images")
+  images=$(jq -c --arg k "$name" --arg v "ghcr.io/$owner/$name:latest" '. + {($k): $v}' <<<"$images")
 done
 
 # The digest that latest has now (anonymous read of a public image); empty when it cannot be read.
@@ -29,26 +29,37 @@ resolve_digest() {
 }
 
 never_skip=false
-case "${GITHUB_EVENT_NAME:-}" in schedule|workflow_dispatch) never_skip=true ;; esac
+case "${GITHUB_EVENT_NAME:-}" in schedule | workflow_dispatch) never_skip=true ;; esac
 [ "${RUNNER_DEBUG:-0}" = 1 ] && never_skip=true
 
 gates='{}'
 while IFS='|' read -r gate image tokens; do
-  gate="${gate//[[:space:]]/}"; image="${image//[[:space:]]/}"
+  gate="${gate//[[:space:]]/}"
+  image="${image//[[:space:]]/}"
   [ -n "$gate" ] || continue
-  ref=$(jq -r --arg i "$image" '.[$i] // empty' <<< "$images")
-  [ -n "$ref" ] || { echo "::error::gate $gate: image '$image' is not one of the CI images"; exit 1; }
+  ref=$(jq -r --arg i "$image" '.[$i] // empty' <<<"$images")
+  [ -n "$ref" ] || {
+    echo "::error::gate $gate: image '$image' is not one of the CI images"; exit 1
+  }
   digest=$(resolve_digest "$image" || true)
-  specs=(); includes=0
+  specs=()
+  includes=0
   for token in $tokens; do
     case "$token" in
       '!'*) specs+=(":(exclude,glob)${token#!}") ;;
-      *)    specs+=("$token"); includes=$((includes + 1)) ;;
+      *)
+        specs+=("$token")
+        includes=$((includes + 1))
+        ;;
     esac
   done
   [ "$includes" -gt 0 ] || specs=(. "${specs[@]}")
   # the index entries: "mode object stage<TAB>path"; a submodule is mode 160000 and its commit
-  key=$({ echo "gate=$gate"; echo "image=$ref@${digest:-unresolved}"; git ls-files -s -- "${specs[@]}"; } | sha256sum | cut -c1-40)
+  key=$({
+    echo "gate=$gate"
+    echo "image=$ref@${digest:-unresolved}"
+    git ls-files -s -- "${specs[@]}"
+  } | sha256sum | cut -c1-40)
   artifact="ci-pass-$gate-$key"
   skip=false
   if [ "$never_skip" = false ] && [ -n "$digest" ]; then
@@ -63,8 +74,8 @@ while IFS='|' read -r gate image tokens; do
   fi
   echo "gate $gate: image ${digest:-unresolved} key $key skip=$skip"
   gates=$(jq -c --arg g "$gate" --arg k "$key" --arg a "$artifact" --arg s "$skip" \
-    '. + {($g): {key: $k, artifact: $a, skip: $s}}' <<< "$gates")
-done <<< "$GATES"
+    '. + {($g): {key: $k, artifact: $a, skip: $s}}' <<<"$gates")
+done <<<"$GATES"
 
-echo "images=$images" >> "$GITHUB_OUTPUT"
-echo "gates=$gates" >> "$GITHUB_OUTPUT"
+echo "images=$images" >>"$GITHUB_OUTPUT"
+echo "gates=$gates" >>"$GITHUB_OUTPUT"
