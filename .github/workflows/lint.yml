@@ -18,7 +18,7 @@ jobs:
   # Confere as receitas, os scripts, os workflows e o script Python do repositório com as ferramentas e
   # as configurações de referência dos guias da organização, que a ci-vhdl traz em /opt/org-guides.
   lint:
-    name: lint
+    name: "CI: Lint"
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     container:
@@ -66,7 +66,7 @@ jobs:
   # Os guias de todas as linguagens que o riscv-tools confere (Dockerfile, Markdown, Bash e as demais que o
   # repositório tiver), pelo riscv-tools.
   guides:
-    name: guides
+    name: "Repository: Guides"
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     container:

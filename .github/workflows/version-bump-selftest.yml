@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   selftest:
-    name: selftest (${{ matrix.uv }})
+    name: "Repository: Version-Bump-Selftest (${{ matrix.uv }})"
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     strategy:
