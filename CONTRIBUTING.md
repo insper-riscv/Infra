@@ -41,6 +41,8 @@ riscv-tools --root . check-guides                                  # Guias da or
 
 O job `tree`, de um workflow à parte, confere a árvore do repositório com `riscv-tools check-tree`.
 
+O workflow `lint` tem os jobs `lint` e `guides`, que conferem os Dockerfiles, os scripts, os workflows e o script Python com as ferramentas dos guias da organização, e os Dockerfiles e o Markdown com `riscv-tools check-guides`.
+
 Ao adicionar, renomear ou remover qualquer arquivo versionado, atualize imediatamente:
 - `.github/workflows/`
 - `docs/`
