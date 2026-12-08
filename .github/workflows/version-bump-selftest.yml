@@ -54,4 +54,5 @@ jobs:
           base: origin/${{ github.base_ref || 'main' }}
 
       - name: Confirm which uv ran
-        run: echo "uv in PATH after the action: $(command -v uv || echo none)"
+        run: |
+          echo "uv in PATH after the action: $(command -v uv || echo none)"
