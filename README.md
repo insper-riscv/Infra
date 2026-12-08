@@ -58,7 +58,7 @@ Regras do `ci-plan`:
 - O job que passa envia um artefato com o nome `artifact`; sem ele nada é reaproveitado.
 - Nada é pulado em run agendado, manual ou com debug logging, quando o digest não pode ser lido anonimamente ou quando o artefato veio de um fork.
 
-O `version-bump` não exige a versão quando a base não tem `pyproject.toml` ou quando só mudam ponteiros de submódulo e caminhos isentos, que por padrão são `docs/**`, `**/*.md`, `LICENSE`, `AUTHORS*`, `CITATION.cff`, `codeclone.baseline.json` e `.github/**`.
+O `version-bump` não exige a versão quando a base não tem `pyproject.toml` ou quando só mudam ponteiros de submódulo e caminhos isentos, que por padrão são `docs/**`, `**/*.md`, `LICENSE`, `AUTHORS*`, `CITATION.cff`, `codeclone.baseline.json` e `.github/**`. O workflow `version-bump-selftest.yml` roda a ação desta branch num runner hospedado, com o `uv` do runner e sem ele, antes de qualquer mudança chegar aos repositórios que a usam como check obrigatório.
 
 O workflow `tools-watch.yml` dispara a reconstrução das imagens quando o Tools publica uma versão nova, e os repositórios passam a usar a imagem nova sem nenhuma edição. Ele não dispara enquanto um `CI images` está na fila ou rodando, nem por três horas depois de uma execução que falhou. O build das imagens resolve nomes primeiro pelos DNS do runner e depois por 1.1.1.1 e 8.8.8.8; a variável `BUILD_DNS`, uma lista TOML como `["1.1.1.1"]`, substitui essa lista. Os repositórios chamam as ações por `insper-riscv/Infra/.github/actions/<ação>@main`.
 
