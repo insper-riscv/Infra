@@ -145,7 +145,7 @@ Um IDCODE sem cabo imprime nada, e o job deve falhar nesse caso em vez de progra
 
 ### 4.3. Trava por placa
 
-Cada placa tem um arquivo de trava próprio, e todo uso da placa o toma durante a sessão inteira: o job de CI, um agente e quem roda à mão. O arquivo é o que o `riscv-tools board lock` toma, de nome `<placa sem hífen>-<host>.lock` em `/tmp` (por exemplo `de2115-<host>.lock`), em que `<host>` é o rótulo da máquina no `boards.yaml` do `riscv-tools`, por padrão o hostname curto. O `lock_dir` desse arquivo muda a pasta, e todo usuário da máquina precisa usar o mesmo valor.
+Cada placa tem um arquivo de trava próprio, e todo uso da placa o toma durante a sessão inteira: o job de CI, um agente e quem roda à mão. O arquivo é o que o `riscv-tools board lock` toma, de nome `<placa sem hífen>-<host>.lock` em `/tmp` (por exemplo `de2115-<host>.lock`), em que `<host>` é o rótulo da máquina no `boards.yaml` do `riscv-tools`, por padrão o hostname curto. Uma máquina com duas placas do mesmo tipo listadas no `boards.yaml` usa `<id>.lock`, com o `id` de cada placa, e o campo `lock_file` de uma placa fixa o caminho dela. O `lock_dir` desse arquivo muda a pasta, e todo usuário da máquina precisa usar o mesmo valor.
 
 Dois jobs em placas diferentes da mesma máquina rodam juntos, e na mesma placa rodam em fila, qualquer que seja o número de runners dela. Quem não usa o `riscv-tools` toma a mesma trava com um `flock` comum no mesmo arquivo:
 
