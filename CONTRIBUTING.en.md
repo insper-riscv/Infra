@@ -11,9 +11,9 @@ The rules of each language are those of the guides in the [`insper-riscv/.github
 | Language | Where it appears here | Guide |
 | :--- | :--- | :--- |
 | Dockerfile | `docker/` | [dockerfile.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/dockerfile.md) |
-| Bash | `.github/scripts/`, `scripts/` and the `RUN` steps of the recipes | [bash.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/bash.md) |
+| Bash | `.github/scripts/`, `.github/actions/ci-plan/`, `scripts/` and the `RUN` steps of the recipes | [bash.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/bash.md) |
 | Markdown | `README`, `CONTRIBUTING`, `AUTHORS` and `docs/` | [markdown.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/markdown.md) |
-| Python | `.github/scripts/check_version_bump.py` | [python.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/python.md) |
+| Python | `.github/actions/version-bump/check_version_bump.py` and `tests/` | [python.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/python.md) |
 
 The common rules of the organization (language, suppressions, secrets and verification) are in the [index of the guides](https://github.com/insper-riscv/.github/blob/main/contributing/README.md) and apply here too.
 

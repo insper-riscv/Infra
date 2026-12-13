@@ -35,7 +35,7 @@ Toda imagem é publicada em `ghcr.io/insper-riscv` para `linux/amd64` e `linux/a
 | Caminho | Conteúdo |
 | :--- | :--- |
 | `docker/` | a receita (`Dockerfile`) de cada imagem, em `base/` para as ferramentas, `ci/` para os níveis e `dev-tools/` |
-| `.github/workflows/` | um workflow por imagem base e o `Flutter image`, o `CI images` para os quatro níveis (`ci-vhdl`, `ci-elf`, `ci-act4` e `dev_tools`), o build compartilhado, o `Tools watch`, o aviso de receitas alteradas, a conferência da árvore e a limpeza de versões antigas |
+| `.github/workflows/` | um workflow por imagem base e o `Flutter image`, o `CI images` para os quatro níveis (`ci-vhdl`, `ci-elf`, `ci-act4` e `dev_tools`), o build compartilhado, o `Tools watch` e o `Org guides watch`, o aviso de receitas alteradas, o `lint`, a conferência da árvore, o autoteste da ação `version-bump` e a limpeza de versões antigas |
 | `.github/scripts/` | a escolha do commit mais recente do upstream cujo CI passou e a da versão do Sail, cada uma com o seu autoteste (`test-green-commit.sh` e `test-sail-version.sh`), as versões mais recentes do Rust e a tag da `base-rust`, os nomes de versão e o resumo dos runs |
 | `scripts/` | a lista de variantes do GCC, o build das bibliotecas C++ e a limpeza de versões antigas dos pacotes |
 | `tests/` | os testes da ação `version-bump` |

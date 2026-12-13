@@ -1,7 +1,7 @@
 # GHDL com o backend LLVM, construído a partir do código-fonte, sozinho. A mesma receita constrói
 # linux/amd64 e linux/arm64 (o backend mcode das imagens ghdl/ghdl é só x86), então a imagem completa
 # roda o mesmo GHDL em qualquer máquina. A imagem publicada contém só o diretório de instalação, e a
-# imagem completa (Dockerfile) o copia dali.
+# imagem completa (docker/ci/vhdl/Dockerfile) o copia dali.
 #
 # O commit do ghdl/ghdl a construir não tem valor padrão (o workflow usa o da release 6.x.y mais recente):
 #

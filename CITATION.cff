@@ -4,8 +4,9 @@ type: software
 title: "Infra: imagens de toolchain do Capstone RISC-V"
 abstract: >-
   Imagens de contêiner reproduzíveis com a toolchain do projeto (GCC RISC-V
-  com picolibc, Spike, GHDL, GTKWave, Yosys, uv), usadas pela integração
-  contínua dos demais repositórios. Desenvolvido no Capstone do Insper,
+  com picolibc, Spike, Sail, GHDL, GTKWave, Yosys, Yices, Bitwuzla, Rust, uv
+  e, para o PlatformApp, Flutter), usadas pela integração contínua dos demais
+  repositórios. Desenvolvido no Capstone do Insper,
   financiado pelo CTI Renato Archer.
 authors:
   - family-names: Hix

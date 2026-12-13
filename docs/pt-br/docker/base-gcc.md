@@ -97,7 +97,7 @@ Os demais adaptadores que essas bibliotecas permitem também entram, e `openocd 
 | Receita | `docker/base/gcc/Dockerfile` |
 | Workflow | `GCC image` |
 | Tags | `<commit do GCC>` e `latest` |
-| Rótulos | `riscv-gnu-toolchain.commit`, `riscv-gnu-toolchain.variants` (o número de variantes de biblioteca), `riscv-gnu-toolchain.gdb` (a versão do GDB), `gdb.python`, `gdb.uv` e `gdb.guile` (as versões do Python, do `uv` e do Guile embutidos no GDB), `openocd.commit` e `openocd.version`, além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
+| Rótulos | `riscv-gnu-toolchain.commit`, `riscv-gnu-toolchain.variants` (o número de variantes de biblioteca), `riscv-gnu-toolchain.gdb` (vazio nas imagens que o workflow publica, então a versão do GDB se lê no `.tag` da seção 1), `gdb.python`, `gdb.uv` e `gdb.guile` (as versões do Python, do `uv` e do Guile embutidos no GDB), `openocd.commit` e `openocd.version`, além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
 | Agenda | todo dia, 03:00 UTC |
 | Plataformas | `linux/amd64` e `linux/arm64` |
 

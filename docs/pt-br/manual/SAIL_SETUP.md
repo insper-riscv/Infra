@@ -1,6 +1,6 @@
 # Instalando o Sail
 
-O modelo Sail RISC-V (`sail_riscv_sim`), do tarball da release `0.N` estável mais recente do `riscv/sail-riscv`, instalado em `/opt/riscv-foundation/sail`. As pré-releases semanais do repositório não são releases estáveis e não entram. A instalação gera:
+O modelo Sail RISC-V (`sail_riscv_sim`), do tarball da release `0.N` ou `0.N.P` estável mais recente do `riscv/sail-riscv`, instalado em `/opt/riscv-foundation/sail`. As pré-releases semanais do repositório não são releases estáveis e não entram. A instalação gera:
 
 | Componente | Papel |
 | :--- | :--- |
@@ -44,7 +44,7 @@ Rode o script como root (por exemplo com `sudo -i`): ele escreve em `/opt` e, on
 set -euo pipefail
 PREFIX=/opt/riscv-foundation/sail
 VERSION=$(git ls-remote --tags --refs https://github.com/riscv/sail-riscv | sed 's|.*refs/tags/||' \
-          | grep -E '^0\.[0-9]+$' | sort -V | tail -n 1)
+          | grep -E '^0\.[0-9]+(\.[0-9]+)?$' | sort -V | tail -n 1)
 
 if [ "$(cat "$PREFIX/.tag" 2>/dev/null)" = "$VERSION" ]; then
   echo "O Sail já está em $VERSION, nada a fazer"

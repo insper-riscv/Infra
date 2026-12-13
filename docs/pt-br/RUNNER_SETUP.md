@@ -145,7 +145,7 @@ Um IDCODE sem cabo imprime nada, e o job deve falhar nesse caso em vez de progra
 
 ### 4.3. Trava por placa
 
-Cada placa tem um arquivo de trava próprio, e todo uso da placa o toma durante a sessão inteira: o job de CI, um agente e quem roda à mão. O arquivo é o que o `riscv-tools board lock` toma, de nome `<placa sem hífen>-<host>.lock` em `/tmp` (por exemplo `de2115-<host>.lock`), em que `<host>` é o rótulo da máquina no `boards.yaml` do `riscv-tools`, por padrão o hostname curto. O `lock_dir` desse arquivo muda a pasta, e todo usuário da máquina precisa usar o mesmo valor.
+Cada placa tem um arquivo de trava próprio, e todo uso da placa o toma durante a sessão inteira: o job de CI, um agente e quem roda à mão. O arquivo é o que o `riscv-tools board lock` toma, de nome `<placa sem hífen>-<host>.lock` em `/tmp` (por exemplo `de2115-<host>.lock`), em que `<host>` é o rótulo da máquina no `boards.yaml` do `riscv-tools`, por padrão o hostname curto. Uma máquina com duas placas do mesmo tipo listadas no `boards.yaml` usa `<id>.lock`, com o `id` de cada placa, e o campo `lock_file` de uma placa fixa o caminho dela. O `lock_dir` desse arquivo muda a pasta, e todo usuário da máquina precisa usar o mesmo valor.
 
 Dois jobs em placas diferentes da mesma máquina rodam juntos, e na mesma placa rodam em fila, qualquer que seja o número de runners dela. Quem não usa o `riscv-tools` toma a mesma trava com um `flock` comum no mesmo arquivo:
 
@@ -324,7 +324,7 @@ Na Infra, as imagens são construídas em runners hospedados (`ubuntu-26.04` e `
 ## 11. Segurança
 
 - O *runner group* `Workstation` fica restrito a **Selected repositories**, nunca "All repositories" (seção 5.1).
-- Os repositórios da org são públicos. Em **Settings → Actions → General** de cada repositório, **Fork pull request workflows** exige **Require approval for all external contributors** antes de qualquer runner self-hosted rodar um PR de fora.
+- Em **Settings → Actions → General** de cada repositório público da org, **Fork pull request workflows** exige **Require approval for all external contributors** antes de qualquer runner self-hosted rodar um PR de fora.
 - Em **Org Settings → Actions → General → Runners**, **Repository self-hosted runners** fica em **Selected repositories** sem nenhum repositório marcado, para nenhum repositório registrar um runner próprio fora do grupo.
 - O `_work` de um runner persistente não é limpo entre jobs. O workflow que usa o runner deve limpar o que cria.
 - O grupo `docker` do usuário `runner` equivale a root na máquina (seção 3), e por isso só repositórios de confiança entram no grupo.

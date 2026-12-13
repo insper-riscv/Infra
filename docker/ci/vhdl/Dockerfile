@@ -8,7 +8,7 @@
 #     --build-arg UV_VERSION=<0.x.y> .
 
 ARG BASE_IMAGE=ubuntu:26.04
-# Python e cocotb andam juntos (o cocotb fixa a versão do Python); click é o que o sby importa (o workflow CI images passa o 8.x mais recente do PyPI).
+# Python e cocotb andam juntos (o cocotb fixa a versão do Python); click é o que o sby importa (o workflow CI images passa as versões fixadas aqui).
 ARG PYTHON_VERSION=3.14
 ARG COCOTB_VERSION=2.1.0
 ARG CLICK_VERSION=8.5.1

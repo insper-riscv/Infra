@@ -145,7 +145,7 @@ An IDCODE with no cable prints nothing, and the job must fail in that case inste
 
 ### 4.3. Lock per board
 
-Each board has a lock file of its own, and every use of the board takes it for the whole session: the CI job, an agent and whoever runs by hand. The file is the one `riscv-tools board lock` takes, named `<board without hyphen>-<host>.lock` in `/tmp` (for example `de2115-<host>.lock`), where `<host>` is the label of the machine in the `boards.yaml` of `riscv-tools`, by default the short hostname. The `lock_dir` of that file changes the folder, and every user of the machine must use the same value.
+Each board has a lock file of its own, and every use of the board takes it for the whole session: the CI job, an agent and whoever runs by hand. The file is the one `riscv-tools board lock` takes, named `<board without hyphen>-<host>.lock` in `/tmp` (for example `de2115-<host>.lock`), where `<host>` is the label of the machine in the `boards.yaml` of `riscv-tools`, by default the short hostname. A machine with two boards of the same kind listed in `boards.yaml` uses `<id>.lock`, with the `id` of each board, and the `lock_file` field of a board sets its path. The `lock_dir` of that file changes the folder, and every user of the machine must use the same value.
 
 Two jobs on different boards of the same machine run together, and on the same board they run in a queue, whatever the number of runners it has. Whoever does not use `riscv-tools` takes the same lock with a plain `flock` on the same file:
 
@@ -324,7 +324,7 @@ In Infra, the images are built on hosted runners (`ubuntu-26.04` and `ubuntu-26.
 ## 11. Security
 
 - The `Workstation` *runner group* stays restricted to **Selected repositories**, never "All repositories" (section 5.1).
-- The repos of the org are public. In **Settings → Actions → General** of each repo, **Fork pull request workflows** requires **Require approval for all external contributors** before any self-hosted runner runs an outside PR.
+- In **Settings → Actions → General** of each public repo of the org, **Fork pull request workflows** requires **Require approval for all external contributors** before any self-hosted runner runs an outside PR.
 - In **Org Settings → Actions → General → Runners**, **Repository self-hosted runners** stays on **Selected repositories** with no repository checked, so no repository registers a runner of its own outside the group.
 - The `_work` of a persistent runner is not cleaned between jobs. The workflow that uses the runner must clean what it creates.
 - The `docker` group of the `runner` user is equivalent to root on the machine (section 3), so only trusted repositories join the group.

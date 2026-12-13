@@ -1,6 +1,6 @@
 # Spike com o módulo de depuração movido do endereço 0 (docs/pt-br/manual/SPIKE_SETUP.md,
 # seções 1 a 3), sozinho. A imagem publicada contém só o diretório de instalação, e a imagem
-# completa (Dockerfile) o copia dali.
+# completa (docker/ci/elf/Dockerfile) o copia dali.
 #
 # O commit do riscv-software-src/riscv-isa-sim a construir não tem valor padrão:
 #

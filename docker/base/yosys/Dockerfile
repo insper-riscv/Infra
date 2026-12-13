@@ -1,6 +1,6 @@
 # Yosys e SBY construídos a partir do código-fonte, sozinhos: as ferramentas formais que provam
 # propriedades do netlist Verilog que o GHDL sintetiza do VHDL. A imagem publicada contém só o diretório
-# de instalação, e a imagem completa (Dockerfile) o copia dali.
+# de instalação, e a imagem completa (docker/ci/vhdl/Dockerfile) o copia dali.
 #
 # Os dois repositórios são lançados em passo (Yosys v0.N e sby v0.N), então a imagem tem um de cada
 # com a mesma versão. Os commits a construir não têm valor padrão:
