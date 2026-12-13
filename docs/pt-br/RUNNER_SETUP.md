@@ -324,7 +324,7 @@ Na Infra, as imagens são construídas em runners hospedados (`ubuntu-26.04` e `
 ## 11. Segurança
 
 - O *runner group* `Workstation` fica restrito a **Selected repositories**, nunca "All repositories" (seção 5.1).
-- Os repositórios da org são públicos. Em **Settings → Actions → General** de cada repositório, **Fork pull request workflows** exige **Require approval for all external contributors** antes de qualquer runner self-hosted rodar um PR de fora.
+- Em **Settings → Actions → General** de cada repositório público da org, **Fork pull request workflows** exige **Require approval for all external contributors** antes de qualquer runner self-hosted rodar um PR de fora.
 - Em **Org Settings → Actions → General → Runners**, **Repository self-hosted runners** fica em **Selected repositories** sem nenhum repositório marcado, para nenhum repositório registrar um runner próprio fora do grupo.
 - O `_work` de um runner persistente não é limpo entre jobs. O workflow que usa o runner deve limpar o que cria.
 - O grupo `docker` do usuário `runner` equivale a root na máquina (seção 3), e por isso só repositórios de confiança entram no grupo.
