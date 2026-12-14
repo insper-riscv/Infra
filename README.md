@@ -2,71 +2,72 @@
 
 🌐 [Português](README.md) · [English](README.en.md)
 
-A infraestrutura do projeto RV32: as imagens Docker com as ferramentas dos testes, os guias passo a passo para instalar essas ferramentas à mão e o guia para configurar uma workstation, com ou sem placa FPGA, como runners self-hosted do GitHub Actions. Os guias cobrem distros Debian-like (`apt`) e RHEL-like (`dnf`/`yum`).
+A infraestrutura do projeto RV32: as imagens Docker com as ferramentas de teste e os guias para montar uma máquina com elas.
 
-## 1. Qual guia seguir
+## 1. O que há aqui
+
+### 1.1. Imagens para usar
+
+| Imagem | Para que serve |
+| :--- | :--- |
+| `ci-vhdl` | Testes VHDL, com GHDL, Yosys, solvers, cocotb e verificadores de código |
+| `ci-elf` | A anterior mais GCC RISC-V, Spike, `clang` e Rust, para gerar e rodar ELFs |
+| `ci-act4` | A anterior mais o Sail, para a certificação ACT4 |
+| `dev_tools` | A anterior mais o GTKWave, para o Dev Container |
+| `ci-flutter` | Flutter para o CI do PlatformApp, separada das outras |
+
+### 1.2. Imagens de base
+
+| Imagens | Para que servem |
+| :--- | :--- |
+| `base-ghdl`, `base-yosys` | Simulador VHDL e ferramentas de síntese e prova formal |
+| `base-yices`, `base-bitwuzla` | Solvers usados nas provas formais |
+| `base-gcc`, `base-picolibc`, `base-rust` | Compiladores e biblioteca C para RISC-V |
+| `base-spike`, `base-sail` | Modelos de referência do RISC-V |
+| `base-gtkwave` | Visualizador de formas de onda |
+
+As imagens são publicadas em `ghcr.io/insper-riscv` para `linux/amd64` e `linux/arm64`. A `ci-flutter` sai só para `linux/amd64`.
+
+### 1.3. Guias e automação
+
+| Item | O que traz |
+| :--- | :--- |
+| [Instalação manual](docs/pt-br/manual/README.md) | Passo a passo de cada ferramenta, para distros com `apt` ou `dnf` |
+| [Quartus Prime Lite](docs/pt-br/QUARTUS_INSTALL.md) | Instalação numa workstation com placa FPGA |
+| [Runners self-hosted](docs/pt-br/RUNNER_SETUP.md) | Configuração de uma workstation para o GitHub Actions |
+| [Ações e workflows](docs/pt-br/REPOSITORY.md) | Ações compostas e workflows que constroem as imagens |
+
+## 2. Como usar e testar
+
+Para abrir uma imagem com o diretório atual montado:
+
+```bash
+docker run --rm -it -v "$PWD:/workspace" ghcr.io/insper-riscv/ci-vhdl:latest
+```
+
+Para testar este repositório, rode na raiz dele, dentro dessa imagem:
+
+```bash
+git config --global --add safe.directory /workspace
+uv sync --frozen
+riscv-tools --root . check-tree --kind infra
+PATH="$PWD/.venv/bin:$PATH" riscv-tools --root . check-guides
+uv run --frozen pytest tests
+```
+
+## 3. Por onde começar
 
 | Quero | Leia |
 | :--- | :--- |
-| Usar as ferramentas sem instalá-las, no CI ou num Dev Container | [Imagens Docker](docs/pt-br/docker/README.md) |
-| Instalar as ferramentas direto numa máquina | [Instalação manual](docs/pt-br/manual/README.md) |
-| Instalar o Quartus Prime Lite numa workstation | [QUARTUS_INSTALL.md](docs/pt-br/QUARTUS_INSTALL.md) |
-| Configurar uma workstation como runners self-hosted (formal, build, certificação, testes simulados e placas FPGA) | [RUNNER_SETUP.md](docs/pt-br/RUNNER_SETUP.md) |
+| Usar as ferramentas sem instalar nada | [Imagens Docker](docs/pt-br/docker/README.md) |
+| Instalar as ferramentas na minha máquina | [Instalação manual](docs/pt-br/manual/README.md) |
+| Transformar uma workstation em runner | [Runners self-hosted](docs/pt-br/RUNNER_SETUP.md) |
+| Contribuir com este repositório | [Guia de contribuição](CONTRIBUTING.md) |
+| Ver todos os documentos | [Índice da documentação](docs/pt-br/README.md) |
 
-Uma workstation com placa segue o [QUARTUS_INSTALL.md](docs/pt-br/QUARTUS_INSTALL.md) e depois o [RUNNER_SETUP.md](docs/pt-br/RUNNER_SETUP.md), que precisa de Docker porque os jobs rodam nas imagens de CI. Uma workstation sem placa vai direto ao [RUNNER_SETUP.md](docs/pt-br/RUNNER_SETUP.md).
+## 4. Licença
 
-## 2. As imagens
-
-As imagens são de quatro tipos, descritos na [visão geral das imagens](docs/pt-br/docker/README.md), que também tem o arquivo de cada uma.
-
-| Imagem | Contém |
-| :--- | :--- |
-| `base-*` | uma ferramenta cada: GHDL, Yosys com SBY, Yices, Bitwuzla, GCC RISC-V, picolibc, Spike, Rust, Sail e GTKWave |
-| `ci-vhdl` | GHDL, Yosys com SBY, os solvers Yices e Bitwuzla, `uv`, Python, cocotb, ferramentas de análise estática, `shellcheck`, `shfmt`, `hadolint`, os guias de contribuição da organização e `riscv-tools`, para os testes VHDL |
-| `ci-elf` | a anterior mais o GCC RISC-V com picolibc, o Spike, o `clang` com a `libclang`, o `clang-format`, o `clang-tidy` e o Rust (da `base-rust`), para gerar ELFs (compilar assembly e C) e rodá-los no Spike |
-| `ci-act4` | a anterior mais o Sail e as dependências do ACT4, para a certificação ACT4 |
-| `dev_tools` | a anterior mais o GTKWave e o usuário `dev`, para o Dev Container |
-| `ci-flutter` | o Flutter estável, o que constrói um aplicativo GTK, `shellcheck`, `shfmt`, `hadolint` e os guias de contribuição, para o CI do PlatformApp (fora da cadeia acima, só `linux/amd64`) |
-
-Toda imagem é publicada em `ghcr.io/insper-riscv` para `linux/amd64` e `linux/arm64`, salvo a `ci-flutter`, e um workflow diário de cada imagem base procura uma versão nova da ferramenta dela.
-
-## 3. O repositório
-
-| Caminho | Conteúdo |
-| :--- | :--- |
-| `docker/` | a receita (`Dockerfile`) de cada imagem, em `base/` para as ferramentas, `ci/` para os níveis e `dev-tools/` |
-| `.github/workflows/` | um workflow por imagem base e o `Flutter image`, o `CI images` para os quatro níveis (`ci-vhdl`, `ci-elf`, `ci-act4` e `dev_tools`), o build compartilhado, o `Tools watch` e o `Org guides watch`, o aviso de receitas alteradas, o `lint`, a conferência da árvore, o autoteste da ação `version-bump` e a limpeza de versões antigas |
-| `.github/scripts/` | a escolha do commit mais recente do upstream cujo CI passou e a da versão do Sail, cada uma com o seu autoteste (`test-green-commit.sh` e `test-sail-version.sh`), as versões mais recentes do Rust e a tag da `base-rust`, os nomes de versão e o resumo dos runs |
-| `scripts/` | a lista de variantes do GCC, o build das bibliotecas C++ e a limpeza de versões antigas dos pacotes |
-| `tests/` | os testes da ação `version-bump` |
-| `pyproject.toml` e `uv.lock` | o ambiente dos testes e das ferramentas de Python dos guias (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` e `ruff`) |
-| `docs/` | os guias, em `en/` e `pt-br/` |
-
-## 4. Ações compostas e workflows de CI dos repositórios
-
-Os repositórios do projeto reutilizam três ações compostas deste repositório, em `.github/actions/`.
-
-| Ação | O que faz | Entradas | Saídas |
-| :--- | :--- | :--- | :--- |
-| `ci-plan` | Resolve as imagens de CI (sempre a tag `latest`) e diz, para cada trabalho caro que o chamador declara, se o resultado de uma execução anterior pode ser reaproveitado | `gates`, uma linha `nome\|imagem\|caminhos` por trabalho, e `token` | `images` e `gates`, em JSON, com `key`, `artifact` e `skip` por trabalho |
-| `host-dns` | Descobre os DNS do runner e devolve a lista TOML que o build das imagens usa na seção `[dns]` do BuildKit, sem os de loopback e com 1.1.1.1 e 8.8.8.8 no fim | nenhuma | `nameservers` |
-| `version-bump` | Falha o pull request que muda o repositório sem subir a versão do `pyproject.toml` e do `uv.lock`, lendo o repositório com a biblioteca `dulwich` pelo `uv run --script` (a ação instala o `uv` quando falta) | `base`, a ref já buscada (`origin/main`), e `exempt`, globs de caminhos isentos | nenhuma |
-
-Regras do `ci-plan`:
-
-- A imagem de um trabalho é `ci-vhdl`, `ci-elf`, `ci-act4` ou `dev_tools`. A chave junta o digest atual da `latest` dela com os arquivos dos caminhos (`!` exclui; sem caminho incluído, a árvore inteira).
-- O job que passa envia um artefato com o nome `artifact`; sem ele nada é reaproveitado.
-- Nada é pulado em run agendado, manual ou com debug logging, quando o digest não pode ser lido anonimamente ou quando o artefato veio de um fork.
-
-O `version-bump` não exige a versão quando a base não tem `pyproject.toml` ou quando só mudam ponteiros de submódulo e caminhos isentos, que por padrão são `docs/**`, `**/*.md`, `LICENSE`, `AUTHORS*`, `CITATION.cff`, `codeclone.baseline.json` e `.github/**`. O workflow `version-bump-selftest.yml` roda a ação desta branch num runner hospedado, com o `uv` do runner e sem ele, antes de qualquer mudança chegar aos repositórios que a usam como check obrigatório.
-
-O workflow `tools-watch.yml` dispara a reconstrução das imagens quando o Tools publica uma versão nova, e os repositórios passam a usar a imagem nova sem nenhuma edição. Ele não dispara enquanto um `CI images` está na fila ou rodando, nem por três horas depois de uma execução que falhou. O build das imagens resolve nomes primeiro pelos DNS do runner e depois por 1.1.1.1 e 8.8.8.8; a variável `BUILD_DNS`, uma lista TOML como `["1.1.1.1"]`, substitui essa lista. Os repositórios chamam as ações por `insper-riscv/Infra/.github/actions/<ação>@main`.
-
-## 5. Contribuindo
-
-- [CONTRIBUTING.md](CONTRIBUTING.md): as regras de contribuição e a verificação antes de abrir um Pull Request.
-- [AUTHORS.md](AUTHORS.md): os autores com commits no repositório.
-- [CITATION.cff](CITATION.cff): os metadados para citar o software.
+Os autores estão em [AUTHORS.md](AUTHORS.md) e os metadados de citação em [CITATION.cff](CITATION.cff).
 
 ---
 
