@@ -1,24 +1,21 @@
 # ci-act4
 
-`ghcr.io/<organization>/ci-act4` is level 3 of the CI images, with what the certification needs, that is the ACT4 suite (riscv-arch-test, the Architectural Certification Tests). It is [`ci-elf`](ci-elf.md), whose RISC-V GCC builds the ELFs, plus Sail ([`base-sail`](base-sail.md)), Ruby, Bundler and the dependencies of one ACT4 commit. [`dev_tools`](dev-tools.md) is built on it. The overview of the images is in [README.md](README.md).
+`ghcr.io/<organization>/ci-act4` is level 3 of the CI images, with what the certification needs, that is the ACT4 suite (riscv-arch-test, the Architectural Certification Tests). It is [`ci-elf`](ci-elf.md), whose RISC-V GCC builds the ELFs, plus Sail ([`base-sail`](base-sail.md)) and the dependencies of one ACT4 commit. [`dev_tools`](dev-tools.md) is built on it. The overview of the images is in [README.md](README.md).
 
 ## 1. What it adds to ci-elf
 
 | Item | Detail | Version |
 | :--- | :--- | :--- |
 | Sail | `sail_riscv_sim`, in `/opt/riscv-foundation/sail`, from `base-sail` | the one in `base-sail` |
-| Ruby and Bundler | ACT4 reads its configuration through the UDB gems | Ruby 3.3 from Ubuntu, Bundler 4.0.23 |
-| Ruby gems of ACT4 (the UDB gems and their dependencies) | installed in `/opt/act-bundle` | the ones the commit in the label `act4.commit` records |
-| Python packages of ACT4 | in the `uv` cache `/opt/act-uv-cache` | the ones that commit records |
-| helper programs and the Z3 library that the UDB gems download | in `/opt/act-cache` | the ones the gems ask for |
-| ACT4 (the tests and the framework) | the checkout of the commit in the label `act4.commit`, offline, in `/opt/riscv-foundation/act4/riscv-arch-test` | the same commit as the gems and packages above |
+| Python packages of ACT4, among them the UDB (`riscv-udb`), with which ACT4 reads the DUT configuration, and the Z3 library | in the `uv` cache `/opt/act-uv-cache` | the ones the commit in the label `act4.commit` records |
+| ACT4 (the tests and the framework) | the checkout of the commit in the label `act4.commit`, offline, in `/opt/riscv-foundation/act4/riscv-arch-test` | the same commit as the packages above |
 | `/opt/riscv-foundation/act4/.tag` | two lines. The first is the ACT4 commit, and the second is the release the commit is on top of, the number of commits after it, the date of the commit and the short commit (`4.1.0+596 2026-11-04 (1e712a7)`). The release is the first version of the `CHANGELOG.md` of that commit, and the workflow passes the whole version to the build; a build without it writes only the release | the commit in the label `act4.commit` |
 
-The three cache directories and the ACT4 checkout can be written by any user of the container, because the suite writes its `work/` directory inside the checkout.
+The `uv` cache and the ACT4 checkout can be written by any user of the container, because the suite writes its `work/` directory inside the checkout.
 
 ## 2. Running the ACT4 suite
 
-The ACT4 checkout is already in the image, at the same commit as the gems. Run the container with it as the working directory and mount the DUT directory:
+The ACT4 checkout is already in the image, at the same commit as the Python packages. Run the container with it as the working directory and mount the DUT directory:
 
 ```bash
 docker run --rm -it --user "$(id -u):$(id -g)" -e HOME=/tmp -e UV_LINK_MODE=copy \
@@ -75,9 +72,8 @@ docker build -f docker/ci/act4/Dockerfile -t ci-act4 \
 | `SAIL_IMAGE` | `base-sail:latest` | where Sail comes from |
 | `ACT4_COMMIT` | none | the `riscv/riscv-arch-test` commit whose dependencies go in |
 | `ACT4_VERSION` | empty | version written in the second line of the `.tag`; empty, the release in the `CHANGELOG.md` of the commit |
-| `BUNDLER_VERSION` | `4.0.23` | the Bundler the `Gemfile.lock` of ACT4 records |
 
-The build ends by checking `ruby --version`, `bundle --version` and `sail_riscv_sim --version`, and that Sail has no missing library.
+The build ends by checking `sail_riscv_sim --version` and that Sail has no missing library.
 
 ---
 

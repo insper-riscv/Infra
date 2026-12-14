@@ -41,7 +41,7 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
 | :--- | :--- | :--- | :--- |
 | 1 | [`ci-vhdl`](ci-vhdl.md) | testes VHDL (cocotb, provas formais) | GHDL, Yosys com SBY, os solvers Yices e Bitwuzla, `uv`, Python 3.14, cocotb, static analysis tools, `shellcheck`, `shfmt`, `hadolint`, os guias de contribuição em `/opt/org-guides`, `riscv-tools` |
 | 2 | [`ci-elf`](ci-elf.md) | gerar ELFs (compilar assembly e C) e rodá-los no Spike | GCC RISC-V com picolibc, Spike, `clang`, `libclang`, `clang-format`, `clang-tidy`, Rust com os alvos bare-metal RV32, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` e `cargo-binutils` |
-| 3 | [`ci-act4`](ci-act4.md) | certificação ACT4 | Sail, Ruby, Bundler, dependências de um commit do ACT4 |
+| 3 | [`ci-act4`](ci-act4.md) | certificação ACT4 | Sail, dependências de um commit do ACT4 |
 | 4 | [`dev_tools`](dev-tools.md) | Dev Container | GTKWave, usuário `dev` |
 
 Cada nível contém todos os de baixo, então um job de CI usa o menor nível que tenha o que ele precisa.

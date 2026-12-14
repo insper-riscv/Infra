@@ -1,24 +1,21 @@
 # ci-act4
 
-`ghcr.io/<organização>/ci-act4` é o nível 3 das imagens de CI, com o que a certificação precisa, isto é, a suíte ACT4 (riscv-arch-test, os Architectural Certification Tests). Ela é a [`ci-elf`](ci-elf.md), cujo GCC RISC-V gera os ELFs, mais o Sail ([`base-sail`](base-sail.md)), o Ruby, o Bundler e as dependências de um commit do ACT4. A [`dev_tools`](dev-tools.md) é construída sobre ela. A visão geral das imagens está em [README.md](README.md).
+`ghcr.io/<organização>/ci-act4` é o nível 3 das imagens de CI, com o que a certificação precisa, isto é, a suíte ACT4 (riscv-arch-test, os Architectural Certification Tests). Ela é a [`ci-elf`](ci-elf.md), cujo GCC RISC-V gera os ELFs, mais o Sail ([`base-sail`](base-sail.md)) e as dependências de um commit do ACT4. A [`dev_tools`](dev-tools.md) é construída sobre ela. A visão geral das imagens está em [README.md](README.md).
 
 ## 1. O que acrescenta à ci-elf
 
 | Item | Detalhe | Versão |
 | :--- | :--- | :--- |
 | Sail | `sail_riscv_sim`, em `/opt/riscv-foundation/sail`, vindo da `base-sail` | o da `base-sail` |
-| Ruby e Bundler | o ACT4 lê a configuração pelas gems do UDB | Ruby 3.3 do Ubuntu, Bundler 4.0.23 |
-| gems do ACT4 (as gems do UDB e suas dependências) | instaladas em `/opt/act-bundle` | as que o commit do rótulo `act4.commit` registra |
-| pacotes Python do ACT4 | no cache do `uv`, em `/opt/act-uv-cache` | os que esse commit registra |
-| programas auxiliares e a biblioteca Z3 que as gems do UDB baixam | em `/opt/act-cache` | os que as gems pedem |
-| o ACT4 (os testes e o framework) | o checkout do commit do rótulo `act4.commit`, sem rede, em `/opt/riscv-foundation/act4/riscv-arch-test` | o mesmo commit das gems e dos pacotes acima |
+| pacotes Python do ACT4, entre eles o UDB (`riscv-udb`), com que o ACT4 lê a configuração do DUT, e a biblioteca Z3 | no cache do `uv`, em `/opt/act-uv-cache` | os que o commit do rótulo `act4.commit` registra |
+| o ACT4 (os testes e o framework) | o checkout do commit do rótulo `act4.commit`, sem rede, em `/opt/riscv-foundation/act4/riscv-arch-test` | o mesmo commit dos pacotes acima |
 | `/opt/riscv-foundation/act4/.tag` | duas linhas. A primeira é o commit do ACT4, e a segunda é a release a que o commit pertence, o número de commits depois dela, a data do commit e o commit curto (`4.1.0+596 2026-11-04 (1e712a7)`). A release é a primeira versão do `CHANGELOG.md` daquele commit, e o workflow passa a versão inteira ao build; um build sem ela grava só a release | o commit do rótulo `act4.commit` |
 
-Os três diretórios de cache e o checkout do ACT4 podem ser escritos por qualquer usuário do contêiner, porque a suíte escreve o diretório `work/` dentro do checkout.
+O cache do `uv` e o checkout do ACT4 podem ser escritos por qualquer usuário do contêiner, porque a suíte escreve o diretório `work/` dentro do checkout.
 
 ## 2. Rodando a suíte ACT4
 
-O checkout do ACT4 já está na imagem, no mesmo commit das gems. Rode o contêiner com ele como diretório de trabalho e monte o diretório do DUT:
+O checkout do ACT4 já está na imagem, no mesmo commit dos pacotes Python. Rode o contêiner com ele como diretório de trabalho e monte o diretório do DUT:
 
 ```bash
 docker run --rm -it --user "$(id -u):$(id -g)" -e HOME=/tmp -e UV_LINK_MODE=copy \
@@ -75,9 +72,8 @@ docker build -f docker/ci/act4/Dockerfile -t ci-act4 \
 | `SAIL_IMAGE` | `base-sail:latest` | de onde vem o Sail |
 | `ACT4_COMMIT` | nenhum | o commit do `riscv/riscv-arch-test` cujas dependências entram |
 | `ACT4_VERSION` | vazio | versão gravada na segunda linha do `.tag`; vazio, a release do `CHANGELOG.md` do commit |
-| `BUNDLER_VERSION` | `4.0.23` | o Bundler que o `Gemfile.lock` do ACT4 registra |
 
-O build termina conferindo `ruby --version`, `bundle --version` e `sail_riscv_sim --version`, e que o Sail não tem biblioteca faltando.
+O build termina conferindo `sail_riscv_sim --version` e que o Sail não tem biblioteca faltando.
 
 ---
 

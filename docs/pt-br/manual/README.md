@@ -12,7 +12,7 @@ Passo a passo para instalar as ferramentas da infraestrutura direto numa máquin
 | [YOSYS_SETUP.md](YOSYS_SETUP.md) | O Yosys, o SBY e os solvers Yices e Bitwuzla | `/opt/yosys` |
 | [PYTHON_SETUP.md](PYTHON_SETUP.md) | O `uv`, o Python, o cocotb e o `click` | `/usr/local/bin`, `/opt/uv/python` |
 | [SAIL_SETUP.md](SAIL_SETUP.md) | O modelo Sail RISC-V | `/opt/riscv-foundation/sail` |
-| [ACT4_SETUP.md](ACT4_SETUP.md) | Ruby, Bundler e as dependências do ACT4 | `/opt/act-bundle`, `/opt/act-uv-cache`, `/opt/act-cache` |
+| [ACT4_SETUP.md](ACT4_SETUP.md) | As dependências do ACT4 | `/opt/act-uv-cache` |
 | [GTKWAVE_SETUP.md](GTKWAVE_SETUP.md) | O GTKWave | `/opt/gtkwave` |
 
 ## 1. Ordem sugerida

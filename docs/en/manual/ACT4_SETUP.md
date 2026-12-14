@@ -1,13 +1,10 @@
 # Installing the ACT4 environment
 
-The dependencies to run the ACT4 suite (riscv-arch-test, the Architectural Certification Tests), which are Ruby, Bundler, the Ruby gems of the UDB and the Python packages of one ACT4 commit. The RISC-V GCC ([GCC_SETUP.md](GCC_SETUP.md)), `uv` and Python ([PYTHON_SETUP.md](PYTHON_SETUP.md)) and Sail ([SAIL_SETUP.md](SAIL_SETUP.md)) are installed before. The install produces:
+The dependencies to run the ACT4 suite (riscv-arch-test, the Architectural Certification Tests), which are the Python packages of one ACT4 commit, among them the UDB (`riscv-udb`). The RISC-V GCC ([GCC_SETUP.md](GCC_SETUP.md)), `uv` and Python ([PYTHON_SETUP.md](PYTHON_SETUP.md)) and Sail ([SAIL_SETUP.md](SAIL_SETUP.md)) are installed before. The install produces:
 
 | Component | Role |
 | :--- | :--- |
-| Ruby and Bundler | Ruby 3.3 from the distro and Bundler 4.0.23, the version the `Gemfile.lock` of ACT4 records; the `Gemfile` accepts Ruby `~> 3.2` |
-| `/opt/act-bundle` | The Ruby gems of ACT4 (the UDB gems and their dependencies) |
 | `/opt/act-uv-cache` | The Python packages of that commit, in the cache of `uv` |
-| `/opt/act-cache` | The helper programs and the Z3 library that the UDB gems download when they are installed |
 
 ## 1. Dependencies
 
@@ -16,29 +13,15 @@ The dependencies to run the ACT4 suite (riscv-arch-test, the Architectural Certi
 The commands were run on Ubuntu 26.04.
 
 ```bash
-sudo apt-get install -y build-essential git ca-certificates ruby ruby-dev libyaml-dev \
-  libffi-dev zlib1g-dev libssl-dev libz3-dev
+sudo apt-get install -y make git ca-certificates
 ```
 
 ### 1.2. RHEL-like (`dnf`/`yum`)
 
 On RHEL 8 or newer, `yum` is an alias for `dnf`; the two commands are equivalent. The commands were run on Rocky Linux 9.
 
-Some packages are in the `crb` and EPEL repositories; enable them first:
-
 ```bash
-sudo dnf install -y dnf-plugins-core epel-release
-sudo dnf config-manager --set-enabled crb
-```
-
-On RHEL itself, `epel-release` is not in the base repositories: enable EPEL as described in its [documentation](https://docs.fedoraproject.org/en-US/epel/).
-
-Rocky Linux 9 ships Ruby 3.0 and the `Gemfile` of ACT4 accepts Ruby `~> 3.2`, so the Ruby 3.3 module is enabled before the packages.
-
-```bash
-sudo dnf module enable -y ruby:3.3
-sudo dnf install -y gcc gcc-c++ make git ca-certificates ruby ruby-devel libyaml-devel \
-  libffi-devel zlib-devel openssl-devel z3-devel
+sudo dnf install -y make git ca-certificates
 ```
 
 ## 2. Build and install
@@ -48,18 +31,13 @@ Run the script as root (for example with `sudo -i`): it writes into `/opt` and, 
 ```bash
 set -euo pipefail
 ACT4_COMMIT=<commit of riscv/riscv-arch-test that the project pins>
-BUNDLER_VERSION=4.0.23
 
-gem install --no-document bundler -v "$BUNDLER_VERSION"
-
-# fixed directories that any user can write to
+# fixed directory that any user can write to
 cat > /etc/profile.d/act4.sh <<'EOF'
-export BUNDLE_PATH=/opt/act-bundle
 export UV_CACHE_DIR=/opt/act-uv-cache
-export XDG_CACHE_HOME=/opt/act-cache
 EOF
 . /etc/profile.d/act4.sh
-mkdir -p "$BUNDLE_PATH" "$UV_CACHE_DIR" "$XDG_CACHE_HOME"
+mkdir -p "$UV_CACHE_DIR"
 
 BUILD_DIR=$(mktemp -d -p /var/tmp act4-build.XXXXXX)
 trap "rm -rf \"$BUILD_DIR\"" EXIT
@@ -67,14 +45,13 @@ git init "$BUILD_DIR/act4"
 git -C "$BUILD_DIR/act4" fetch --depth 1 https://github.com/riscv/riscv-arch-test "$ACT4_COMMIT"
 git -C "$BUILD_DIR/act4" checkout FETCH_HEAD
 
-(cd "$BUILD_DIR/act4/framework/src/act/data" && bundle install --jobs 4)
 (cd "$BUILD_DIR/act4" && uv sync --frozen --all-packages)
 
-chmod -R a+rwX "$BUNDLE_PATH" "$UV_CACHE_DIR" "$XDG_CACHE_HOME"
+chmod -R a+rwX "$UV_CACHE_DIR"
 ```
 
 - Set `ACT4_COMMIT` to the commit of `riscv/riscv-arch-test` that the project pins.
-- `/etc/profile.d/act4.sh` points `BUNDLE_PATH`, `UV_CACHE_DIR` and `XDG_CACHE_HOME` at the three directories in every shell, and any user can write to them.
+- `/etc/profile.d/act4.sh` points `UV_CACHE_DIR` at the directory in every shell, and any user can write to it.
 
 To update, run the script of section 2 again.
 
@@ -83,8 +60,6 @@ To update, run the script of section 2 again.
 The ACT4 commit requires an exact Sail version, the `REQUIRED_SAIL_VERSION` in `framework/src/act/config.py` of that commit, and `sail_riscv_sim --version` must print it.
 
 ```bash
-ruby --version
-bundle --version
 sail_riscv_sim --version
 ```
 
