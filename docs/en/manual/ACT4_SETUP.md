@@ -18,7 +18,7 @@ sudo apt-get install -y make git ca-certificates
 
 ### 1.2. RHEL-like (`dnf`/`yum`)
 
-On RHEL 8 or newer, `yum` is an alias for `dnf`; the two commands are equivalent. The commands were run on Rocky Linux 9.
+On RHEL 8 or newer, `yum` is an alias for `dnf`; the two commands are equivalent.
 
 ```bash
 sudo dnf install -y make git ca-certificates
