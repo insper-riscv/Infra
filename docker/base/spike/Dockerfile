@@ -42,7 +42,7 @@ RUN /src/configure --prefix=/opt/riscv-foundation/spike \
 WORKDIR /
 
 # Falha o build, antes de publicar qualquer coisa, se o módulo de depuração ainda
-# se sobrepõe a uma ROM no endereço 0.
+# se sobrepõe a uma memória de instruções no endereço 0.
 RUN out=$(/opt/riscv-foundation/spike/bin/spike --isa=rv32i -m0x0:0x10000 --pc=0 --disable-dtb /dev/null 2>&1 || true) \
  && if grep -q overlap <<< "$out"; then echo "Spike still places its debug module at address 0"; exit 1; fi
 
