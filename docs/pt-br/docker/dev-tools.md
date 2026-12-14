@@ -66,7 +66,7 @@ A imagem é montada a partir da `ci-act4` mais recente e da `base-gtkwave` mais 
 
 O GTKWave vem da [`base-gtkwave`](base-gtkwave.md); um run do workflow `GTKWave image` não dispara o `CI images`, e a `dev_tools` pega o GTKWave novo no próximo run do `CI images`, às 03:00 UTC ou à mão com `from_level` em `devtools`.
 
-Antes de publicar, o workflow confere que a imagem roda como o usuário `dev` em `/work`, que o GHDL, o Sail, o Ruby, o GCC RISC-V, o `uv`, o Python com cocotb e uma compilação nativa funcionam, e que o GTKWave tem todas as suas bibliotecas.
+Antes de publicar, o workflow confere que a imagem roda como o usuário `dev` em `/work`, que o GHDL, o Sail, o GCC RISC-V, o `uv`, o Python com cocotb e uma compilação nativa funcionam, e que o GTKWave tem todas as suas bibliotecas.
 
 ## 4. Execução manual
 
