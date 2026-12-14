@@ -147,7 +147,7 @@ echo "$TAG" > "$CACHE_DIR/.tag"
 - `--prefix` points at the cache itself, and `make install` installs the binaries there.
 - The build runs out-of-tree, in `/var/tmp`.
 - `DEBUG_START` (in `riscv/platform.h`) is the address where Spike places
-  its debug module, moved from `0x0` to `0x70000000` so it does not overlap a target ROM at `0x0`. The `-debug-start` suffix on `.tag` marks a cache built with this edit.
+  its debug module, moved from `0x0` to `0x70000000` so it does not overlap a target instruction memory at `0x0`. The `-debug-start` suffix on `.tag` marks a cache built with this edit.
 - `.tag` is written last.
 
 ## 4. Verify

@@ -144,7 +144,7 @@ echo "$TAG" > "$CACHE_DIR/.tag"
 
 - `--prefix` aponta para o próprio cache, e o `make install` instala os binários ali.
 - O build roda fora da árvore do código-fonte, em `/var/tmp`.
-- `DEBUG_START` (em `riscv/platform.h`) é o endereço do módulo de debug do Spike, movido de `0x0` para `0x70000000` para não se sobrepor a uma ROM do alvo em `0x0`. O sufixo `-debug-start` no `.tag` marca um cache compilado com essa edição.
+- `DEBUG_START` (em `riscv/platform.h`) é o endereço do módulo de debug do Spike, movido de `0x0` para `0x70000000` para não se sobrepor a uma memória de instruções do alvo em `0x0`. O sufixo `-debug-start` no `.tag` marca um cache compilado com essa edição.
 - O `.tag` é gravado por último.
 
 ## 4. Verificar
