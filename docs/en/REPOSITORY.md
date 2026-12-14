@@ -1,0 +1,64 @@
+# Folders, composite actions and workflows
+
+🌐 [Português](../pt-br/REPOSITORY.md) · [English](../en/REPOSITORY.md)
+
+## 1. Folders
+
+| Path | Content |
+| :--- | :--- |
+| `docker/` | The recipe (`Dockerfile`) of each image, in `base/` for the tools, `ci/` for the levels and `dev-tools/` |
+| `.github/workflows/` | The workflows of section 2 |
+| `.github/scripts/` | The scripts of section 3 |
+| `.github/actions/` | The composite actions of section 4 |
+| `scripts/` | The list of GCC variants, the build of the C++ libraries and the cleanup of old versions of the packages |
+| `tests/` | The tests of the `version-bump` action |
+| `pyproject.toml` and `uv.lock` | The environment of the tests and of the Python tools of the guides (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` and `ruff`) |
+| `docs/` | The documents, in `en/` and `pt-br/` |
+
+## 2. Workflows
+
+| Group | Workflows |
+| :--- | :--- |
+| Images | One per base image, `Flutter image`, `CI images` for the levels `ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools` and the shared build |
+| Updates | `Tools watch`, `Org guides watch` and the warning about changed recipes |
+| Verification | `lint`, the check of the tree and the self-test of the `version-bump` action |
+| Maintenance | The cleanup of old versions |
+
+`Tools watch` starts the rebuild of the images when Tools publishes a new version, and the repositories start using the new image with no edit. It does not start while a `CI images` run is queued or running, nor for three hours after a failed run.
+
+The image build resolves names first through the DNS resolvers of the runner and then through 1.1.1.1 and 8.8.8.8. The variable `BUILD_DNS`, a TOML list such as `["1.1.1.1"]`, replaces that list.
+
+## 3. Scripts of the workflows
+
+The scripts of `.github/scripts/` do the following:
+
+1. Choose the latest upstream commit whose CI passed, with the self-test `test-green-commit.sh`.
+2. Choose the Sail version, with the self-test `test-sail-version.sh`.
+3. Find the latest versions of Rust and the `base-rust` tag.
+4. Build the version names and the summary of the runs.
+
+## 4. Composite actions
+
+The repositories of the project reuse the actions below, called as `insper-riscv/Infra/.github/actions/<action>@main`.
+
+| Action | What it does | Inputs | Outputs |
+| :--- | :--- | :--- | :--- |
+| `ci-plan` | Resolves the CI images (always the tag `latest`) and tells, for each expensive job the caller declares, whether the result of an earlier run can be reused | `gates`, one line `name\|image\|paths` per job, and `token` | `images` and `gates`, in JSON, with `key`, `artifact` and `skip` per job |
+| `host-dns` | Discovers the DNS resolvers of the runner and returns the TOML list the image build uses in the `[dns]` section of BuildKit, without the loopback ones and with 1.1.1.1 and 8.8.8.8 at the end | None | `nameservers` |
+| `version-bump` | Fails the pull request that changes the repository without raising the version in `pyproject.toml` and `uv.lock`, reading the repository with the `dulwich` library through `uv run --script` (the action installs `uv` when it is missing) | `base`, the ref already fetched (`origin/main`), and `exempt`, globs of exempt paths | None |
+
+### 4.1. Rules of `ci-plan`
+
+- The image of a job is `ci-vhdl`, `ci-elf`, `ci-act4` or `dev_tools`. The key joins the current digest of its `latest` with the files of the paths (`!` excludes; with no included path, the whole tree).
+- The job that passes uploads an artifact named `artifact`; without it nothing is reused.
+- Nothing is skipped on a scheduled, manual or debug logging run, when the digest cannot be read anonymously or when the artifact came from a fork.
+
+### 4.2. Rules of `version-bump`
+
+The action does not ask for the version when the base has no `pyproject.toml` or when only submodule pointers and exempt paths change. The paths exempt by default are `docs/**`, `**/*.md`, `LICENSE`, `AUTHORS*`, `CITATION.cff`, `codeclone.baseline.json` and `.github/**`.
+
+The `version-bump-selftest.yml` workflow runs the action of its own branch on a hosted runner, with the `uv` of the runner and without it. A change is thus tested before it reaches the repositories that use it as a required check.
+
+---
+
+Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../LICENSE).
