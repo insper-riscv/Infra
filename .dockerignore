@@ -12,3 +12,4 @@
 !scripts/libs-build-picolibc.sh
 !scripts/libs-build-cxx.sh
 !scripts/libs-build-stamp.sh
+!scripts/libs-set-act4.txt

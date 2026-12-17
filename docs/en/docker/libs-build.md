@@ -85,7 +85,7 @@ The picolibc debug information and some `libstdc++` strings hold paths, so two b
 | Test | What it proves | Where it runs |
 | :--- | :--- | :--- |
 | `tests/test_libs_scripts.py` | the choice of the sets, the GCC source reduction and the argument validation, with a fake compiler | `uv run pytest tests`, without the image |
-| `tests/libs-build-md5.sh` | generates two variants the image ships pre-built (one 32-bit and one 64-bit) and compares the MD5 of each file with the pre-built one; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
+| `tests/libs-build-md5.sh` | generates three variants the image ships pre-built (base I, base E and the full profile) and compares the MD5 of each file with the pre-built one, and checks that every line of `libs-set-act4.txt` is in the GCC list and pre-built; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
 
 ```bash
 docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organization>/ci-elf:latest \

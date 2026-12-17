@@ -75,7 +75,7 @@ RUN uv venv --quiet /opt/libs-build \
  && ln -s /opt/libs-build/bin/ninja /usr/local/bin/ninja
 COPY --chmod=755 scripts/libs-build.sh /usr/local/bin/libs-build
 COPY scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh scripts/libs-build-stamp.sh \
-     scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-set.sh /usr/local/bin/
+     scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-set.sh scripts/libs-set-act4.txt /usr/local/bin/
 
 COPY --from=rust /opt/rust /opt/rust
 LABEL rust.version="${RUST_TOOLCHAIN}" \

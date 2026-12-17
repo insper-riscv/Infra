@@ -1,0 +1,21 @@
+# O conjunto pré-compilado act4 (scripts/libs-set.sh): um diretório de variante
+# do GCC por linha, com o ABI. São as bibliotecas dos programas em C e C++ dos
+# perfis do ACT4: o mínimo de cada teste (o `# MARCH:` do cabeçalho de cada .S
+# de rv32i e rv32e, só com as extensões que o processador implementa) e o perfil
+# completo de integração (rv32imc e rv32emc com zicsr, zifencei, zicclsm,
+# zicntr, zihpm, zmmul, zba, zbb, zbs, zbc, zbkb, zbkc, zbkx, zca, zcb, zcmop e
+# zcmp). Zba, Zbb e Zbs isolados caem na raiz, porque o GCC só tem a variante B
+# conjunta. Não há variante de RV64, pois nenhum perfil do ACT4 é RV64.
+# Regenere com scripts/libs-set-act4-gen.sh quando o ACT4 ou os perfis mudarem.
+.
+rv32e/ilp32e
+rv32e_zmmul/ilp32e
+rv32ec_zca/ilp32e
+rv32ec_zmmul_zca/ilp32e
+rv32em_zmmul/ilp32e
+rv32emc_zmmul_zca_zba_zbb_zbs/ilp32e
+rv32i_zmmul/ilp32
+rv32ic_zca/ilp32
+rv32ic_zmmul_zca/ilp32
+rv32im_zmmul/ilp32
+rv32imc_zmmul_zca_zba_zbb_zbs/ilp32

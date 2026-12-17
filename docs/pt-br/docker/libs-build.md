@@ -84,8 +84,8 @@ O `ar` e o `ranlib` rodam em modo determinístico (`D`), como na construção pr
 
 | Teste | O que prova | Onde roda |
 | :--- | :--- | :--- |
-| `tests/test_libs_scripts.py` | a escolha dos conjuntos, a redução do fonte do GCC e a validação dos argumentos, com um compilador falso | `uv run pytest tests`, sem a imagem |
-| `tests/libs-build-md5.sh` | gera duas variantes que a imagem traz pré-compiladas (uma de 32 e uma de 64 bits) e compara o MD5 de cada arquivo com o da pré-compilada; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
+| `tests/test_libs_scripts.py` | a escolha dos conjuntos e o arquivo do `act4`, a redução do fonte do GCC e a validação dos argumentos, com um compilador falso | `uv run pytest tests`, sem a imagem |
+| `tests/libs-build-md5.sh` | gera três variantes que a imagem traz pré-compiladas (a base I, a base E e o perfil completo) e compara o MD5 de cada arquivo com o da pré-compilada, e confere que cada linha de `libs-set-act4.txt` está na lista do GCC e pré-compilada; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
 
 ```bash
 docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organização>/ci-elf:latest \

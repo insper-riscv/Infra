@@ -33,6 +33,9 @@ rv32imc_zmmul_zca_zba_zbb_zbs/ilp32;@march=rv32imc_zba_zbb_zbs@mabi=ilp32
 rv32ifd_zicsr/ilp32;@march=rv32ifd_zicsr@mabi=ilp32
 rv32ifd_zicsr/ilp32d;@march=rv32ifd_zicsr@mabi=ilp32d
 rv32imafdc_zicsr_zmmul_zaamo_zalrsc_zca_zcd_zcf/ilp32d;@march=x@mabi=ilp32d
+rv32i_zmmul/ilp32;@march=rv32i_zmmul@mabi=ilp32
+rv32e_zmmul/ilp32e;@march=rv32e_zmmul@mabi=ilp32e
+rv32em_zmmul/ilp32e;@march=rv32em_zmmul@mabi=ilp32e
 rv64im_zmmul/lp64;@march=rv64im_zmmul@mabi=lp64
 rv64imafdc_zicsr_zmmul_zaamo_zalrsc_zca_zcd/lp64d;@march=x@mabi=lp64d
 rv64ifd_zicsr/lp64d;@march=rv64ifd_zicsr@mabi=lp64d
@@ -41,9 +44,11 @@ rv64ifd_zicsr/lp64;@march=rv64ifd_zicsr@mabi=lp64
 
 # (largura, conjunto) -> quantas variantes entram.
 SET_COUNTS = {
-    ("32", "full"): 9,
-    ("32", "small"): 6,
-    ("32", "tiny"): 4,
+    ("32", "full"): 12,
+    ("32", "small"): 9,
+    ("32", "tiny"): 5,
+    ("32", "act4"): 8,
+    ("64", "act4"): 0,
     ("64", "full"): 4,
     ("64", "small"): 3,
     ("64", "tiny"): 2,
@@ -188,12 +193,30 @@ class LibsSetTest(TmpTestCase):
                 "rv32ic_zca/ilp32",
                 "rv32im_zmmul/ilp32",
                 "rv32ifd_zicsr/ilp32d",
+                "rv32i_zmmul/ilp32",
             ],
         )
 
+    def test_act4_is_the_file_variants_and_no_rv64(self) -> None:
+        """O act4 tem as variantes do arquivo e RV64 vazio."""
+        self.assertEqual(
+            self.dirs("32", "act4"),
+            [
+                ".",
+                "rv32e/ilp32e",
+                "rv32ic_zca/ilp32",
+                "rv32im_zmmul/ilp32",
+                "rv32imc_zmmul_zca_zba_zbb_zbs/ilp32",
+                "rv32i_zmmul/ilp32",
+                "rv32e_zmmul/ilp32e",
+                "rv32em_zmmul/ilp32e",
+            ],
+        )
+        self.assertEqual(self.dirs("64", "act4"), [])
+
     def test_every_set_keeps_the_root_variant(self) -> None:
         """A raiz das bibliotecas (rv32i) entra em todo conjunto."""
-        for name in ("full", "small", "tiny"):
+        for name in ("act4", "full", "small", "tiny"):
             with self.subTest(name=name):
                 self.assertEqual(self.dirs("32", name)[0], ".")
 
@@ -203,6 +226,30 @@ class LibsSetTest(TmpTestCase):
             with self.subTest(args=args):
                 result = run_script("libs-set.sh", *args, self.tool)
                 self.assertEqual(result.returncode, USAGE_ERROR)
+
+
+class Act4FileTest(unittest.TestCase):
+    """O arquivo de dados do conjunto act4."""
+
+    def lines(self) -> list[str]:
+        """Lê as variantes do arquivo, sem os comentários."""
+        text = (SCRIPTS / "libs-set-act4.txt").read_text()
+        return [x for x in text.splitlines() if x and not x.startswith("#")]
+
+    def test_has_the_root_and_the_full_profiles(self) -> None:
+        """Tem a raiz e as variantes dos perfis completos I e E."""
+        lines = self.lines()
+        self.assertIn(".", lines)
+        self.assertIn("rv32imc_zmmul_zca_zba_zbb_zbs/ilp32", lines)
+        self.assertIn("rv32emc_zmmul_zca_zba_zbb_zbs/ilp32e", lines)
+
+    def test_lines_are_unique_rv32_directories(self) -> None:
+        """Cada linha é uma variante de RV32 com ABI, sem repetição."""
+        lines = self.lines()
+        self.assertEqual(len(lines), len(set(lines)))
+        for line in lines:
+            with self.subTest(line=line):
+                self.assertRegex(line, r"^(\.|rv32[ie][a-z0-9_]*/ilp32e?)$")
 
 
 class MinTreeTest(TmpTestCase):

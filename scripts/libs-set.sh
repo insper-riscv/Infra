@@ -11,12 +11,17 @@
 #
 #   width        32 ou 64 (para 32, a raiz do diretório de bibliotecas e toda
 #                variante rv32; para 64, toda variante rv64)
-#   set          full (toda variante da largura), small (sem A e sem B) ou
-#                tiny (small, só a base I e só o ABI natural de cada float)
+#   set          act4 (as variantes de RV32 de libs-set-act4.txt e nenhuma de
+#                RV64), full (toda variante da largura), small (sem
+#                A e sem B) ou tiny (small, só a base I e só o ABI natural de
+#                cada float)
 #   tool-prefix  o prefixo das ferramentas (padrão
 #                /opt/riscv-foundation/riscv32-elf/bin/riscv32-unknown-elf)
 set -euo pipefail
 
+# O arquivo com as variantes do conjunto act4, ao lado deste script.
+ACT4_FILE="$(dirname "${BASH_SOURCE[0]}")/libs-set-act4.txt"
+readonly ACT4_FILE
 # Letras do -march (a base, as extensões de uma letra) e o ABI de um diretório
 # do GCC, como rv32imafdc_zicsr_zca/ilp32d, que o filtro lê.
 readonly DIR_RE='^(\.|rv(32|64)([ie])(m?)(a?)(f?)(d?)(c?)[a-z0-9_]*/([a-z0-9]+))$'
@@ -32,6 +37,10 @@ die() {
 # tem (f: ilp32f ou lp64f; fd: ilp32d ou lp64d; sem float: o ABI simples).
 in_set() {
   local dir="$1" set="$2" abi
+  if [[ "$set" = act4 ]]; then
+    grep -qxF -e "$dir" <(grep -v "^#" "$ACT4_FILE")
+    return
+  fi
   [[ "$set" = full || "$dir" = . ]] && return 0
   [[ "$dir" =~ $DIR_RE ]] || return 1
   [[ -z "${BASH_REMATCH[5]}" && "$dir" != *_zba_zbb_zbs* ]] || return 1
@@ -55,7 +64,7 @@ main() {
     64) pick='^rv64' ;;
     *) die "width must be 32 or 64" ;;
   esac
-  [[ "$set" =~ ^(full|small|tiny)$ ]] || die "set must be full, small or tiny"
+  [[ "$set" =~ ^(full|small|tiny|act4)$ ]] || die "set must be full, small, tiny or act4"
   "$tool-gcc" -print-multi-lib | grep -E "$pick" | while read -r line; do
     if in_set "${line%%;*}" "$set"; then echo "$line"; fi
   done

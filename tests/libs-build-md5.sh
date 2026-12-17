@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Teste do libs-build na imagem ci-elf: gera duas variantes que a imagem
-# traz pré-compiladas, uma de 32 e uma de 64 bits, e compara o MD5 de cada
+# Teste do libs-build na imagem ci-elf: gera variantes que a imagem traz
+# pré-compiladas (a base I, a base E e o perfil completo), e compara o MD5 de cada
 # arquivo com o da biblioteca pré-compilada; depois gera a primeira de novo e
 # compara as duas gerações entre si, byte a byte (o stamp.json inclusive).
 #
 #   tests/libs-build-md5.sh [<variante>...]
 #
 #   variante  o diretório de uma variante da lista do GCC (padrão:
-#             rv32imc_zmmul_zca/ilp32 e rv64imc_zmmul_zca/lp64); tem de estar
+#             rv32im_zmmul/ilp32, rv32e_zmmul/ilp32e e o perfil completo
+#             rv32imc_zmmul_zca_zba_zbb_zbs/ilp32); tem de estar
 #             no conjunto pré-compilado da imagem
 #
 # Variáveis: LIBS_BUILD (o comando, padrão libs-build, ou scripts/libs-build.sh
-# de uma cópia do repositório) e LIBS_PREFIX (o prefixo do GCC).
+# de uma cópia do repositório, com bash na frente) e LIBS_PREFIX (o prefixo do GCC).
 # Termina com status 1 na primeira diferença.
 set -euo pipefail
 
@@ -40,9 +41,7 @@ generate() {
 }
 
 # Diz (status 0) se os dois arquivos têm o mesmo MD5.
-same_md5() {
-  [[ "$(md5sum <"$1")" = "$(md5sum <"$2")" ]]
-}
+same_md5() { [[ "$(md5sum <"$1")" = "$(md5sum <"$2")" ]]; }
 
 # Compara o MD5 dos arquivos de $2 com os da variante pré-compilada $1.
 compare_prebuilt() {
@@ -58,17 +57,33 @@ compare_prebuilt() {
   echo "ok    $dir: md5 equal to the pre-built (${#files[@]} files)"
 }
 
-# Imprime o MD5 dos .specs do GCC da imagem, que a geração não pode mexer.
-specs_sum() {
-  md5sum "$prefix"/lib/gcc/riscv32-unknown-elf/*/*.specs
+# Confere que cada variante de libs-set-act4.txt existe no -print-multi-lib do
+# GCC e que a ci-elf a traz pré-compilada (libc.a e libstdc++.a).
+check_act4_set() {
+  local file lib dir list
+  file="$(dirname "${BASH_SOURCE[0]}")/../scripts/libs-set-act4.txt"
+  lib="$prefix/riscv32-unknown-elf/lib"
+  list="$("$prefix/bin/riscv32-unknown-elf-gcc" -print-multi-lib)"
+  while read -r dir; do
+    grep -q "^$dir;" <<<"$list" \
+      || fail "$dir of libs-set-act4.txt is not in the GCC list"
+    [[ -s "$lib/$dir/libc.a" && -s "$lib/$dir/libstdc++.a" ]] \
+      || fail "$dir of libs-set-act4.txt is not pre-built in the image"
+  done < <(grep -v '^#' "$file")
+  echo "ok    libs-set-act4.txt: every variant is in the GCC list and pre-built"
 }
+
+# Imprime o MD5 dos .specs do GCC da imagem, que a geração não pode mexer.
+specs_sum() { md5sum "$prefix"/lib/gcc/riscv32-unknown-elf/*/*.specs; }
 
 main() {
   local dirs=("$@") dir specs_before
   [[ "${#dirs[@]}" -gt 0 ]] \
-    || dirs=(rv32imc_zmmul_zca/ilp32 rv64imc_zmmul_zca/lp64)
+    || dirs=(rv32im_zmmul/ilp32 rv32e_zmmul/ilp32e
+      rv32imc_zmmul_zca_zba_zbb_zbs/ilp32)
   work="$(mktemp -d /tmp/libs-build-test.XXXXXX)"
   specs_before="$(specs_sum)"
+  check_act4_set
   trap 'rm -rf "$work"' EXIT
   for dir in "${dirs[@]}"; do
     generate "$dir" "$work/${dir%%/*}"
