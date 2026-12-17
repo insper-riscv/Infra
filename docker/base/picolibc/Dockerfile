@@ -4,8 +4,12 @@
 # copia as imagens das duas larguras sobre o prefixo do GCC. Elas são compiladas com o GCC da base-gcc,
 # então a imagem leva o commit desse GCC. Veja docs/pt-br/docker/base-picolibc.md.
 #
+# LIBS_SET escolhe quais variantes são pré-compiladas (full, small ou tiny, em scripts/libs-set.sh); as demais
+# saem sob demanda de scripts/libs-build.sh, a partir da árvore reduzida do GCC e do fonte da picolibc que a
+# imagem de 32 bits leva em /opt/riscv-foundation/riscv32-elf/libs-src.
+#
 #   docker build -f docker/base/picolibc/Dockerfile -t base-picolibc \
-#     --build-arg GCC_IMAGE=base-gcc --build-arg WIDTH=32 \
+#     --build-arg GCC_IMAGE=base-gcc --build-arg WIDTH=32 --build-arg LIBS_SET=full \
 #     --build-arg PICOLIBC_COMMIT="$(git ls-remote https://github.com/picolibc/picolibc 'refs/tags/1.8.12^{}' | cut -f1)" \
 #     --build-arg GCC_COMMIT=<the riscv-gnu-toolchain.commit label of base-gcc> .
 #
@@ -30,6 +34,9 @@ ARG GCC_COMMIT
 # 32 ou 64: quais variantes do GCC esta imagem constrói (rv32 e a raiz do diretório de bibliotecas,
 # ou rv64).
 ARG WIDTH=32
+# O conjunto pré-compilado (scripts/libs-set.sh): full (toda variante da largura), small (sem A e sem B) ou
+# tiny (small, só a base I e só o ABI natural de cada float). O padrão é o conjunto inteiro.
+ARG LIBS_SET=full
 # Quantas variantes da libstdc++ são construídas antes de a árvore de construção ser apagada (cerca de 0,65 GB cada).
 ARG CXX_BATCH=12
 # Quantos lotes são construídos ao mesmo tempo: um número, ou auto para um a cada 7 núcleos do
@@ -44,6 +51,7 @@ RUN test -n "${PICOLIBC_COMMIT}" \
 RUN test -n "${GCC_COMMIT}" \
  || { echo "pass --build-arg GCC_COMMIT=<commit>"; exit 1; }
 RUN case "${WIDTH}" in 32|64) ;; *) echo "WIDTH must be 32 or 64"; exit 1 ;; esac
+RUN case "${LIBS_SET}" in full|small|tiny) ;; *) echo "LIBS_SET must be full, small or tiny"; exit 1 ;; esac
 
 # meson e ninja constroem a picolibc, com um compilador C do host que o meson procura até num build cruzado;
 # libmpc3 e libmpfr6 são o que o cc1 do GCC RISC-V liga; o resto é o que a configuração
@@ -73,13 +81,13 @@ RUN git -C /src apply --check /tmp/riscv-rv64e-macros.patch \
 # O arquivo cross e as opções da regra de picolibc do riscv-gnu-toolchain: o modelo de código do GCC
 # (medlow), o -msave-restore e o -fno-common da própria picolibc, tamanho mínimo, e uma instalação no sysroot
 # de riscv32-unknown-elf. DESTDIR mantém o resultado separado dos arquivos do GCC. A picolibc não tem
-# opção que selecione uma largura, então multilib-list nomeia as variantes do GCC que pertencem a ela: a
-# raiz e rv32 para a largura 32, rv64 para a largura 64. Os cabeçalhos são instalados uma vez, pela primeira
-# variante que ela constrói.
+# opção que selecione uma largura, então multilib-list nomeia as variantes do GCC que pertencem a ela e ao
+# conjunto LIBS_SET (scripts/libs-set.sh): a raiz e rv32 para a largura 32, rv64 para a largura 64. Os
+# cabeçalhos são instalados uma vez, pela primeira variante que ela constrói.
+COPY scripts/libs-set.sh /usr/local/bin/libs-set.sh
 RUN set -e; \
     prefix=/opt/riscv-foundation/riscv32-elf; tuple=riscv32-unknown-elf; tool=$prefix/bin/$tuple; \
-    if [ "${WIDTH}" = 32 ]; then pick='^(\.|rv32)'; else pick='^rv64'; fi; \
-    list="$($tool-gcc -print-multi-lib | cut -d';' -f1 | grep -E "$pick" | paste -sd,)"; \
+    list="$(bash /usr/local/bin/libs-set.sh "${WIDTH}" "${LIBS_SET}" | cut -d';' -f1 | paste -sd,)"; \
     test -n "$list"; \
     mkdir /build; \
     { \
@@ -121,10 +129,9 @@ WORKDIR /tmp/picolibc-check
 RUN set -e; \
     cp -R /out/opt/riscv-foundation/riscv32-elf/. /opt/riscv-foundation/riscv32-elf/; \
     export PATH="/opt/riscv-foundation/riscv32-elf/bin:${PATH}"; \
-    if [ "${WIDTH}" = 32 ]; then pick='^(\.|rv32)'; else pick='^rv64'; fi; \
     printf '%s\n' '#include <picolibc.h>' '#include <stdio.h>' \
       'int main(void) { printf("%s\n", __PICOLIBC_VERSION__); return 0; }' > t.c; \
-    riscv32-unknown-elf-gcc -print-multi-lib | grep -E "$pick" | while read -r line; do \
+    bash /usr/local/bin/libs-set.sh "${WIDTH}" "${LIBS_SET}" | while read -r line; do \
       read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
       riscv32-unknown-elf-gcc "${v[@]}" --specs=picolibc.specs -T/dev/null -c t.c -o t.o; \
       test -s "$(riscv32-unknown-elf-gcc "${v[@]}" --specs=picolibc.specs -print-file-name=libc.a)" || exit 1; \
@@ -137,15 +144,29 @@ WORKDIR /
 # que tem de ser a versão do compilador instalado, depois libsupc++ e libstdc++ para cada variante
 # da largura, em lotes (scripts/cxx-libs.sh). Os cabeçalhos vão para o sysroot, e uma variante
 # sem a biblioteca não compila C++.
-COPY scripts/cxx-libs.sh scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh /usr/local/bin/
+#
+# A imagem de 32 bits leva também o que scripts/libs-build.sh precisa para gerar as outras variantes sob
+# demanda: a árvore reduzida desse fonte do GCC (scripts/gcc-min-tree.sh, que confere a versão) e o fonte da
+# picolibc, já com o patch, sem o .git. O --check configura a libstdc++ contra a árvore reduzida e falha, antes
+# de publicar, se o GCC passou a pedir um arquivo que ela não tem.
+COPY scripts/cxx-libs.sh scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-set.sh \
+     scripts/gcc-min-tree.sh scripts/libs-build.sh scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh \
+     scripts/libs-build-stamp.sh /usr/local/bin/
 RUN set -e; \
+    prefix=/opt/riscv-foundation/riscv32-elf; \
     git init /gcc-src; \
     git -C /gcc-src fetch --depth 1 https://github.com/riscv-collab/riscv-gnu-toolchain "${GCC_COMMIT}"; \
     git -C /gcc-src checkout FETCH_HEAD; \
     git -C /gcc-src submodule update --init --depth 1 gcc; \
-    export PATH="/opt/riscv-foundation/riscv32-elf/bin:${PATH}"; \
+    export PATH="$prefix/bin:${PATH}"; \
     test "$(cat /gcc-src/gcc/gcc/BASE-VER)" = "$(riscv32-unknown-elf-gcc -dumpfullversion)"; \
-    bash /usr/local/bin/cxx-libs.sh "${WIDTH}" /gcc-src/gcc /opt/riscv-foundation/riscv32-elf /out "${CXX_BATCH}" "${CXX_JOBS}"; \
+    LIBS_SET="${LIBS_SET}" bash /usr/local/bin/cxx-libs.sh "${WIDTH}" /gcc-src/gcc "$prefix" /out "${CXX_BATCH}" "${CXX_JOBS}"; \
+    if [ "${WIDTH}" = 32 ]; then \
+      mkdir -p /out$prefix/libs-src/picolibc; \
+      bash /usr/local/bin/gcc-min-tree.sh /gcc-src/gcc /out$prefix/libs-src/gcc "$(riscv32-unknown-elf-gcc -dumpfullversion)"; \
+      tar -C /src --exclude=.git -cf - . | tar -C /out$prefix/libs-src/picolibc -xf -; \
+      LIBS_SRC=/out$prefix/libs-src bash /usr/local/bin/libs-build.sh --check; \
+    fi; \
     rm -rf /gcc-src
 
 # Falha o build se uma variante da largura não tem libstdc++, libsupc++ ou um conjunto de cabeçalhos C++, ou se um
@@ -155,20 +176,22 @@ WORKDIR /tmp/cxx-check
 RUN set -e; \
     cp -R /out/opt/riscv-foundation/riscv32-elf/. /opt/riscv-foundation/riscv32-elf/; \
     export PATH="/opt/riscv-foundation/riscv32-elf/bin:${PATH}"; \
-    if [ "${WIDTH}" = 32 ]; then pick='^(\.|rv32)'; tag=.picolibc.tag; else pick='^rv64'; tag=.picolibc-rv64.tag; fi; \
+    if [ "${WIDTH}" = 32 ]; then tag=.picolibc.tag; setfile=.libs-set; else tag=.picolibc-rv64.tag; setfile=.libs-set-rv64; fi; \
+    bash /usr/local/bin/libs-set.sh "${WIDTH}" "${LIBS_SET}" > "/out/opt/riscv-foundation/riscv32-elf/$setfile"; \
     printf '%s\n' '#include <vector>' '#include <string>' '#include <new>' \
       'struct G { G() { v.push_back(1); } std::vector<int> v; } g;' \
       'int f(int x) { try { if (x) throw x; } catch (int e) { return e; } return new int(x) != nullptr; }' > t.cc; \
-    riscv32-unknown-elf-gcc -print-multi-lib | grep -E "$pick" | while read -r line; do \
+    while read -r line; do \
       read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
       riscv32-unknown-elf-g++ "${v[@]}" --specs=picolibc.specs -c t.cc -o t.o; \
       for lib in libstdc++.a libsupc++.a; do \
         test -s "$(riscv32-unknown-elf-g++ "${v[@]}" --specs=picolibc.specs -print-file-name="$lib")" || exit 1; \
       done; \
-    done; \
+    done < "/out/opt/riscv-foundation/riscv32-elf/$setfile"; \
     ver="$(sed -n 's/.*__PICOLIBC_VERSION__ "\(.*\)".*/\1/p' /opt/riscv-foundation/riscv32-elf/riscv32-unknown-elf/include/picolibc.h | head -n 1)"; \
-    n="$(riscv32-unknown-elf-gcc -print-multi-lib | grep -cE "$pick")"; \
-    printf '%s %s (%.7s), %s variants, libstdc++ %s\n' "$ver" "$(git -C /src log -1 --format=%cs)" "${PICOLIBC_COMMIT}" "$n" \
+    n="$(wc -l < "/out/opt/riscv-foundation/riscv32-elf/$setfile")"; \
+    if [ "${LIBS_SET}" != full ]; then n="$n variants (${LIBS_SET} set)"; else n="$n variants"; fi; \
+    printf '%s %s (%.7s), %s, libstdc++ %s\n' "$ver" "$(git -C /src log -1 --format=%cs)" "${PICOLIBC_COMMIT}" "$n" \
       "$(riscv32-unknown-elf-gcc -dumpfullversion)" >> /out/opt/riscv-foundation/riscv32-elf/.picolibc.tag; \
     if [ "$tag" != .picolibc.tag ]; then mv /out/opt/riscv-foundation/riscv32-elf/.picolibc.tag "/out/opt/riscv-foundation/riscv32-elf/$tag"; fi; \
     rm -rf /tmp/cxx-check
@@ -178,6 +201,8 @@ WORKDIR /
 FROM scratch
 ARG PICOLIBC_COMMIT
 ARG GCC_COMMIT
+ARG LIBS_SET=full
 LABEL picolibc.commit="${PICOLIBC_COMMIT}"
 LABEL riscv-gnu-toolchain.commit="${GCC_COMMIT}"
+LABEL libs.set="${LIBS_SET}"
 COPY --from=build /out/opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf

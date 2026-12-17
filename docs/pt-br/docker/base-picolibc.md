@@ -6,10 +6,11 @@
 
 | Item | Detalhe |
 | :--- | :--- |
-| picolibc | a biblioteca C compilada pelo GCC da `base-gcc` mais recente, instalada no sysroot, uma vez para cada uma das 192 variantes da largura da imagem (seção 2.1) |
+| picolibc | a biblioteca C compilada pelo GCC da `base-gcc` mais recente, instalada no sysroot, uma vez para cada variante do conjunto pré-compilado da largura da imagem (seção 2.5) |
 | `libsupc++` e `libstdc++` | as bibliotecas C++ do mesmo GCC, construídas contra a picolibc instalada, para as mesmas variantes (seção 4), e os cabeçalhos de C++ em `riscv32-unknown-elf/include/c++/<versão do GCC>` |
+| Fontes para gerar outras variantes | só na imagem de 32 bits: a árvore reduzida do fonte do GCC e o fonte da picolibc, em `libs-src`, que o [`libs-build`](libs-build.md) usa na `ci-elf` |
 
-O arquivo `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` na imagem de 64 bits) tem duas linhas. A primeira é o commit da picolibc, e a segunda é a versão, a data do commit, o commit curto, o número de variantes de biblioteca da imagem e a versão da libstdc++ (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`).
+O arquivo `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` na imagem de 64 bits) tem duas linhas. A primeira é o commit da picolibc, e a segunda é a versão, a data do commit, o commit curto, o número de variantes de biblioteca da imagem e a versão da libstdc++ (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`; num conjunto menor que o `full`, o número vem seguido do nome do conjunto, como em `18 variants (tiny set)`). O arquivo `.libs-set` (`.libs-set-rv64` na imagem de 64 bits) tem uma linha `<diretório>;<flags>` para cada variante pré-compilada, no formato do `-print-multi-lib`.
 
 A picolibc é compilada por um cross compiler, então o build usa a imagem de GCC mais recente. A imagem leva o commit desse GCC no rótulo `riscv-gnu-toolchain.commit`, e um GCC novo gera um build novo da picolibc.
 
@@ -116,6 +117,18 @@ A extensão acrescentada para o `m` não é a variante `_zmmul` da seção 2.1. 
 | `rv64im/lp64` | `rv64im_zmmul/lp64` |
 | `rv64imafdc/lp64d` | `rv64imafdc_zicsr_zmmul_zaamo_zalrsc_zca_zcd/lp64d` |
 
+### 2.5. Conjuntos pré-compilados
+
+O argumento `LIBS_SET` escolhe quais variantes da seção 2.1 a imagem constrói. As demais saem sob demanda do [`libs-build`](libs-build.md), com resultado idêntico ao pré-compilado. O `scripts/libs-set.sh` seleciona as variantes entre as que o GCC lista, então um `MULTILIB` reduzido na `base-gcc` também reduz o conjunto.
+
+| `LIBS_SET` | Variantes por largura | O que tem |
+| :--- | ---: | :--- |
+| `full` | 192 | todas |
+| `small` | 48 | sem A e sem B (seção 2.2), com as bases I e E |
+| `tiny` | 18 | `small` só com a base I e só com o ABI natural de cada float (`ilp32` sem float, `ilp32f` com F, `ilp32d` com F e D, e os `lp64*` na largura 64) |
+
+O padrão é `full`. Cada variante de RV32 ocupa cerca de 24 MB e cada uma de RV64 cerca de 34 MB, e a árvore reduzida do GCC e o fonte da picolibc somam 156 MB.
+
 ## 3. Como o GCC escolhe a variante
 
 O compilador recebe `-march` e `-mabi`, ou usa o padrão do build (`rv32i` com `ilp32`) quando faltam. Ele então toma a variante por estas regras, e o `--specs=picolibc.specs` acha o `libc.a` no diretório dessa mesma variante.
@@ -154,7 +167,7 @@ riscv32-unknown-elf-gcc -print-multi-lib
 
 ## 4. Bibliotecas C++
 
-A `libsupc++` e a `libstdc++` são construídas no mesmo `Dockerfile`, depois que a picolibc é instalada e conferida, contra os cabeçalhos e a `libc` dela. Cada imagem constrói as bibliotecas das variantes da sua largura (192), em lotes de `CXX_BATCH` variantes (12 por padrão): cada lote é configurado, construído e instalado, e a árvore de construção dele é apagada antes do próximo, o que mantém o disco em cerca de 0,65 GB por variante do lote.
+A `libsupc++` e a `libstdc++` são construídas no mesmo `Dockerfile`, depois que a picolibc é instalada e conferida, contra os cabeçalhos e a `libc` dela. Cada imagem constrói as bibliotecas das variantes do conjunto `LIBS_SET` da sua largura (192 no `full`), em lotes de `CXX_BATCH` variantes (12 por padrão): cada lote é configurado, construído e instalado, e a árvore de construção dele é apagada antes do próximo, o que mantém o disco em cerca de 0,65 GB por variante do lote.
 
 | Item | Detalhe |
 | :--- | :--- |
@@ -164,7 +177,7 @@ A `libsupc++` e a `libstdc++` são construídas no mesmo `Dockerfile`, depois qu
 | Exceções e RTTI | habilitados |
 | `libatomic` | não é construída: o GCC a marca como não suportada para `riscv32-unknown-elf` |
 
-Uma variante sem a biblioteca não compila C++, porque falta o `c++config.h` dela. A imagem de cada largura leva só as bibliotecas das variantes dessa largura.
+Uma variante sem a biblioteca não compila C++, porque falta o `c++config.h` dela. A imagem de cada largura leva só as bibliotecas das variantes dessa largura e do conjunto escolhido; as outras saem do [`libs-build`](libs-build.md).
 
 O `picolibc.specs` liga só o `crt0` e deixa o `*endfile` vazio, então um programa C++ com exceções precisa de `crtbegin` e `crtend`, que registram e terminam os quadros de desenrolamento. O `picolibcpp.specs` (`--specs=picolibcpp.specs`) já os liga, e é o spec indicado para C++. Com o `picolibc.specs`, o spec equivalente é:
 
@@ -186,7 +199,7 @@ Um programa que usa `new` ou exceções puxa `getentropy` e `read` (e, por segur
 | Workflow | `Picolibc image` |
 | Imagens | `base-picolibc` (`WIDTH=32`, as variantes de RV32) e `base-picolibc-rv64` (`WIDTH=64`, as de RV64), construídas pelo mesmo workflow, uma para cada largura |
 | Tags | `<commit da picolibc>-<commit do GCC>` e `latest`, em cada imagem |
-| Rótulos | `picolibc.commit`, `riscv-gnu-toolchain.commit` e `riscv-gnu-toolchain.variants` (o número de variantes desse GCC), além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
+| Rótulos | `picolibc.commit`, `riscv-gnu-toolchain.commit`, `riscv-gnu-toolchain.variants` (o número de variantes desse GCC) e `libs.set` (o `LIBS_SET` da imagem), além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
 | Agenda | todo dia, 03:10 UTC, e quando a `GCC image` termina com sucesso na `main` |
 | Plataformas | `linux/amd64` e `linux/arm64` |
 
@@ -206,7 +219,7 @@ Cada imagem é construída uma vez, em `linux/amd64`, e publicada para `linux/am
 
 ```bash
 docker build -f docker/base/picolibc/Dockerfile -t base-picolibc \
-  --build-arg GCC_IMAGE=base-gcc \
+  --build-arg GCC_IMAGE=base-gcc --build-arg LIBS_SET=full \
   --build-arg PICOLIBC_COMMIT="$(git ls-remote https://github.com/picolibc/picolibc 'refs/tags/1.8.12^{}' | cut -f1)" \
   --build-arg GCC_COMMIT="$(docker image inspect base-gcc --format '{{index .Config.Labels "riscv-gnu-toolchain.commit"}}')" .
 ```
@@ -218,7 +231,7 @@ docker build -f docker/base/picolibc/Dockerfile -t base-picolibc-rv64 --build-ar
   --build-arg GCC_IMAGE=base-gcc --build-arg PICOLIBC_COMMIT=<commit> --build-arg GCC_COMMIT=<commit> .
 ```
 
-O build leva horas, porque constrói a `libstdc++` de 192 variantes. O argumento `MULTILIB` do [`base-gcc`](base-gcc.md) reduz as variantes (a lista que a picolibc segue é a do compilador), o que encurta os dois builds.
+O build do conjunto `full` leva horas, porque constrói a `libstdc++` de 192 variantes. O argumento `LIBS_SET` (seção 2.5) e o argumento `MULTILIB` do [`base-gcc`](base-gcc.md) reduzem as variantes (a lista que a picolibc segue é a do compilador), o que encurta os dois builds.
 
 | Argumento | Padrão | Significado |
 | :--- | :--- | :--- |
@@ -227,6 +240,7 @@ O build leva horas, porque constrói a `libstdc++` de 192 variantes. O argumento
 | `PICOLIBC_COMMIT` | nenhum | o commit da picolibc a compilar |
 | `GCC_COMMIT` | nenhum | o commit do GCC dessa imagem, de onde sai o fonte da `libstdc++`, registrado no rótulo `riscv-gnu-toolchain.commit` |
 | `WIDTH` | `32` | `32` constrói as variantes de RV32 (a raiz e as `rv32`), e `64` as de RV64 |
+| `LIBS_SET` | `full` | o conjunto pré-compilado: `full`, `small` ou `tiny` (seção 2.5) |
 | `CXX_BATCH` | `12` | quantas variantes de `libstdc++` são construídas antes de apagar a árvore de construção |
 | `CXX_JOBS` | `auto` | quantos lotes são construídos ao mesmo tempo: um número, ou `auto` para um a cada 7 núcleos do construtor |
 

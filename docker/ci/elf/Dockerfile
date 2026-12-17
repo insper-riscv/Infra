@@ -14,6 +14,9 @@ ARG PICOLIBC_IMAGE=ghcr.io/insper-riscv/base-picolibc:latest
 ARG PICOLIBC_RV64_IMAGE=ghcr.io/insper-riscv/base-picolibc-rv64:latest
 ARG SPIKE_IMAGE=ghcr.io/insper-riscv/base-spike:latest
 ARG RUST_IMAGE=ghcr.io/insper-riscv/base-rust:latest
+# O meson e o ninja que o libs-build usa para compilar a picolibc de uma variante sob demanda.
+ARG MESON_VERSION=1.12.1
+ARG NINJA_VERSION=1.13.2
 
 FROM ${GCC_IMAGE} AS gcc
 FROM ${PICOLIBC_IMAGE} AS picolibc
@@ -48,12 +51,31 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # imagem base. clang-format, clang-tidy e clang, da versão do LLVM que o Ubuntu 26.04 tem: o clang compila
 # o C dos crates -sys para o host e para o RV32, e a libclang da mesma versão é o que o bindgen carrega. O
 # clang-tidy já depende do clang e da libclang versionados; o pacote clang só acrescenta o comando clang.
+# A última linha é o que o libs-build pede ao host: o compilador do build e as bibliotecas que o configure
+# das bibliotecas do alvo no fonte do GCC procura (as mesmas da receita da base-picolibc), e o meson procura
+# um compilador C do host até num build cruzado.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       libmpc3 libmpfr6 guile-3.0-libs \
       libusb-1.0-0 libftdi1-2 libhidapi-hidraw0 libjaylink0 \
       clang-format clang-tidy clang \
+      build-essential libmpc-dev libmpfr-dev libgmp-dev zlib1g-dev gawk bison flex texinfo \
  && rm -rf /var/lib/apt/lists/*
+
+# O meson e o ninja do libs-build, num ambiente à parte (o uv já vem da ci-vhdl) com só os dois comandos
+# ligados em /usr/local/bin, para o python do ambiente não tomar o lugar do python3 da imagem. O
+# libs-build gera, a partir da árvore reduzida do GCC e do fonte da picolibc que a base-picolibc deixa em
+# /opt/riscv-foundation/riscv32-elf/libs-src, as bibliotecas de uma variante que a imagem não traz
+# pré-compilada. Ver docs/pt-br/docker/ci-elf.md.
+ARG MESON_VERSION
+ARG NINJA_VERSION
+RUN uv venv --quiet /opt/libs-build \
+ && uv pip install --quiet --python /opt/libs-build/bin/python "meson==${MESON_VERSION}" "ninja==${NINJA_VERSION}" \
+ && ln -s /opt/libs-build/bin/meson /usr/local/bin/meson \
+ && ln -s /opt/libs-build/bin/ninja /usr/local/bin/ninja
+COPY --chmod=755 scripts/libs-build.sh /usr/local/bin/libs-build
+COPY scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh scripts/libs-build-stamp.sh \
+     scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-set.sh /usr/local/bin/
 
 COPY --from=rust /opt/rust /opt/rust
 LABEL rust.version="${RUST_TOOLCHAIN}" \
@@ -88,9 +110,18 @@ RUN set -e; \
     riscv32-unknown-elf-gcc -print-multi-lib | while read -r line; do \
       read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
       test -s "$(riscv32-unknown-elf-gcc "${v[@]}" -print-libgcc-file-name)" || exit 1; \
+    done; \
+    prefix=/opt/riscv-foundation/riscv32-elf; \
+    cat "$prefix/.libs-set" "$prefix/.libs-set-rv64" > /tmp/libs-set 2>/dev/null \
+      || riscv32-unknown-elf-gcc -print-multi-lib > /tmp/libs-set; \
+    while read -r line; do \
+      read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
       test -s "$(riscv32-unknown-elf-gcc "${v[@]}" --specs=picolibc.specs -print-file-name=libc.a)" || exit 1; \
       test -s "$(riscv32-unknown-elf-g++ "${v[@]}" --specs=picolibc.specs -print-file-name=libstdc++.a)" || exit 1; \
-    done; \
+    done < /tmp/libs-set; \
+    echo "libs      $(wc -l < /tmp/libs-set) of $(riscv32-unknown-elf-gcc -print-multi-lib | wc -l) variants pre-built"; \
+    rm /tmp/libs-set; \
+    if [ -d "$prefix/libs-src" ]; then libs-build --check; else echo "libs      no libs-src in the picolibc images: libs-build cannot generate variants"; fi; \
     test -s /opt/riscv-foundation/spike/.tag; \
     echo "spike     $(spike --help 2>&1 | head -n 1) (commit $(tail -n 1 /opt/riscv-foundation/spike/.tag))"; \
     echo "clang     $(clang --version | head -n 1), $(clang-format --version), $(clang-tidy --version | grep -m 1 version)"; \

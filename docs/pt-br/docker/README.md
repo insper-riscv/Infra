@@ -46,6 +46,8 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
 
 Cada nível contém todos os de baixo, então um job de CI usa o menor nível que tenha o que ele precisa.
 
+A `ci-elf` traz só um conjunto das variantes de biblioteca C e C++ pré-compiladas, e o comando `libs-build` gera as outras sob demanda, com resultado idêntico ([libs-build.md](libs-build.md)).
+
 As imagens base, uma por ferramenta:
 
 | Imagem | Contém | Arquivo |

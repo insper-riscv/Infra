@@ -10,8 +10,8 @@
 | `.github/workflows/` | Os workflows da seção 2 |
 | `.github/scripts/` | Os scripts da seção 3 |
 | `.github/actions/` | As ações compostas da seção 4 |
-| `scripts/` | A lista de variantes do GCC, o build das bibliotecas C++ e a limpeza de versões antigas dos pacotes |
-| `tests/` | Os testes da ação `version-bump` |
+| `scripts/` | A lista de variantes do GCC, o conjunto pré-compilado das bibliotecas, o build das bibliotecas C++, o `libs-build` que gera uma variante sob demanda e a limpeza de versões antigas dos pacotes |
+| `tests/` | Os testes da ação `version-bump` e dos scripts das bibliotecas sob demanda |
 | `pyproject.toml` e `uv.lock` | O ambiente dos testes e das ferramentas de Python dos guias (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` e `ruff`) |
 | `docs/` | Os documentos, em `en/` e `pt-br/` |
 
