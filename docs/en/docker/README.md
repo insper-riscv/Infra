@@ -57,6 +57,7 @@ The base images, one per tool:
 | `base-gcc` | `/opt/riscv-foundation/riscv32-elf` (binutils, the GCC, libgcc, GDB with Python and Guile, and OpenOCD) | [base-gcc.md](base-gcc.md) |
 | `base-picolibc` | the files picolibc installs into the GCC's sysroot | [base-picolibc.md](base-picolibc.md) |
 | `base-picolibc-rv64` | the same files for the 64-bit variants | [base-picolibc.md](base-picolibc.md) |
+| `base-glibc` | `/opt/riscv-foundation/riscv-linux` (the Linux GCC with glibc, the kernel headers and libstdc++, RV32 and RV64) | [base-glibc.md](base-glibc.md) |
 | `base-spike` | `/opt/riscv-foundation/spike` | [base-spike.md](base-spike.md) |
 | `base-rust` | `/opt/rust` (the Rust toolchain with the RV32 bare-metal targets and the `cargo` tools) | [base-rust.md](base-rust.md) |
 | `base-sail` | `/opt/riscv-foundation/sail` | [base-sail.md](base-sail.md) |
