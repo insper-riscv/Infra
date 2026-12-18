@@ -117,7 +117,7 @@ With `LIBS_SET=none`, the image does not ship the pre-compiled RV32 targets, and
 | Test | What it proves | Where it runs |
 | :--- | :--- | :--- |
 | `tests/test_libs_scripts.py` | the choice of the sets, the GCC source reduction and the argument validation, with a fake compiler | `uv run pytest tests`, without the image |
-| `tests/libs-build-md5.sh` | generates three variants the image ships pre-built (base I, base E and the full profile) and compares the MD5 of each file with the pre-built one, without the debug sections; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
+| `tests/libs-build-md5.sh` | generates up to three variants the image ships pre-built and compares the MD5 of each file with the pre-built one, without the debug sections; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
 | `tests/libs-build-link.sh` | compiles and links a C and a C++ program with a container and an exception for variants outside the pre-built set (one RV32 and one RV64), only with the generated libraries and headers | inside the `ci-elf` |
 | `tests/libs-gdb.sh` | stops in the GDB simulator inside `memcpy`, `printf`, a `libstdc++` function and a `libgcc` one and checks the source listing | inside the `ci-elf` |
 | `tests/libs-set-act4.sh` | every line of `libs-set-act4.txt` is in the GCC list and pre-built | inside a `ci-elf` with the `act4` set |

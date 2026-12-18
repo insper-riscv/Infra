@@ -57,7 +57,7 @@ on:
         description: "riscv/riscv-arch-test commit whose dependencies go in the ACT4 image (empty: the latest commit of the act4 branch whose upstream CI is green)"
         required: false
   workflow_run:
-    workflows: ["GHDL image", "Yosys image", "Yices image", "Bitwuzla image", "GCC image", "Picolibc image", "Spike image", "Rust image", "Sail image"]
+    workflows: ["GHDL image", "Yosys image", "Yices image", "Bitwuzla image", "GCC image", "Picolibc image", "Spike image", "Rust image", "Sail image", "Glibc image"]
     types: [completed]
     branches: [main]
 
@@ -614,6 +614,7 @@ jobs:
       cargo_deny: ${{ steps.pins.outputs.cargo_deny }}
       cargo_binutils: ${{ steps.pins.outputs.cargo_binutils }}
       rust_tag: ${{ steps.pins.outputs.rust_tag }}
+      glibc: ${{ steps.pins.outputs.glibc }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -683,6 +684,10 @@ jobs:
             # the number of library variants the GCC image was built with, which the check of the
             # ELF image then finds installed
             echo "variants=$variants"
+            # o GCC de Linux entra quando a base-glibc já está publicada; sem ela, a ci-elf sai sem ele
+            glibc=no-glibc
+            digest=$(docker buildx imagetools inspect "$OWNER/base-glibc:latest" --format '{{.Manifest.Digest}}' 2>/dev/null) && glibc="$OWNER/base-glibc@$digest"
+            echo "glibc=$glibc"
           } >> "$GITHUB_OUTPUT"
 
       - name: Name the combination
@@ -696,6 +701,8 @@ jobs:
           SPIKE_NAME: ${{ steps.pins.outputs.spike_name }}
           VARIANTS: ${{ steps.pins.outputs.variants }}
           RUST_TAG: ${{ steps.pins.outputs.rust_tag }}
+          GLIBC: ${{ steps.pins.outputs.glibc }}
+          LIBS_SET: ${{ vars.LIBS_SET || 'default' }}
           FROM: ${{ needs.plan-vhdl.outputs.from }}
         run: |
           vhdl="${BUILT:-$(docker buildx imagetools inspect "$OWNER/ci-vhdl:$VHDL_SHORT" --format '{{.Manifest.Digest}}')}"
@@ -706,6 +713,9 @@ jobs:
           if [ -n "$VARIANTS" ]; then short="${short}-variants-${VARIANTS}"; fi
           # the tag of the Rust image: the rustc version and a hash of the versions of its cargo tools
           short="${short}-rust-${RUST_TAG}"
+          # o GCC de Linux e um conjunto diferente do default também fazem uma combinação nova
+          if [ "$GLIBC" != no-glibc ]; then short="${short}-g${GLIBC: -6}"; fi
+          if [ "$LIBS_SET" != default ]; then short="${short}-${LIBS_SET}"; fi
           # uma tag tem no máximo 128 caracteres: passar disso falha o plano em vez do push da imagem
           if [ "${#short}" -gt 128 ]; then
             echo "::error::the tag of the ELF combination has ${#short} characters, the limit is 128: $short"
@@ -784,6 +794,8 @@ jobs:
         PICOLIBC_RV64_IMAGE=ghcr.io/${{ github.repository_owner }}/base-picolibc-rv64:${{ needs.plan-elf.outputs.picolibc }}-${{ needs.plan-elf.outputs.gcc }}
         SPIKE_IMAGE=ghcr.io/${{ github.repository_owner }}/base-spike:${{ needs.plan-elf.outputs.spike }}
         RUST_IMAGE=ghcr.io/${{ github.repository_owner }}/base-rust:${{ needs.plan-elf.outputs.rust_tag }}
+        LIBS_SET=${{ vars.LIBS_SET || 'default' }}
+        GLIBC_IMAGE=${{ needs.plan-elf.outputs.glibc }}
         RUST_TOOLCHAIN=${{ needs.plan-elf.outputs.rust }}
         CARGO_AUDIT_VERSION=${{ needs.plan-elf.outputs.cargo_audit }}
         CARGO_DENY_VERSION=${{ needs.plan-elf.outputs.cargo_deny }}
@@ -829,7 +841,7 @@ jobs:
           test -s "$(riscv32-unknown-elf-gcc $v -print-libgcc-file-name)" || exit 1
         done
         # a libc e a libstdc++ só existem nas variantes pré-compiladas, listadas em .libs-set (RV32) e
-        # .libs-set-rv64 (vazio no conjunto act4); sem esses arquivos (picolibc antiga), confere todas
+        # .libs-set-rv64 (vazio nos conjuntos default e act4); sem esses arquivos (picolibc antiga), confere todas
         libs=/opt/riscv-foundation/riscv32-elf
         set_lines() { cat "$libs/.libs-set" "$libs/.libs-set-rv64" 2>/dev/null || riscv32-unknown-elf-gcc -print-multi-lib; }
         set_lines | while read -r line; do

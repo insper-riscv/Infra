@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
 # Teste do libs-build na imagem ci-elf: gera variantes que a imagem traz
-# pré-compiladas (a base I, a base E e o perfil completo), e compara o MD5 de cada
-# arquivo com o da biblioteca pré-compilada; depois gera a primeira de novo e
+# pré-compiladas e compara o MD5 de cada arquivo com o da biblioteca
+# pré-compilada; depois gera a primeira de novo e
 # compara as duas gerações entre si, byte a byte (o stamp.json inclusive).
 #
 #   tests/libs-build-md5.sh [<variante>...]
 #
-#   variante  o diretório de uma variante da lista do GCC (padrão:
-#             rv32im_zmmul/ilp32, rv32e_zmmul/ilp32e e o perfil completo
-#             rv32imc_zmmul_zca_zba_zbb_zbs/ilp32); tem de estar
-#             no conjunto pré-compilado da imagem
+#   variante  o diretório de uma variante da lista do GCC (padrão: até três
+#             das pré-compiladas da imagem); tem de estar nesse conjunto
 #
 # Variáveis: LIBS_BUILD (o comando, padrão libs-build, ou scripts/libs-build.sh
 # de uma cópia, com bash na frente) e LIBS_PREFIX. Falha na primeira diferença.
@@ -68,11 +66,20 @@ compare_prebuilt() {
 # O MD5 dos .specs do GCC da imagem, que a geração não pode mexer.
 specs_sum() { md5sum "$prefix"/lib/gcc/riscv32-unknown-elf/*/*.specs; }
 
+# As variantes a testar sem argumento: até três das que a imagem traz
+# pré-compiladas (.libs-set); numa imagem sem esse arquivo, que traz todas,
+# três variantes fixas.
+default_variants() {
+  if [[ -s "$prefix/.libs-set" ]]; then
+    cat "$prefix/.libs-set" "$prefix/.libs-set-rv64" | head -n 3 | cut -d';' -f1
+  else
+    printf '%s\n' rv32im_zmmul/ilp32 rv32e_zmmul/ilp32e rv64imc_zmmul_zca/lp64
+  fi
+}
+
 main() {
   local dirs=("$@") dir specs_before out
-  [[ "${#dirs[@]}" -gt 0 ]] \
-    || dirs=(rv32im_zmmul/ilp32 rv32e_zmmul/ilp32e
-      rv32imc_zmmul_zca_zba_zbb_zbs/ilp32)
+  [[ "${#dirs[@]}" -gt 0 ]] || mapfile -t dirs < <(default_variants)
   work="$(mktemp -d /tmp/libs-build-test.XXXXXX)"
   specs_before="$(specs_sum)"
   trap 'rm -rf "$work"' EXIT

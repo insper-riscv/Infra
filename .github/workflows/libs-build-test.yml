@@ -8,7 +8,7 @@ on:
     types: [completed]
     branches: [main]
   pull_request:
-    paths: [scripts/**, tests/libs-build-md5.sh, tests/libs-build-link.sh, docker/base/picolibc/**, docker/ci/elf/**]
+    paths: [scripts/**, tests/libs-build-md5.sh, tests/libs-build-link.sh, tests/libs-gdb.sh, tests/libs-gdb-rust.sh, docker/base/picolibc/**, docker/ci/elf/**]
   workflow_dispatch:
 
 concurrency:
@@ -50,3 +50,13 @@ jobs:
         env:
           LIBS_BUILD: bash scripts/libs-build.sh
         run: bash tests/libs-build-link.sh
+
+      - name: Stop in the libraries in the GDB simulator and list the sources
+        if: steps.image.outputs.ready == 'true' && hashFiles('tests/libs-gdb.sh') != ''
+        env:
+          LIBS_BUILD: bash scripts/libs-build.sh
+        run: bash tests/libs-gdb.sh
+
+      - name: Stop in the libcore in the GDB simulator and list the source
+        if: steps.image.outputs.ready == 'true' && hashFiles('tests/libs-gdb-rust.sh') != ''
+        run: bash tests/libs-gdb-rust.sh
