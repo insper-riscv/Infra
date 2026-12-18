@@ -13,7 +13,7 @@
 # exemplo), e a construção pré-compilada roda com o fonte em /gcc-src/gcc. O
 # -ffile-prefix-map troca o caminho do fonte reduzido por esse, e a saída sai
 # idêntica à da imagem.
-declare -g work src prefix tuple tool march mabi cxx_lib
+declare -g work src prefix tuple tool march mabi cxx_lib cxx_inc
 readonly PREBUILT_GCC_SRC=/gcc-src/gcc
 
 # Prepara os wrappers e a linha sintética, e cria o diretório de construção
@@ -47,8 +47,9 @@ check_cxx_source() {
   echo "libs-build: the reduced GCC tree configures the libstdc++"
 }
 
-# Constrói a libstdc++ da variante e define cxx_lib, o diretório com os .a que
-# o GCC instalou. A variante é a que o GCC escolheria para o par
+# Constrói a libstdc++ da variante e define cxx_lib, o diretório com os .a, e
+# cxx_inc, o dos cabeçalhos da variante (bits/c++config.h e os demais).
+# A variante dos .a é a que o GCC escolheria para o par
 # -march/-mabi, pois é nela que ele procura a biblioteca.
 build_cxx() {
   local multidir
@@ -61,4 +62,20 @@ build_cxx() {
     echo "libs-build: no libstdc++ in $multidir after the build" >&2
     exit 1
   }
+  cxx_inc="$(find_headers)"
+  [[ -s "$cxx_inc/bits/c++config.h" ]] || {
+    echo "libs-build: no c++config.h for the variant after the build" >&2
+    exit 1
+  }
+}
+
+# Imprime o diretório que tem o bits/c++config.h da variante construída: o da
+# linha sintética (ondemand/<mabi>) e, se o GCC não criou esse, o da raiz, que
+# é o da variante quando o par -march e -mabi é o padrão do compilador.
+find_headers() {
+  local root="$work/cxx/inst$prefix/$tuple/include/c++" config
+  config="$(find "$root" -path '*/ondemand/*/bits/c++config.h' | head -n 1)"
+  [[ -n "$config" ]] \
+    || config="$(find "$root" -path "*/$tuple/bits/c++config.h" | head -n 1)"
+  [[ -z "$config" ]] || dirname "$(dirname "$config")"
 }

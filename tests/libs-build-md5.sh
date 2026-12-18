@@ -12,15 +12,13 @@
 #             no conjunto pré-compilado da imagem
 #
 # Variáveis: LIBS_BUILD (o comando, padrão libs-build, ou scripts/libs-build.sh
-# de uma cópia do repositório, com bash na frente) e LIBS_PREFIX (o prefixo do GCC).
-# Termina com status 1 na primeira diferença.
+# de uma cópia, com bash na frente) e LIBS_PREFIX. Falha na primeira diferença.
 set -euo pipefail
 
 prefix="${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}"
 read -ra libs_build <<<"${LIBS_BUILD:-libs-build}"
 readonly FILES=(libc.a libm.a libstdc++.a libstdc++exp.a libsupc++.a)
 work=""
-
 # Imprime a mensagem no stderr e termina com status 1.
 fail() {
   echo "FAIL: $1" >&2
@@ -54,6 +52,8 @@ compare_prebuilt() {
     same_md5 "$path" "$out/${path##*/}" \
       || fail "${path##*/} of $dir differs from the pre-built"
   done
+  same_md5 "$lib"/../include/c++/*/riscv32-unknown-elf/"$dir"/bits/c++config.h \
+    "$out/include/bits/c++config.h" || fail "c++config.h of $dir differs"
   echo "ok    $dir: md5 equal to the pre-built (${#files[@]} files)"
 }
 
@@ -73,7 +73,7 @@ check_act4_set() {
   echo "ok    libs-set-act4.txt: every variant is in the GCC list and pre-built"
 }
 
-# Imprime o MD5 dos .specs do GCC da imagem, que a geração não pode mexer.
+# O MD5 dos .specs do GCC da imagem, que a geração não pode mexer.
 specs_sum() { md5sum "$prefix"/lib/gcc/riscv32-unknown-elf/*/*.specs; }
 
 main() {

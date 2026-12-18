@@ -47,7 +47,7 @@ A `ci-elf` acrescenta o que a geração pede ao host: `build-essential`, `libmpc
 4. Acha, pelo `-print-multi-directory` do GCC para o par `-march` e `-mabi`, o diretório "mais próximo" em que o GCC instalou a `libstdc++`, e copia de lá os arquivos para `--out`.
 5. Escreve o `stamp.json`.
 
-A saída em `--out` tem `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o` e o `picolibc.ld`.
+A saída em `--out` tem `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o`, o `picolibc.ld` e a pasta `include`, com os cabeçalhos de C++ da variante (`bits/c++config.h` e os demais). Para compilar e ligar com ela, o compilador recebe `-isystem <out>/include`, `-B <out>/` (os `crt0`) e `-L <out>` (as bibliotecas), além do `--specs=picolibc.specs` da imagem (`picolibcpp.specs` para C++).
 
 ### 3.1. O `stamp.json`
 
@@ -86,6 +86,7 @@ O `ar` e o `ranlib` rodam em modo determinístico (`D`), como na construção pr
 | :--- | :--- | :--- |
 | `tests/test_libs_scripts.py` | a escolha dos conjuntos e o arquivo do `act4`, a redução do fonte do GCC e a validação dos argumentos, com um compilador falso | `uv run pytest tests`, sem a imagem |
 | `tests/libs-build-md5.sh` | gera três variantes que a imagem traz pré-compiladas (a base I, a base E e o perfil completo) e compara o MD5 de cada arquivo com o da pré-compilada, e confere que cada linha de `libs-set-act4.txt` está na lista do GCC e pré-compilada; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
+| `tests/libs-build-link.sh` | compila e liga um programa C e um C++ com contêiner e exceção para variantes fora do conjunto pré-compilado (uma de RV32 e uma de RV64), só com as bibliotecas e os cabeçalhos gerados | dentro da `ci-elf` |
 
 ```bash
 docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organização>/ci-elf:latest \
@@ -99,9 +100,8 @@ Cada variante leva cerca de 2 minutos com 28 núcleos (medido). Com `LIBS_BUILD=
 | # | Limitação | Consequência |
 | ---: | :--- | :--- |
 | 1 | A `libgcc` não é gerada; o GCC usa a da variante mais próxima da lista | Uma variante fora da lista usa a `libgcc` de outra, que só difere nas extensões que ela não tem |
-| 2 | O `bits/c++config.h` e os demais cabeçalhos não são gerados; o `g++` usa os da variante mais próxima | Uma extensão que muda esse cabeçalho (a A, por exemplo) pode ficar fora de sincronia com a biblioteca gerada |
-| 3 | O GCC só usa a biblioteca gerada com `-L` para a pasta de `--out` | Sem o `-L`, o GCC escolhe a biblioteca pré-compilada mais próxima |
-| 4 | O `picolibc.specs` não é gerado, porque o build sem multilib não o produz | O `--specs=picolibc.specs` é o da imagem |
+| 2 | O GCC só usa a biblioteca e os cabeçalhos gerados com as opções da seção 3 | Sem elas, o GCC procura a variante pré-compilada mais próxima, e uma variante que a imagem não traz não compila C++ nem liga C |
+| 3 | O `picolibc.specs` não é gerado, porque o build sem multilib não o produz | O `--specs=picolibc.specs` é o da imagem |
 
 ---
 

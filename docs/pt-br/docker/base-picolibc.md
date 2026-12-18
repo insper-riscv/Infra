@@ -204,6 +204,7 @@ Um programa que usa `new` ou exceções puxa `getentropy` e `read` (e, por segur
 | Tags | `<commit da picolibc>-<commit do GCC>` e `latest`, em cada imagem |
 | Rótulos | `picolibc.commit`, `riscv-gnu-toolchain.commit`, `riscv-gnu-toolchain.variants` (o número de variantes desse GCC) e `libs.set` (o `LIBS_SET` da imagem), além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
 | Agenda | todo dia, 03:10 UTC, e quando a `GCC image` termina com sucesso na `main` |
+| Conjunto pré-compilado | o workflow passa `LIBS_SET` da variável do repositório de mesmo nome, e `full` quando ela não existe |
 | Plataformas | `linux/amd64` e `linux/arm64` |
 
 O workflow segue a série 1 (`SERIES`), então o run agendado usa a tag de release `1.x.y` mais recente. O run agendado espera um run da `GCC image` que esteja em andamento, e o fim desse run dispara este workflow de novo com o GCC novo. A tag tem só os dois commits, então o run também compara o número de variantes do rótulo da imagem dessa tag com o do GCC, e constrói de novo quando diferem. As duas imagens são construídas juntas, e a falta de qualquer uma constrói as duas.
