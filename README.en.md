@@ -2,7 +2,7 @@
 
 🌐 [Português](README.md) · [English](README.en.md)
 
-The infrastructure of the RV32 project: the Docker images with the test tools and the guides to set up a machine with them.
+The infrastructure of the Insper RISC-V project: the Docker images with the test tools and the guides to set up a machine with them.
 
 ## 1. What is here
 
