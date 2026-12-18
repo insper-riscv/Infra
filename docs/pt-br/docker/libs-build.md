@@ -117,7 +117,7 @@ Com `LIBS_SET=none`, a imagem não traz os alvos pré-compilados do RV32, e todo
 | Teste | O que prova | Onde roda |
 | :--- | :--- | :--- |
 | `tests/test_libs_scripts.py` | a escolha dos conjuntos e o arquivo do `act4`, a redução do fonte do GCC e a validação dos argumentos, com um compilador falso | `uv run pytest tests`, sem a imagem |
-| `tests/libs-build-md5.sh` | gera três variantes que a imagem traz pré-compiladas (a base I, a base E e o perfil completo) e compara o MD5 de cada arquivo com o da pré-compilada, sem as seções de depuração; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
+| `tests/libs-build-md5.sh` | gera até três variantes que a imagem traz pré-compiladas e compara o MD5 de cada arquivo com o da pré-compilada, sem as seções de depuração; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
 | `tests/libs-build-link.sh` | compila e liga um programa C e um C++ com contêiner e exceção para variantes fora do conjunto pré-compilado (uma de RV32 e uma de RV64), só com as bibliotecas e os cabeçalhos gerados | dentro da `ci-elf` |
 | `tests/libs-gdb.sh` | para no simulador do GDB dentro de `memcpy`, `printf`, uma função da `libstdc++` e uma da `libgcc` e confere a listagem do fonte | dentro da `ci-elf` |
 | `tests/libs-set-act4.sh` | cada linha de `libs-set-act4.txt` está na lista do GCC e pré-compilada | dentro de uma `ci-elf` com o conjunto `act4` |
