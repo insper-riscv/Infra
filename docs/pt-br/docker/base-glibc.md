@@ -1,6 +1,6 @@
 # base-glibc
 
-`ghcr.io/<organização>/base-glibc` contém o GCC de Linux do `riscv-gnu-toolchain` (o alvo `make linux`) com a glibc, os cabeçalhos do kernel e a `libstdc++` ligada à glibc, sob `/opt/riscv-foundation/riscv-linux`. É um compilador à parte do GCC bare-metal da [`base-gcc`](base-gcc.md), com prefixo próprio, e não altera a `base-gcc` nem a [`base-picolibc`](base-picolibc.md). A visão geral das imagens está em [README.md](README.md).
+`ghcr.io/<organização>/base-glibc` contém o GCC de Linux do `riscv-gnu-toolchain` (o alvo `make linux`) com a glibc, os cabeçalhos do último release do kernel Linux e a `libstdc++` ligada à glibc, sob `/opt/riscv-foundation/riscv-linux`. É um compilador à parte do GCC bare-metal da [`base-gcc`](base-gcc.md), com prefixo próprio, e não altera a `base-gcc` nem a [`base-picolibc`](base-picolibc.md). A visão geral das imagens está em [README.md](README.md).
 
 ## 1. O que contém
 
@@ -8,12 +8,12 @@
 | :--- | :--- |
 | Binutils e GCC | `riscv64-unknown-linux-gnu-*` (`gcc`, `g++`, `as`, `ld`, `readelf` e os demais), com C e C++ |
 | glibc | construída pelo GCC do próprio prefixo, uma vez para cada variante (seção 2), instalada no sysroot `/opt/riscv-foundation/riscv-linux/sysroot` |
-| Cabeçalhos do kernel | os de `linux-headers/include` do `riscv-gnu-toolchain`, no sysroot, em `usr/include` |
+| Cabeçalhos do kernel | os do release de mainline `vX.Y` mais alto do kernel Linux (hoje `v7.3`), e não os `linux-headers` do `riscv-gnu-toolchain`, instalados para RISC-V no sysroot, em `usr/include` (seção 2.1) |
 | `libstdc++`, `libsupc++` e `libgcc` | do mesmo GCC, ligadas à glibc, estáticas e compartilhadas, mais os cabeçalhos de C++ em `riscv64-unknown-linux-gnu/include/c++/<versão do GCC>` |
 
-O arquivo `/opt/riscv-foundation/riscv-linux/.glibc.tag` tem duas linhas. A primeira é o commit do `riscv-gnu-toolchain`, e a segunda tem as versões do GCC, da glibc e dos cabeçalhos do kernel e o número de variantes (`gcc 16.1.0, glibc 2.44, linux-headers 6.16, 4 variants`).
+O arquivo `/opt/riscv-foundation/riscv-linux/.glibc.tag` tem três linhas. A primeira é o commit do `riscv-gnu-toolchain`, a segunda o commit da tag do kernel, e a terceira tem as versões do GCC, da glibc e dos cabeçalhos do kernel e o número de variantes (`gcc 16.1.0, glibc 2.44, linux-headers 7.3, 4 variants`).
 
-O GCC, a glibc e os cabeçalhos saem todos do mesmo commit do `riscv-gnu-toolchain`, o mesmo do rótulo `riscv-gnu-toolchain.commit` da `base-gcc`, então a versão do GCC de Linux é a do GCC bare-metal. Não há patch.
+O GCC e a glibc saem do mesmo commit do `riscv-gnu-toolchain`, o do rótulo `riscv-gnu-toolchain.commit` da `base-gcc`, então a versão do GCC de Linux é a do GCC bare-metal. Os cabeçalhos do kernel vêm do próprio kernel. Não há patch.
 
 ## 2. Variantes
 
@@ -28,22 +28,28 @@ O compilador é um só, multilib, com o triplo `riscv64-unknown-linux-gnu`, e es
 
 O conjunto é o do próprio `riscv-gnu-toolchain`. O GCC de Linux não aceita `--with-multilib-generator` (só o de ELF aceita), então não há como escolher outras variantes sem mudar o fonte. A glibc de RV32 só tem os ABIs `ilp32` e `ilp32d` (os `LIBC_SLIBDIR_RTLDDIR` de `sysdeps/unix/sysv/linux/riscv/configure.ac` listam só esses dois), e a de RV64 só `lp64` e `lp64d`. O padrão do compilador é `rv64gc` com `lp64d`.
 
-A versão da glibc, `2.44`, vem de `version.h` do submódulo `glibc`, e a dos cabeçalhos do kernel, `6.16`, de `linux-headers/include/linux/version.h`. O kernel mínimo de cada largura é o `arch_minimum_kernel` do `configure.ac` da glibc, e o build usa `--enable-kernel=3.0.0`, abaixo desse mínimo, então vale o da arquitetura.
+A versão da glibc, `2.44`, vem de `version.h` do submódulo `glibc`. O kernel mínimo de cada largura é o `arch_minimum_kernel` do `configure.ac` da glibc, que ela grava na nota `ABI-tag` do `libc.so.6` (5.4.0 em RV32 e 4.15.0 em RV64). O build usa `--enable-kernel=3.0.0`, abaixo desses mínimos, então vale o da arquitetura, também com cabeçalhos mais novos.
+
+### 2.1. Cabeçalhos do kernel
+
+O release é a tag de mainline `vX.Y` mais alta do repositório de Linus Torvalds, sem `-rc` e sem pontos estáveis `X.Y.Z`, nunca uma branch em movimento. O `Dockerfile` baixa o `linux-X.Y.tar.xz` do cdn.kernel.org, confere o sha256 contra o `sha256sums.asc` do mesmo diretório e o commit que o `git archive` grava no tarball contra `KERNEL_COMMIT`, instala com `make headers_install ARCH=riscv` e entrega o resultado ao `configure` do `riscv-gnu-toolchain` em `--with-linux-headers-src`, que o usa no lugar dos `linux-headers` dele. Um release novo do kernel dá outra tag de imagem, e o workflow o constrói.
 
 ## 3. Verificação do build
 
-O `Dockerfile` falha antes de publicar se o compilador não lista as quatro variantes, ou se um programa C e um C++ (com `std::vector`, `std::map` e uma exceção) não compilam e ligam, estáticos e dinâmicos, para cada uma. O script é `docker/base/glibc/smoke.sh`, e confere também a classe, a máquina, o ABI de ponto flutuante e o interpretador de cada ELF. Nenhum programa é executado, porque a execução depende do Linux em RV32 e RV64.
+O `Dockerfile` falha antes de publicar se os cabeçalhos do sysroot não são os de `KERNEL_TAG`, se o compilador não lista as quatro variantes, se o kernel mínimo da glibc de uma variante não é o da seção 2, ou se um programa C e um C++ (com `std::vector`, `std::map` e uma exceção) não compilam e ligam, estáticos e dinâmicos, para cada uma. O script é `docker/base/glibc/smoke.sh`, que escreve os programas com `programs.sh` e confere também a classe, a máquina, o ABI de ponto flutuante e o interpretador de cada ELF. Nenhum programa é executado, porque a execução depende do Linux em RV32 e RV64.
 
 ## 4. Tamanho e tempo
 
-Medidos com o commit `317ee3d` do `riscv-gnu-toolchain`, num build de 28 núcleos (estação compartilhada com outros jobs).
+Medidos com o commit `317ee3d` do `riscv-gnu-toolchain` e os cabeçalhos do kernel `v7.3`, num build limitado a 12 núcleos.
 
 | Item | Valor |
 | :--- | :--- |
-| Tempo do build | 1128 s (cerca de 19 minutos) |
+| Tempo do build do toolchain | 1409 s (cerca de 23 minutos) |
+| `make headers_install` | 13 s |
+| Disco da árvore de construção | 13 GB |
 | Prefixo, sem remover símbolos | 2,7 GB |
 | Prefixo, com os programas do host sem símbolos | 744 MB |
-| Sysroot (glibc e cabeçalhos) | 213 MB |
+| Sysroot (glibc e cabeçalhos) | 214 MB |
 | `libexec` (`cc1`, `cc1plus` e o `lto`) | 204 MB |
 | `bin` | 108 MB |
 | `riscv64-unknown-linux-gnu` (`libstdc++` e cabeçalhos C++) | 120 MB |
@@ -57,21 +63,24 @@ Um programa C++ estático com contêiner e exceção tem cerca de 2 MB em RV64.
 | :--- | :--- |
 | Receita | `docker/base/glibc/Dockerfile` |
 | Imagem | `base-glibc` |
-| Tags | `<commit do riscv-gnu-toolchain>` e `latest` |
-| Rótulos | `riscv-gnu-toolchain.commit`, `glibc.gcc`, `glibc.version` e `glibc.linux-headers`, além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
+| Tags | `<commit do riscv-gnu-toolchain>-<commit do kernel>` e `latest` |
+| Rótulos | `riscv-gnu-toolchain.commit`, `kernel.tag`, `kernel.commit`, `glibc.gcc`, `glibc.version` e `glibc.linux-headers`, além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
 | Plataformas | `linux/amd64` e `linux/arm64`, cada uma construída no runner nativo, porque o resultado inclui o compilador, que é um programa do host |
 
 ## 6. Construindo localmente
 
 ```bash
 docker build -f docker/base/glibc/Dockerfile -t base-glibc \
-  --build-arg RISCV_GNU_TOOLCHAIN_COMMIT="$(docker image inspect base-gcc --format '{{index .Config.Labels "riscv-gnu-toolchain.commit"}}')" .
+  --build-arg RISCV_GNU_TOOLCHAIN_COMMIT="$(docker image inspect base-gcc --format '{{index .Config.Labels "riscv-gnu-toolchain.commit"}}')" \
+  --build-arg KERNEL_TAG=v7.3 .
 ```
 
 | Argumento | Padrão | Significado |
 | :--- | :--- | :--- |
 | `BASE_IMAGE` | `ubuntu:26.04` | imagem base |
 | `RISCV_GNU_TOOLCHAIN_COMMIT` | nenhum | o commit do `riscv-gnu-toolchain` a compilar |
+| `KERNEL_TAG` | nenhum | a tag `vX.Y` do kernel de que saem os cabeçalhos |
+| `KERNEL_COMMIT` | vazio | quando dado, o build falha se o commit do tarball é outro |
 | `PREFIX` | `/opt/riscv-foundation/riscv-linux` | o prefixo da instalação, que o sysroot grava |
 | `GCC_VERSION`, `GLIBC_VERSION` e `LINUX_HEADERS_VERSION` | vazios | quando dados, o build falha se a versão construída é outra, e vão nos rótulos |
 
