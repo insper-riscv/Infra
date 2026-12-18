@@ -46,6 +46,8 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
 
 A level contains every level below it, so a CI job takes the lowest level that has what it needs.
 
+The `ci-elf` ships only a set of the pre-built C and C++ library variants, and the `libs-build` command generates the others on demand, with an identical result ([libs-build.md](libs-build.md)).
+
 The base images, one per tool:
 
 | Image | Holds | File |

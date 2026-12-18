@@ -6,10 +6,11 @@
 
 | Item | Detail |
 | :--- | :--- |
-| picolibc | the C library compiled by the GCC of the latest `base-gcc`, installed into the sysroot, once for each of the 192 variants of the width of the image (section 2.1) |
+| picolibc | the C library compiled by the GCC of the latest `base-gcc`, installed into the sysroot, once for each variant of the pre-built set of the width of the image (section 2.5) |
 | `libsupc++` and `libstdc++` | the C++ libraries of the same GCC, built against the installed picolibc, for the same variants (section 4), and the C++ headers in `riscv32-unknown-elf/include/c++/<GCC version>` |
+| Sources to generate other variants | only in the 32-bit image: the reduced GCC source tree and the picolibc source, in `libs-src`, which [`libs-build`](libs-build.md) uses in the `ci-elf` |
 
-The file `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` in the 64-bit image) has two lines. The first is the picolibc commit, and the second is the version, the date of the commit, the short commit, the number of library variants of the image and the libstdc++ version (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`).
+The file `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` in the 64-bit image) has two lines. The first is the picolibc commit, and the second is the version, the date of the commit, the short commit, the number of library variants of the image and the libstdc++ version (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`; in a set other than `full`, the number is followed by the set name, as in `6 variants (act4 set)`). The `.libs-set` file (`.libs-set-rv64` in the 64-bit image) has one `<directory>;<flags>` line for each pre-built variant, in the `-print-multi-lib` format.
 
 picolibc is compiled by a cross compiler, so the build uses the latest GCC image. The image carries the commit of that GCC in the label `riscv-gnu-toolchain.commit`, and a new GCC makes a new picolibc build.
 
@@ -116,6 +117,21 @@ The extension added for `m` is not the variant `_zmmul` of section 2.1. The M ex
 | `rv64im/lp64` | `rv64im_zmmul/lp64` |
 | `rv64imafdc/lp64d` | `rv64imafdc_zicsr_zmmul_zaamo_zalrsc_zca_zcd/lp64d` |
 
+### 2.5. Pre-built sets
+
+The `LIBS_SET` argument chooses which variants of section 2.1 the image builds. The others are generated on demand by [`libs-build`](libs-build.md), with a result identical to the pre-built one. `scripts/libs-set.sh` selects the variants among those the GCC lists, so a reduced `MULTILIB` in `base-gcc` also reduces the set.
+
+| `LIBS_SET` | Variants per width | What it has |
+| :--- | ---: | :--- |
+| `act4` | 12 of RV32 and 0 of RV64 | the variants of `scripts/libs-set-act4.txt` (the root, `rv32i_zmmul`, `rv32im_zmmul`, `rv32ic_zca`, `rv32ic_zmmul_zca`, `rv32imc_zmmul_zca_zba_zbb_zbs`, `rv32e`, `rv32e_zmmul`, `rv32em_zmmul`, `rv32ec_zca`, `rv32ec_zmmul_zca` and `rv32emc_zmmul_zca_zba_zbb_zbs`); the 64-bit image ships without libraries |
+| `full` | 192 | all of them |
+| `small` | 48 | without A and without B (section 2.2), with bases I and E |
+| `tiny` | 18 | `small` with only base I and only the natural ABI of each float (`ilp32` without float, `ilp32f` with F, `ilp32d` with F and D, and the `lp64*` ones at width 64) |
+
+The default is `act4`. Each RV32 variant takes about 24 MB and each RV64 one about 34 MB, and the reduced GCC tree and the picolibc source add up to 156 MB.
+
+The `act4` set is the minimum of each ACT4 test (the `# MARCH:` of the header of each `.S` test of `rv32i` and `rv32e`, with only the extensions the processor implements) plus the full integration profile, and the two full profiles are the variants `rv32imc_zmmul_zca_zba_zbb_zbs/ilp32` and `rv32emc_zmmul_zca_zba_zbb_zbs/ilp32e`. Zba, Zbb and Zbs alone fall on the root, because the GCC only has the joint B variant. The variants are in `scripts/libs-set-act4.txt`, one per line, and `scripts/libs-set-act4-gen.sh <ACT4 tests folder> [<march>...]` regenerates them from the headers and extra `-march` values when the ACT4 or the profiles change. Since the ACT4 tests are assembly, the pre-built library serves the C and C++ programs of the same profiles. The 64-bit image has an empty set, and the RV64 libraries come from [`libs-build`](libs-build.md).
+
 ## 3. How the GCC chooses the variant
 
 The compiler receives `-march` and `-mabi`, or uses the default of the build (`rv32i` with `ilp32`) when they are absent. It then takes the variant by these rules, and `--specs=picolibc.specs` finds `libc.a` in the directory of that same variant.
@@ -154,7 +170,7 @@ riscv32-unknown-elf-gcc -print-multi-lib
 
 ## 4. C++ libraries
 
-`libsupc++` and `libstdc++` are built in the same `Dockerfile`, after picolibc is installed and checked, against its headers and its `libc`. Each image builds the libraries of the variants of its width (192), in batches of `CXX_BATCH` variants (12 by default): each batch is configured, built and installed, and its build tree is deleted before the next one, which keeps the disk at about 0.65 GB for each variant of the batch.
+`libsupc++` and `libstdc++` are built in the same `Dockerfile`, after picolibc is installed and checked, against its headers and its `libc`. Each image builds the libraries of the variants of the `LIBS_SET` set of its width (192 in `full`), in batches of `CXX_BATCH` variants (12 by default): each batch is configured, built and installed, and its build tree is deleted before the next one, which keeps the disk at about 0.65 GB for each variant of the batch.
 
 | Item | Detail |
 | :--- | :--- |
@@ -164,7 +180,7 @@ riscv32-unknown-elf-gcc -print-multi-lib
 | Exceptions and RTTI | enabled |
 | `libatomic` | not built: the GCC marks it as unsupported for `riscv32-unknown-elf` |
 
-A variant without the library does not compile C++, because its `c++config.h` is missing. The image of each width carries only the libraries of the variants of that width.
+A variant without the library does not compile C++, because its `c++config.h` is missing. The image of each width carries only the libraries of the variants of that width and of the chosen set; the others come from [`libs-build`](libs-build.md).
 
 `picolibc.specs` links only the `crt0` and leaves `*endfile` empty, so a C++ program with exceptions needs `crtbegin` and `crtend`, which register and end the unwind frames. `picolibcpp.specs` (`--specs=picolibcpp.specs`) already links them, and it is the spec to use for C++. With `picolibc.specs`, the equivalent spec is:
 
@@ -186,7 +202,7 @@ A program that uses `new` or exceptions pulls in `getentropy` and `read` (and, f
 | Workflow | `Picolibc image` |
 | Images | `base-picolibc` (`WIDTH=32`, the RV32 variants) and `base-picolibc-rv64` (`WIDTH=64`, the RV64 ones), built by the same workflow, one for each width |
 | Tags | `<picolibc commit>-<GCC commit>` and `latest`, in each image |
-| Labels | `picolibc.commit`, `riscv-gnu-toolchain.commit` and `riscv-gnu-toolchain.variants` (the number of variants of that GCC), besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
+| Labels | `picolibc.commit`, `riscv-gnu-toolchain.commit`, `riscv-gnu-toolchain.variants` (the number of variants of that GCC) and `libs.set` (the `LIBS_SET` of the image), besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
 | Schedule | every day, 03:10 UTC, and when `GCC image` finishes successfully on `main` |
 | Platforms | `linux/amd64` and `linux/arm64` |
 
@@ -206,7 +222,7 @@ Each image is built once, on `linux/amd64`, and published for `linux/amd64` and 
 
 ```bash
 docker build -f docker/base/picolibc/Dockerfile -t base-picolibc \
-  --build-arg GCC_IMAGE=base-gcc \
+  --build-arg GCC_IMAGE=base-gcc --build-arg LIBS_SET=act4 \
   --build-arg PICOLIBC_COMMIT="$(git ls-remote https://github.com/picolibc/picolibc 'refs/tags/1.8.12^{}' | cut -f1)" \
   --build-arg GCC_COMMIT="$(docker image inspect base-gcc --format '{{index .Config.Labels "riscv-gnu-toolchain.commit"}}')" .
 ```
@@ -218,7 +234,7 @@ docker build -f docker/base/picolibc/Dockerfile -t base-picolibc-rv64 --build-ar
   --build-arg GCC_IMAGE=base-gcc --build-arg PICOLIBC_COMMIT=<commit> --build-arg GCC_COMMIT=<commit> .
 ```
 
-The build takes hours, because it builds libstdc++ for 192 variants. The `MULTILIB` argument of [`base-gcc`](base-gcc.md) reduces the variants (picolibc follows the compiler's list), which shortens both builds.
+The build of the `full` set takes hours, because it builds libstdc++ for 192 variants. The `LIBS_SET` argument (section 2.5) and the `MULTILIB` argument of [`base-gcc`](base-gcc.md) reduce the variants (picolibc follows the compiler's list), which shortens both builds.
 
 | Argument | Default | Meaning |
 | :--- | :--- | :--- |
@@ -227,6 +243,7 @@ The build takes hours, because it builds libstdc++ for 192 variants. The `MULTIL
 | `PICOLIBC_COMMIT` | none | the picolibc commit to compile |
 | `GCC_COMMIT` | none | the GCC commit of that image, where the libstdc++ source comes from, recorded in the label `riscv-gnu-toolchain.commit` |
 | `WIDTH` | `32` | `32` builds the RV32 variants (the root and the `rv32` ones), and `64` the RV64 ones |
+| `LIBS_SET` | `act4` | the pre-built set: `act4`, `full`, `small` or `tiny` (section 2.5) |
 | `CXX_BATCH` | `12` | how many libstdc++ variants are built before the build tree is deleted |
 | `CXX_JOBS` | `auto` | how many batches are built at the same time: a number, or `auto` for one for every 7 cores of the builder |
 

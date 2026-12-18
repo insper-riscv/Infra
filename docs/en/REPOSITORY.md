@@ -10,8 +10,8 @@
 | `.github/workflows/` | The workflows of section 2 |
 | `.github/scripts/` | The scripts of section 3 |
 | `.github/actions/` | The composite actions of section 4 |
-| `scripts/` | The list of GCC variants, the build of the C++ libraries and the cleanup of old versions of the packages |
-| `tests/` | The tests of the `version-bump` action |
+| `scripts/` | The list of GCC variants, the pre-built set of the libraries, the build of the C++ libraries, the `libs-build` that generates a variant on demand and the cleanup of old versions of the packages |
+| `tests/` | The tests of the `version-bump` action and of the on-demand library scripts |
 | `pyproject.toml` and `uv.lock` | The environment of the tests and of the Python tools of the guides (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` and `ruff`) |
 | `docs/` | The documents, in `en/` and `pt-br/` |
 

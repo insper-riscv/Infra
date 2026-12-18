@@ -1,0 +1,108 @@
+# libs-build
+
+`libs-build` é o comando da [`ci-elf`](ci-elf.md) que gera, para uma variante de `-march` e `-mabi`, as bibliotecas C e C++ que a imagem não traz pré-compiladas. A saída é idêntica byte a byte à biblioteca pré-compilada da mesma variante. A visão geral das imagens está em [README.md](README.md).
+
+## 1. Interface
+
+```bash
+libs-build --march <string> --mabi <abi> --width 32|64 --out <dir>
+libs-build --check
+```
+
+| Opção | Significado |
+| :--- | :--- |
+| `--march` | o `-march` da variante, como `rv32imc_zmmul_zca`; tem de começar por `rv` e a largura |
+| `--mabi` | `ilp32`, `ilp32f`, `ilp32d`, `ilp32e`, `lp64`, `lp64f`, `lp64d` ou `lp64e`; tem de ser da largura de `--march` |
+| `--width` | `32` ou `64` |
+| `--out` | a pasta da saída, criada se faltar |
+| `--check` | configura a `libstdc++` contra a árvore reduzida do GCC e não grava nada; prova que a árvore serve ao GCC instalado |
+
+O comando termina com status diferente de zero em qualquer falha, e a causa vai para o `stderr`. O status 2 é de argumento fora das listas permitidas, antes de qualquer compilação.
+
+| Variável | Padrão | Significado |
+| :--- | :--- | :--- |
+| `LIBS_PREFIX` | `/opt/riscv-foundation/riscv32-elf` | o prefixo do GCC |
+| `LIBS_SRC` | `<prefixo>/libs-src` | a pasta com `gcc` e `picolibc` (seção 2) |
+| `LIBS_JOBS` | `nproc` | processos paralelos do `ninja` e do `make` |
+| `LIBS_KEEP_WORK` | vazia | quando definida, a pasta temporária não é apagada, para depurar |
+
+## 2. O que a imagem traz para gerar
+
+Os fontes ficam em `/opt/riscv-foundation/riscv32-elf/libs-src`, deixados pela [`base-picolibc`](base-picolibc.md) de 32 bits.
+
+| Pasta | Conteúdo | Tamanho |
+| :--- | :--- | ---: |
+| `libs-src/gcc` | o fonte do GCC reduzido ao que a `libstdc++` precisa: `libstdc++-v3` (sem o `testsuite`), `libgcc`, `config`, `include`, `libiberty`, `libbacktrace`, os arquivos da raiz, `gcc/configure`, `gcc/configure.tgt`, `gcc/BASE-VER`, `contrib/relpath.sh` e o `config-lang.in` de cada linguagem | 88 MB |
+| `libs-src/picolibc` | o fonte da picolibc no commit da imagem, já com o patch da RV64E e sem o `.git` | 68 MB |
+
+A redução é de `scripts/gcc-min-tree.sh`, que confere antes que o `gcc/BASE-VER` é a versão do GCC instalado. Se o GCC passar a pedir outro arquivo, o `configure` ou o `make` da `libstdc++` falha com a falta dele, e o `libs-build` diz que a árvore reduzida é a causa. O build da `base-picolibc` roda `libs-build --check` antes de publicar, então essa falha aparece na construção da imagem.
+
+A `ci-elf` acrescenta o que a geração pede ao host: `build-essential`, `libmpc-dev`, `libmpfr-dev`, `libgmp-dev`, `zlib1g-dev`, `gawk`, `bison`, `flex` e `texinfo`, e o `meson` e o `ninja` numa instalação à parte do `uv`, com os dois comandos ligados em `/usr/local/bin`.
+
+## 3. O que o comando faz
+
+1. Valida os argumentos contra as listas permitidas.
+2. Compila a picolibc da variante com o `meson`, sem multilib, num diretório temporário.
+3. Compila a `libsupc++` e a `libstdc++` com os mesmos wrappers e o mesmo `configure` da construção pré-compilada, em que o wrapper do compilador responde ao `-print-multi-lib` com uma única linha sintética no lugar de filtrar a lista real do GCC, que não tem a variante.
+4. Acha, pelo `-print-multi-directory` do GCC para o par `-march` e `-mabi`, o diretório "mais próximo" em que o GCC instalou a `libstdc++`, e copia de lá os arquivos para `--out`.
+5. Escreve o `stamp.json`.
+
+A saída em `--out` tem `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o` e o `picolibc.ld`.
+
+### 3.1. O `stamp.json`
+
+```json
+{
+  "picolibc_commit": "2ae376c6cdf4fef90ca2388ecf7a07457fa63cff",
+  "gcc_commit": "317ee3dd0f45156fbfbd112db9899e0933fb2911",
+  "gcc_version": "16.1.0",
+  "march": "rv32imc_zmmul_zca",
+  "mabi": "ilp32",
+  "width": 32,
+  "flags": "-Os -mcmodel=medlow -msave-restore -fno-common",
+  "sha256": {
+    "libc.a": "1027f01a...",
+    "libstdc++.a": "d6176c84..."
+  }
+}
+```
+
+Os commits saem de `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` e `.tag`. A chave de cache do Tools é `march`, `mabi`, `width`, `picolibc_commit` e `gcc_commit`.
+
+### 3.2. Por que a saída é idêntica à pré-compilada
+
+A informação de depuração da picolibc e algumas strings da `libstdc++` guardam caminhos, então dois builds só dão o mesmo MD5 se os caminhos forem os mesmos. O comando os iguala aos da construção pré-compilada.
+
+| Biblioteca | Caminho na pré-compilada | O que o comando faz |
+| :--- | :--- | :--- |
+| picolibc | construção em `/build/out`, fonte em `/src` (`../../src` no arquivo objeto) | copia o fonte para `<temp>/src`, constrói em `<temp>/build/out` e troca o diretório de construção por `/build/out` com `-fdebug-prefix-map` |
+| `libstdc++` | fonte em `/gcc-src/gcc` | troca o caminho do fonte reduzido por esse com `-ffile-prefix-map` |
+
+O `ar` e o `ranlib` rodam em modo determinístico (`D`), como na construção pré-compilada, então dois runs do comando também dão arquivos idênticos.
+
+## 4. Testes
+
+| Teste | O que prova | Onde roda |
+| :--- | :--- | :--- |
+| `tests/test_libs_scripts.py` | a escolha dos conjuntos e o arquivo do `act4`, a redução do fonte do GCC e a validação dos argumentos, com um compilador falso | `uv run pytest tests`, sem a imagem |
+| `tests/libs-build-md5.sh` | gera três variantes que a imagem traz pré-compiladas (a base I, a base E e o perfil completo) e compara o MD5 de cada arquivo com o da pré-compilada, e confere que cada linha de `libs-set-act4.txt` está na lista do GCC e pré-compilada; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
+
+```bash
+docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organização>/ci-elf:latest \
+  bash tests/libs-build-md5.sh
+```
+
+Cada variante leva cerca de 2 minutos com 28 núcleos (medido). Com `LIBS_BUILD=scripts/libs-build.sh` o teste usa a cópia do repositório no lugar do comando da imagem.
+
+## 5. Limitações
+
+| # | Limitação | Consequência |
+| ---: | :--- | :--- |
+| 1 | A `libgcc` não é gerada; o GCC usa a da variante mais próxima da lista | Uma variante fora da lista usa a `libgcc` de outra, que só difere nas extensões que ela não tem |
+| 2 | O `bits/c++config.h` e os demais cabeçalhos não são gerados; o `g++` usa os da variante mais próxima | Uma extensão que muda esse cabeçalho (a A, por exemplo) pode ficar fora de sincronia com a biblioteca gerada |
+| 3 | O GCC só usa a biblioteca gerada com `-L` para a pasta de `--out` | Sem o `-L`, o GCC escolhe a biblioteca pré-compilada mais próxima |
+| 4 | O `picolibc.specs` não é gerado, porque o build sem multilib não o produz | O `--specs=picolibc.specs` é o da imagem |
+
+---
+
+Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../../LICENSE).

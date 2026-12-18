@@ -6,3 +6,10 @@
 !scripts/cxx-libs-batch.sh
 !docker/base/gcc/patches/*.patch
 !docker/base/picolibc/patches/*.patch
+!scripts/libs-set.sh
+!scripts/gcc-min-tree.sh
+!scripts/libs-build.sh
+!scripts/libs-build-picolibc.sh
+!scripts/libs-build-cxx.sh
+!scripts/libs-build-stamp.sh
+!scripts/libs-set-act4.txt

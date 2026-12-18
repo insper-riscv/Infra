@@ -9,8 +9,8 @@
 #                       [<jobs>]
 #
 #   width       32 ou 64: quais variantes construir (para 32, a raiz do
-#               diretório de bibliotecas e toda variante rv32; para 64, toda
-#               variante rv64)
+#               diretório de bibliotecas e as rv32; para 64, as rv64), as do
+#               conjunto LIBS_SET (padrão full, de scripts/libs-set.sh)
 #   gcc-source  o diretório gcc do riscv-gnu-toolchain
 #   prefix      onde o GCC e a picolibc estão instalados
 #   destdir     a raiz sob a qual as bibliotecas e os cabeçalhos são instalados
@@ -35,7 +35,7 @@ die() {
 }
 
 # Lê os argumentos e define as globais: width, src, prefix, dest, batch, jobs,
-# threads, tool, pick (as variantes da largura) e cmodel (modelo de código).
+# threads, tool e cmodel (modelo de código).
 parse_args() {
   [ "$#" -eq 5 ] || [ "$#" -eq 6 ] || die "usage: $0 <width> <gcc-source> \
 <prefix> <destdir> <batch-size> [<jobs>]"
@@ -51,15 +51,15 @@ parse_args() {
   [ "$threads" -ge 1 ] || threads=1
   tool="$prefix/bin/$tuple"
   case "$width" in
-    32) pick='^(\.|rv32)' cmodel=medlow ;;
-    64) pick='^rv64' cmodel=medany ;;
+    32) cmodel=medlow ;;
+    64) cmodel=medany ;;
     *) die "width must be 32 or 64" ;;
   esac
 }
 
 # Divide as variantes da largura em lotes (work/batch.NN) de batch variantes.
 split_batches() {
-  "$tool-gcc" -print-multi-lib | grep -E "$pick" >"$work/all.txt"
+  bash "$here/libs-set.sh" "$width" "${LIBS_SET:-full}" "$tool" >"$work/all.txt"
   split -l "$batch" -d "$work/all.txt" "$work/batch."
   echo "libstdc++ for $(wc -l <"$work/all.txt") variants of width $width," \
     "in batches of $batch"
