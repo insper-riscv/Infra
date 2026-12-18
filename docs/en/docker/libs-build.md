@@ -47,7 +47,7 @@ The `ci-elf` adds what the generation asks of the host: `build-essential`, `libm
 4. Finds, through the GCC `-print-multi-directory` for the `-march` and `-mabi` pair, the "closest" directory where the GCC installed the `libstdc++`, and copies the files from there to `--out`.
 5. Writes `stamp.json`.
 
-The output in `--out` has `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, the `crt0*.o` and `picolibc.ld`.
+The output in `--out` has `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, the `crt0*.o`, `picolibc.ld` and the `include` folder, with the C++ headers of the variant (`bits/c++config.h` and the others). To compile and link with it, the compiler takes `-isystem <out>/include`, `-B <out>/` (the `crt0`s) and `-L <out>` (the libraries), besides the image `--specs=picolibc.specs` (`picolibcpp.specs` and the linker script `picolibcpp.ld` for C++).
 
 ### 3.1. The `stamp.json`
 
@@ -80,12 +80,47 @@ The picolibc debug information and some `libstdc++` strings hold paths, so two b
 
 `ar` and `ranlib` run in deterministic mode (`D`), as in the pre-built construction, so two runs of the command also give identical files.
 
-## 4. Tests
+## 4. Debugging
+
+The libraries have debug information (`-g`), both the pre-built ones and those of `libs-build`, and the sources are in the image, in `libs-src`. The GDB of the `ci-elf` loads, on every run, the pairs that take the recorded path to the installed source.
+
+| Recorded path | Installed source | Library |
+| :--- | :--- | :--- |
+| `/build/out/../../src` | `libs-src/picolibc` | picolibc |
+| `/gcc-src/gcc` | `libs-src/gcc` | `libstdc++` and `libsupc++` |
+| `/src/gcc` | `libs-src/gcc` | `libgcc` |
+
+A GDB outside the image uses the same pairs, with `set substitute-path <recorded path> <source copy>`. The C++ headers already show the sysroot path.
+
+In the GDB simulator, the flash and RAM of `picolibc.ld` must be asked for, with `target sim --model RV32IMC --memory-region 0x10000000,0x1000000 --memory-region 0x20000000,0x1000000`. Without `--model`, the simulator is an RV32I.
+
+## 5. Rust
+
+Rust builds its libraries with its own `cargo`, from the `rust-src` of the image, without a separate command.
+
+```bash
+RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_DEBUG=2 RUSTFLAGS="-Ctarget-feature=+m,+c" \
+  cargo build --release -Zbuild-std=core,alloc --target riscv32i-unknown-none-elf
+```
+
+| Item | Value |
+| :--- | :--- |
+| Base target | `riscv32i`, `riscv32e` or `riscv64imac` (`-unknown-none-elf`); to pass `float` in registers, `riscv32imafc` (ABI `ilp32f`) or `riscv64gc` (ABI `lp64d`) |
+| Extensions | `-Ctarget-feature`; `rustc` warns on the unstable ones, such as `f`, `d` and `zcmp` |
+| Debugging | `CARGO_PROFILE_RELEASE_DEBUG=2`, which also applies to `core` and `alloc` |
+| Without network | the `std` dependencies are in the `CARGO_HOME` cache of the image |
+
+With `LIBS_SET=none`, the image does not ship the pre-compiled RV32 targets, and every Rust build uses `-Zbuild-std`.
+
+## 6. Tests
 
 | Test | What it proves | Where it runs |
 | :--- | :--- | :--- |
 | `tests/test_libs_scripts.py` | the choice of the sets, the GCC source reduction and the argument validation, with a fake compiler | `uv run pytest tests`, without the image |
-| `tests/libs-build-md5.sh` | generates three variants the image ships pre-built (base I, base E and the full profile) and compares the MD5 of each file with the pre-built one, and checks that every line of `libs-set-act4.txt` is in the GCC list and pre-built; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
+| `tests/libs-build-md5.sh` | generates three variants the image ships pre-built (base I, base E and the full profile) and compares the MD5 of each file with the pre-built one, without the debug sections; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
+| `tests/libs-build-link.sh` | compiles and links a C and a C++ program with a container and an exception for variants outside the pre-built set (one RV32 and one RV64), only with the generated libraries and headers | inside the `ci-elf` |
+| `tests/libs-gdb.sh` | stops in the GDB simulator inside `memcpy`, `printf`, a `libstdc++` function and a `libgcc` one and checks the source listing | inside the `ci-elf` |
+| `tests/libs-set-act4.sh` | every line of `libs-set-act4.txt` is in the GCC list and pre-built | inside a `ci-elf` with the `act4` set |
 
 ```bash
 docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organization>/ci-elf:latest \
@@ -94,14 +129,13 @@ docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organization>/ci-elf:latest \
 
 Each variant takes about 2 minutes with 28 cores (measured). With `LIBS_BUILD=scripts/libs-build.sh` the test uses the repository copy instead of the image command.
 
-## 5. Limitations
+## 7. Limitations
 
 | # | Limitation | Consequence |
 | ---: | :--- | :--- |
 | 1 | The `libgcc` is not generated; the GCC uses the one of the closest variant in the list | A variant outside the list uses the `libgcc` of another, which only differs in the extensions it lacks |
-| 2 | `bits/c++config.h` and the other headers are not generated; `g++` uses those of the closest variant | An extension that changes that header (A, for example) may be out of sync with the generated library |
-| 3 | The GCC only uses the generated library with `-L` to the `--out` folder | Without `-L`, the GCC picks the closest pre-built library |
-| 4 | `picolibc.specs` is not generated, because the build without multilib does not produce it | `--specs=picolibc.specs` is the image one |
+| 2 | The GCC only uses the generated library and headers with the options of section 3 | Without them, the GCC looks for the closest pre-built variant, and a variant the image does not ship compiles no C++ and links no C |
+| 3 | `picolibc.specs` is not generated, because the build without multilib does not produce it | `--specs=picolibc.specs` is the image one |
 
 ---
 

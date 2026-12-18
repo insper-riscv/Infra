@@ -14,13 +14,16 @@
 # sozinha. Usa as globais work,
 # src, prefix, tuple, dest, width, cmodel e threads.
 declare -g work src prefix tuple dest width cmodel threads
+# shellcheck source=scripts/libs-debug-flags.sh
+source "$(dirname "${BASH_SOURCE[0]}")/libs-debug-flags.sh"
 
 # Configura, constrói e instala as bibliotecas de um lote, registrando a
 # saída em $dir/log. Argumento: o diretório do lote (com build/).
 configure_and_make() {
   local dir="$1" wrap="$work/wrap"
   local cc="$wrap/wrap-gcc" cxx="$wrap/wrap-g++"
-  local ar="$wrap/wrap-ar" ranlib="$wrap/wrap-ranlib"
+  local ar="$wrap/wrap-ar" ranlib="$wrap/wrap-ranlib" dbg
+  dbg="$(cxx_debug_flags "$dir/build")"
   {
     "$src/configure" --target="$tuple" --prefix="$prefix" \
       --disable-shared --disable-threads --with-system-zlib --enable-tls \
@@ -31,8 +34,8 @@ configure_and_make() {
       --enable-languages=c,c++ --with-build-time-tools="$work/btt" \
       CC_FOR_TARGET="$cc" CXX_FOR_TARGET="$cxx" AR_FOR_TARGET="$ar" \
       RANLIB_FOR_TARGET="$ranlib" \
-      CFLAGS_FOR_TARGET="-Os -mcmodel=$cmodel" \
-      CXXFLAGS_FOR_TARGET="-Os -mcmodel=$cmodel${CXX_EXTRA_FLAGS:+ $CXX_EXTRA_FLAGS}" \
+      CFLAGS_FOR_TARGET="-Os -mcmodel=$cmodel $dbg" \
+      CXXFLAGS_FOR_TARGET="-Os -mcmodel=$cmodel $dbg" \
       &&
       # Os alvos do compilador são marcados como atualizados (-o), então o make
       # não constrói o GCC, e os compiladores vão na linha de comando porque os

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Teste da imagem ci-elf com o conjunto act4: cada variante de
+# scripts/libs-set-act4.txt existe no -print-multi-lib do GCC e a imagem a traz
+# pré-compilada (libc.a e libstdc++.a). Só vale para uma imagem construída com
+# LIBS_SET=act4.
+set -euo pipefail
+
+prefix="${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}"
+
+# Imprime a mensagem no stderr e termina com status 1.
+fail() {
+  echo "FAIL: $1" >&2
+  exit 1
+}
+
+# Confere que cada variante de libs-set-act4.txt existe no -print-multi-lib do
+# GCC e que a ci-elf a traz pré-compilada (libc.a e libstdc++.a).
+check_act4_set() {
+  local file lib dir list
+  file="$(dirname "${BASH_SOURCE[0]}")/../scripts/libs-set-act4.txt"
+  lib="$prefix/riscv32-unknown-elf/lib"
+  list="$("$prefix/bin/riscv32-unknown-elf-gcc" -print-multi-lib)"
+  while read -r dir; do
+    grep -q "^$dir;" <<<"$list" \
+      || fail "$dir of libs-set-act4.txt is not in the GCC list"
+    [[ -s "$lib/$dir/libc.a" && -s "$lib/$dir/libstdc++.a" ]] \
+      || fail "$dir of libs-set-act4.txt is not pre-built in the image"
+  done < <(grep -v '^#' "$file")
+  echo "ok    libs-set-act4.txt: every variant is in the GCC list and pre-built"
+}
+
+check_act4_set

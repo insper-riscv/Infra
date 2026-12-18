@@ -3,16 +3,22 @@
 # libstdc++ para --out e escreve o stamp.json, com a chave de cache do Tools
 # (march, mabi, width, picolibc_commit, gcc_commit) e o sha256 de cada .a.
 # Biblioteca: é lida com `source` por aquele script e não roda sozinha. Usa as
-# globais work, prefix, tuple, tool, out, march, mabi, width, cmodel e cxx_lib.
-declare -g work prefix tuple tool out march mabi width cmodel cxx_lib
+# globais work, prefix, tuple, tool, out, march, mabi, width, cmodel cxx_lib e
+# cxx_inc.
+declare -g work prefix tuple tool out march mabi width cmodel cxx_lib cxx_inc
 
-# Copia para $out os arquivos que o Tools usa. A libm e a libstdc++exp só vão
-# se existem.
+# Copia para $out os arquivos que o Tools usa (todas as .a, os crt0 e os .ld
+# da picolibc, para --oslib=semihost também), e para $out/include os
+# cabeçalhos de C++ da variante (bits/c++config.h e os demais), que o g++ só
+# tem no sysroot para as variantes pré-compiladas.
 copy_outputs() {
   local pico="$work/pico/inst/$tuple/lib" f
-  for f in libc.a libm.a picolibc.ld "$pico"/crt0*.o; do
-    [[ -e "$pico/${f##*/}" ]] && cp -f "$pico/${f##*/}" "$out/"
+  for f in "$pico"/*.a "$pico"/*.o "$pico"/*.ld; do
+    if [[ -e "$f" ]]; then cp -f "$f" "$out/"; fi
   done
+  mkdir -p "$out/include"
+  cp -a "$cxx_inc/bits" "$out/include/"
+  if [[ -d "$cxx_inc/ext" ]]; then cp -a "$cxx_inc/ext" "$out/include/"; fi
   for f in libstdc++.a libsupc++.a libstdc++exp.a; do
     [[ -e "$cxx_lib/$f" ]] && cp -f "$cxx_lib/$f" "$out/"
   done
@@ -47,7 +53,12 @@ write_stamp() {
   "march": "$march",
   "mabi": "$mabi",
   "width": $width,
-  "flags": "-Os -mcmodel=$cmodel -msave-restore -fno-common",
+  "flags": "-Os -g -mcmodel=$cmodel -msave-restore -fno-common",
+  "sources": {
+    "../../src": "$prefix/libs-src/picolibc",
+    "/gcc-src/gcc": "$prefix/libs-src/gcc",
+    "/src/gcc": "$prefix/libs-src/gcc"
+  },
   "sha256": {
 $(sha256_entries)  }
 }

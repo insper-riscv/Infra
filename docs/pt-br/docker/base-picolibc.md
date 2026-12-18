@@ -123,12 +123,14 @@ O argumento `LIBS_SET` escolhe quais variantes da seção 2.1 a imagem constrói
 
 | `LIBS_SET` | Variantes por largura | O que tem |
 | :--- | ---: | :--- |
+| `default` | 1 de RV32 e 0 de RV64 | só a raiz, `rv32i/ilp32`, o padrão do compilador |
 | `act4` | 12 de RV32 e 0 de RV64 | as variantes de `scripts/libs-set-act4.txt` (a raiz, `rv32i_zmmul`, `rv32im_zmmul`, `rv32ic_zca`, `rv32ic_zmmul_zca`, `rv32imc_zmmul_zca_zba_zbb_zbs`, `rv32e`, `rv32e_zmmul`, `rv32em_zmmul`, `rv32ec_zca`, `rv32ec_zmmul_zca` e `rv32emc_zmmul_zca_zba_zbb_zbs`); a imagem de 64 bits sai sem biblioteca |
 | `full` | 192 | todas |
+| `none` | 0 | nenhuma `libc` nem `libstdc++`; ficam os cabeçalhos, os `.specs`, os linker scripts e a `libgcc` de todas as variantes, e a `ci-elf` sai sem os alvos pré-compilados do Rust |
 | `small` | 48 | sem A e sem B (seção 2.2), com as bases I e E |
 | `tiny` | 18 | `small` só com a base I e só com o ABI natural de cada float (`ilp32` sem float, `ilp32f` com F, `ilp32d` com F e D, e os `lp64*` na largura 64) |
 
-O padrão é `act4`. Cada variante de RV32 ocupa cerca de 24 MB e cada uma de RV64 cerca de 34 MB, e a árvore reduzida do GCC e o fonte da picolibc somam 156 MB.
+O padrão é `default`. Cada variante de RV32 ocupa cerca de 24 MB e cada uma de RV64 cerca de 34 MB, e a árvore reduzida do GCC e o fonte da picolibc somam 156 MB.
 
 O conjunto `act4` é o mínimo de cada teste do ACT4 (o `# MARCH:` do cabeçalho de cada teste `.S` de `rv32i` e `rv32e`, só com as extensões que o processador implementa) mais o perfil completo de integração, e os dois perfis completos são as variantes `rv32imc_zmmul_zca_zba_zbb_zbs/ilp32` e `rv32emc_zmmul_zca_zba_zbb_zbs/ilp32e`. Zba, Zbb e Zbs isolados caem na raiz, porque o GCC só tem a variante B conjunta. As variantes ficam em `scripts/libs-set-act4.txt`, uma por linha, e `scripts/libs-set-act4-gen.sh <pasta tests do ACT4> [<march>...]` as regenera a partir dos cabeçalhos e de `-march` extras, quando o ACT4 ou os perfis mudarem. Como os testes do ACT4 são em assembly, a biblioteca pré-compilada serve aos programas em C e C++ dos mesmos perfis. A imagem de 64 bits tem o conjunto vazio, e as bibliotecas de RV64 saem do [`libs-build`](libs-build.md).
 
@@ -222,7 +224,7 @@ Cada imagem é construída uma vez, em `linux/amd64`, e publicada para `linux/am
 
 ```bash
 docker build -f docker/base/picolibc/Dockerfile -t base-picolibc \
-  --build-arg GCC_IMAGE=base-gcc --build-arg LIBS_SET=act4 \
+  --build-arg GCC_IMAGE=base-gcc --build-arg LIBS_SET=default \
   --build-arg PICOLIBC_COMMIT="$(git ls-remote https://github.com/picolibc/picolibc 'refs/tags/1.8.12^{}' | cut -f1)" \
   --build-arg GCC_COMMIT="$(docker image inspect base-gcc --format '{{index .Config.Labels "riscv-gnu-toolchain.commit"}}')" .
 ```
@@ -243,7 +245,7 @@ O build do conjunto `full` leva horas, porque constrói a `libstdc++` de 192 var
 | `PICOLIBC_COMMIT` | nenhum | o commit da picolibc a compilar |
 | `GCC_COMMIT` | nenhum | o commit do GCC dessa imagem, de onde sai o fonte da `libstdc++`, registrado no rótulo `riscv-gnu-toolchain.commit` |
 | `WIDTH` | `32` | `32` constrói as variantes de RV32 (a raiz e as `rv32`), e `64` as de RV64 |
-| `LIBS_SET` | `act4` | o conjunto pré-compilado: `act4`, `full`, `small` ou `tiny` (seção 2.5) |
+| `LIBS_SET` | `default` | o conjunto pré-compilado: `default`, `act4`, `full`, `small`, `tiny` ou `none` (seção 2.5) |
 | `CXX_BATCH` | `12` | quantas variantes de `libstdc++` são construídas antes de apagar a árvore de construção |
 | `CXX_JOBS` | `auto` | quantos lotes são construídos ao mesmo tempo: um número, ou `auto` para um a cada 7 núcleos do construtor |
 

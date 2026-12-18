@@ -13,3 +13,5 @@
 !scripts/libs-build-cxx.sh
 !scripts/libs-build-stamp.sh
 !scripts/libs-set-act4.txt
+!scripts/libs-debug-flags.sh
+!scripts/gdb-sources.gdb

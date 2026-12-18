@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Gera, para uma variante, a libc e a libm da picolibc e a libstdc++ e a
-# libsupc++ do GCC, com os crt0 e o picolibc.ld, no formato que o Tools
+# libsupc++ do GCC, com os crt0, o picolibc.ld e os cabeçalhos de C++ da
+# variante (em <out>/include), no formato que o Tools
 # espera. Roda dentro da ci-elf, a partir do fonte reduzido do GCC e do fonte
 # da picolibc que a imagem leva em <prefixo>/libs-src (veja
 # docs/pt-br/docker/libs-build.md). A saída é idêntica à pré-compilada da
