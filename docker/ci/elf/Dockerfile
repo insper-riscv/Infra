@@ -62,6 +62,25 @@ RUN mkdir -p /opt && cp -a /tmp/rust /opt/rust && rm -rf /tmp/rust \
         | xargs -r /opt/rust/cargo/bin/rustup target remove; \
     fi
 
+
+# A libgcc e os crt do GCC: com LIBS_SET default ou none fica só a da raiz (rv32i/ilp32); as outras 383
+# variantes (cerca de 2 GB) saem do libs-build. Removê-las numa camada posterior não encolheria a imagem.
+FROM ${VHDL_IMAGE} AS gcc-trim
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG LIBS_SET
+COPY --from=gcc /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
+# Só sai quando a picolibc traz o que o libs-build usa para gerá-las de novo (libs-src/gcc-support); uma
+# imagem de picolibc anterior a isso fica com as 384, senão nenhuma outra variante ligaria.
+RUN --mount=type=bind,from=picolibc,source=/opt/riscv-foundation/riscv32-elf,target=/p32 \
+    if [ -d /p32/libs-src/gcc-support ] && { [ "${LIBS_SET}" = default ] || [ "${LIBS_SET}" = none ]; }; then \
+      prefix=/opt/riscv-foundation/riscv32-elf; gcc=$prefix/bin/riscv32-unknown-elf-gcc; \
+      lib=$(dirname "$($gcc -print-libgcc-file-name)"); \
+      $gcc -print-multi-lib | cut -d';' -f1 | grep -vx . | while read -r dir; do \
+        rm -f "$lib/$dir/libgcc.a" "$lib/$dir/libgcov.a" "$lib/$dir"/crt*.o; \
+      done; \
+      test -s "$lib/libgcc.a"; touch "$prefix/.libgcc-root-only"; \
+    fi
+
 FROM ${VHDL_IMAGE}
 # As versões do Rust, do cargo-audit, do cargo-deny e do cargo-binutils da base-rust copiada, que o workflow
 # CI images lê dos rótulos dela (X.Y.Z) e passa para os rótulos desta imagem. Vazias num build local, que
@@ -113,7 +132,7 @@ RUN uv venv --quiet /opt/libs-build \
  && ln -s /opt/libs-build/bin/meson /usr/local/bin/meson \
  && ln -s /opt/libs-build/bin/ninja /usr/local/bin/ninja
 COPY --chmod=755 scripts/libs-build.sh /usr/local/bin/libs-build
-COPY scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh scripts/libs-build-stamp.sh \
+COPY scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh scripts/libs-build-stamp.sh scripts/libs-build-libgcc.sh \
      scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-debug-flags.sh scripts/libs-set.sh scripts/libs-set-act4.txt \
      /usr/local/bin/
 
@@ -123,7 +142,7 @@ LABEL rust.version="${RUST_TOOLCHAIN}" \
       cargo-deny.version="${CARGO_DENY_VERSION}" \
       cargo-binutils.version="${CARGO_BINUTILS_VERSION}"
 
-COPY --from=gcc /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
+COPY --from=gcc-trim /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
 # As duas imagens da picolibc instalam no mesmo prefixo: os diretórios de biblioteca delas não se sobrepõem, e
 # todo arquivo que as duas têm (os cabeçalhos, as specs, os scripts de ligação, os cabeçalhos de C++) deve ser
 # igual, senão o copiado por último substituiria o outro.
@@ -154,11 +173,13 @@ RUN set -e; \
     test -s "$(riscv32-unknown-elf-gcc -print-libgcc-file-name)"; \
     echo "picolibc  $(tail -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc.tag)"; \
     echo "picolibc  $(tail -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc-rv64.tag) (64 bits)"; \
-    riscv32-unknown-elf-gcc -print-multi-lib | while read -r line; do \
-      read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
-      test -s "$(riscv32-unknown-elf-gcc "${v[@]}" -print-libgcc-file-name)" || exit 1; \
-    done; \
     prefix=/opt/riscv-foundation/riscv32-elf; \
+    if [ ! -e "$prefix/.libgcc-root-only" ]; then \
+      riscv32-unknown-elf-gcc -print-multi-lib | while read -r line; do \
+        read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
+        test -s "$(riscv32-unknown-elf-gcc "${v[@]}" -print-libgcc-file-name)" || exit 1; \
+      done; \
+    fi; \
     cat "$prefix/.libs-set" "$prefix/.libs-set-rv64" > /tmp/libs-set 2>/dev/null \
       || riscv32-unknown-elf-gcc -print-multi-lib > /tmp/libs-set; \
     while read -r line; do \

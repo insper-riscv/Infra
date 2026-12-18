@@ -32,8 +32,9 @@ The sources are in `/opt/riscv-foundation/riscv32-elf/libs-src`, left by the 32-
 
 | Folder | Contents | Size |
 | :--- | :--- | ---: |
-| `libs-src/gcc` | the GCC source reduced to what the `libstdc++` needs: `libstdc++-v3` (without the `testsuite`), `libgcc`, `config`, `include`, `libiberty`, `libbacktrace`, the root files, `gcc/configure`, `gcc/configure.tgt`, `gcc/BASE-VER`, `contrib/relpath.sh` and the `config-lang.in` of each language | 88 MB |
+| `libs-src/gcc` | the GCC source reduced to what the `libstdc++` needs: `libstdc++-v3` (without the `testsuite`), `libgcc`, `config`, `include`, `libiberty`, `libbacktrace`, the root files, `gcc/configure`, `gcc/configure.tgt`, `gcc/BASE-VER`, `contrib/relpath.sh`, the `.h` and `.def` of `gcc/` and the `config-lang.in` of each language | 120 MB |
 | `libs-src/picolibc` | the picolibc source at the image commit, with the RV64E patch and without `.git` | 68 MB |
+| `libs-src/gcc-support` | the headers and the `libgcc.mvars` that the GCC `make` creates before `libgcc`, generated when the image is built by `scripts/gcc-support.sh` | 18 MB |
 
 `scripts/gcc-min-tree.sh` does the reduction, after checking that `gcc/BASE-VER` is the version of the installed GCC. If the GCC starts asking for another file, the `libstdc++` `configure` or `make` fails on the missing file, and `libs-build` says the reduced tree is the cause. The `base-picolibc` build runs `libs-build --check` before publishing, so that failure shows up when the image is built.
 
@@ -42,12 +43,13 @@ The `ci-elf` adds what the generation asks of the host: `build-essential`, `libm
 ## 3. What the command does
 
 1. Validates the arguments against the allowed lists.
-2. Builds the variant's picolibc with `meson`, without multilib, in a temporary directory.
-3. Builds `libsupc++` and `libstdc++` with the same wrappers and the same `configure` as the pre-built construction, where the compiler wrapper answers `-print-multi-lib` with a single synthetic line instead of filtering the real GCC list, which does not have the variant.
-4. Finds, through the GCC `-print-multi-directory` for the `-march` and `-mabi` pair, the "closest" directory where the GCC installed the `libstdc++`, and copies the files from there to `--out`.
-5. Writes `stamp.json`.
+2. Builds the `libgcc` of the variant with the `libgcc` of the reduced source and the support, and puts it before the GCC one for the next steps (about 15 s).
+3. Builds the variant's picolibc with `meson`, without multilib, in a temporary directory.
+4. Builds `libsupc++` and `libstdc++` with the same wrappers and the same `configure` as the pre-built construction, where the compiler wrapper answers `-print-multi-lib` with a single synthetic line instead of filtering the real GCC list, which does not have the variant.
+5. Finds, through the GCC `-print-multi-directory` for the `-march` and `-mabi` pair, the "closest" directory where the GCC installed the `libstdc++`, and copies the files from there to `--out`.
+6. Writes `stamp.json`.
 
-The output in `--out` has `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, the `crt0*.o`, `picolibc.ld` and the `include` folder, with the C++ headers of the variant (`bits/c++config.h` and the others). To compile and link with it, the compiler takes `-isystem <out>/include`, `-B <out>/` (the `crt0`s) and `-L <out>` (the libraries), besides the image `--specs=picolibc.specs` (`picolibcpp.specs` and the linker script `picolibcpp.ld` for C++).
+The output in `--out` has the `libgcc.a` and the GCC `crt*.o` of the variant, `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, the `crt0*.o`, `picolibc.ld` and the `include` folder, with the C++ headers of the variant (`bits/c++config.h` and the others). To compile and link with it, the compiler takes `-isystem <out>/include`, `-B <out>/` (the `crt0`s) and `-L <out>` (the libraries), besides the image `--specs=picolibc.specs` (`picolibcpp.specs` and the linker script `picolibcpp.ld` for C++).
 
 ### 3.1. The `stamp.json`
 
@@ -133,9 +135,8 @@ Each variant takes about 2 minutes with 28 cores (measured). With `LIBS_BUILD=sc
 
 | # | Limitation | Consequence |
 | ---: | :--- | :--- |
-| 1 | The `libgcc` is not generated; the GCC uses the one of the closest variant in the list | A variant outside the list uses the `libgcc` of another, which only differs in the extensions it lacks |
-| 2 | The GCC only uses the generated library and headers with the options of section 3 | Without them, the GCC looks for the closest pre-built variant, and a variant the image does not ship compiles no C++ and links no C |
-| 3 | `picolibc.specs` is not generated, because the build without multilib does not produce it | `--specs=picolibc.specs` is the image one |
+| 1 | The GCC only uses the generated library and headers with the options of section 3 | Without them, the GCC looks for the closest pre-built variant, and a variant the image does not ship compiles no C++ and links no C |
+| 2 | `picolibc.specs` is not generated, because the build without multilib does not produce it | `--specs=picolibc.specs` is the image one |
 
 ---
 

@@ -17,7 +17,7 @@ declare -g work prefix tuple tool march mabi cxx_lib cxx_inc
 # $work/cxx/build. Em falha termina com status 1.
 prepare_cxx() {
   mkdir -p "$work/cxx/build"
-  write_wrappers
+  [[ -d "$work/wrap" ]] || write_wrappers
   export CXX_SYNTH_LINE="ondemand/$mabi;@march=$march@mabi=$mabi"
 }
 

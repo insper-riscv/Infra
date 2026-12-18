@@ -24,14 +24,16 @@ declare -g work tool tuple libs_src march mabi width threads
 # -march e o -mabi à ligação dos crt0 (ld -r), e o ld escolheria a emulação
 # de 32 bits para uma variante rv64, então eles vão também em c_link_args.
 write_cross_file() {
+  local bflag=""
+  [[ -z "${LIBS_GCC_B:-}" ]] || bflag=", '-B$LIBS_GCC_B/'"
   local args="'-msave-restore', '-fno-common', '-mcmodel=medlow'"
   args="$args, '-march=$march', '-mabi=$mabi'"
   [[ "$width" = 64 ]] && args="$args, '-mcmodel=medany'"
   args="$args, '-fdebug-prefix-map=$work/build/out=/build/out'"
   cat >"$work/cross.txt" <<CROSS
 [binaries]
-c = ['$tool-gcc', '-nostdlib']
-cpp = ['$tool-g++', '-nostdlib']
+c = ['$tool-gcc', '-nostdlib'$bflag]
+cpp = ['$tool-g++', '-nostdlib'$bflag]
 ar = '$tool-ar'
 as = '$tool-as'
 nm = '$tool-nm'
@@ -46,7 +48,7 @@ c_args = [$args]
 cpp_args = [$args]
 skip_sanity_check = true
 [built-in options]
-c_link_args = ['-march=$march', '-mabi=$mabi']
+c_link_args = ['-march=$march', '-mabi=$mabi'$bflag]
 CROSS
 }
 

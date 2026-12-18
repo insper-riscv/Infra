@@ -32,8 +32,9 @@ Os fontes ficam em `/opt/riscv-foundation/riscv32-elf/libs-src`, deixados pela [
 
 | Pasta | Conteúdo | Tamanho |
 | :--- | :--- | ---: |
-| `libs-src/gcc` | o fonte do GCC reduzido ao que a `libstdc++` precisa: `libstdc++-v3` (sem o `testsuite`), `libgcc`, `config`, `include`, `libiberty`, `libbacktrace`, os arquivos da raiz, `gcc/configure`, `gcc/configure.tgt`, `gcc/BASE-VER`, `contrib/relpath.sh` e o `config-lang.in` de cada linguagem | 88 MB |
+| `libs-src/gcc` | o fonte do GCC reduzido ao que a `libstdc++` precisa: `libstdc++-v3` (sem o `testsuite`), `libgcc`, `config`, `include`, `libiberty`, `libbacktrace`, os arquivos da raiz, `gcc/configure`, `gcc/configure.tgt`, `gcc/BASE-VER`, `contrib/relpath.sh`, os `.h` e `.def` de `gcc/` e o `config-lang.in` de cada linguagem | 120 MB |
 | `libs-src/picolibc` | o fonte da picolibc no commit da imagem, já com o patch da RV64E e sem o `.git` | 68 MB |
+| `libs-src/gcc-support` | os cabeçalhos e o `libgcc.mvars` que o `make` do GCC cria antes da `libgcc`, gerados no build da imagem por `scripts/gcc-support.sh` | 18 MB |
 
 A redução é de `scripts/gcc-min-tree.sh`, que confere antes que o `gcc/BASE-VER` é a versão do GCC instalado. Se o GCC passar a pedir outro arquivo, o `configure` ou o `make` da `libstdc++` falha com a falta dele, e o `libs-build` diz que a árvore reduzida é a causa. O build da `base-picolibc` roda `libs-build --check` antes de publicar, então essa falha aparece na construção da imagem.
 
@@ -42,12 +43,13 @@ A `ci-elf` acrescenta o que a geração pede ao host: `build-essential`, `libmpc
 ## 3. O que o comando faz
 
 1. Valida os argumentos contra as listas permitidas.
-2. Compila a picolibc da variante com o `meson`, sem multilib, num diretório temporário.
-3. Compila a `libsupc++` e a `libstdc++` com os mesmos wrappers e o mesmo `configure` da construção pré-compilada, em que o wrapper do compilador responde ao `-print-multi-lib` com uma única linha sintética no lugar de filtrar a lista real do GCC, que não tem a variante.
-4. Acha, pelo `-print-multi-directory` do GCC para o par `-march` e `-mabi`, o diretório "mais próximo" em que o GCC instalou a `libstdc++`, e copia de lá os arquivos para `--out`.
-5. Escreve o `stamp.json`.
+2. Constrói a `libgcc` da variante com o `libgcc` do fonte reduzido e o suporte, e a põe na frente da do GCC para os passos seguintes (cerca de 15 s).
+3. Compila a picolibc da variante com o `meson`, sem multilib, num diretório temporário.
+4. Compila a `libsupc++` e a `libstdc++` com os mesmos wrappers e o mesmo `configure` da construção pré-compilada, em que o wrapper do compilador responde ao `-print-multi-lib` com uma única linha sintética no lugar de filtrar a lista real do GCC, que não tem a variante.
+5. Acha, pelo `-print-multi-directory` do GCC para o par `-march` e `-mabi`, o diretório "mais próximo" em que o GCC instalou a `libstdc++`, e copia de lá os arquivos para `--out`.
+6. Escreve o `stamp.json`.
 
-A saída em `--out` tem `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o`, o `picolibc.ld` e a pasta `include`, com os cabeçalhos de C++ da variante (`bits/c++config.h` e os demais). Para compilar e ligar com ela, o compilador recebe `-isystem <out>/include`, `-B <out>/` (os `crt0`) e `-L <out>` (as bibliotecas), além do `--specs=picolibc.specs` da imagem (`picolibcpp.specs` e o linker script `picolibcpp.ld` para C++).
+A saída em `--out` tem a `libgcc.a` e os `crt*.o` do GCC da variante, `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o`, o `picolibc.ld` e a pasta `include`, com os cabeçalhos de C++ da variante (`bits/c++config.h` e os demais). Para compilar e ligar com ela, o compilador recebe `-isystem <out>/include`, `-B <out>/` (os `crt0`) e `-L <out>` (as bibliotecas), além do `--specs=picolibc.specs` da imagem (`picolibcpp.specs` e o linker script `picolibcpp.ld` para C++).
 
 ### 3.1. O `stamp.json`
 
@@ -133,9 +135,8 @@ Cada variante leva cerca de 2 minutos com 28 núcleos (medido). Com `LIBS_BUILD=
 
 | # | Limitação | Consequência |
 | ---: | :--- | :--- |
-| 1 | A `libgcc` não é gerada; o GCC usa a da variante mais próxima da lista | Uma variante fora da lista usa a `libgcc` de outra, que só difere nas extensões que ela não tem |
-| 2 | O GCC só usa a biblioteca e os cabeçalhos gerados com as opções da seção 3 | Sem elas, o GCC procura a variante pré-compilada mais próxima, e uma variante que a imagem não traz não compila C++ nem liga C |
-| 3 | O `picolibc.specs` não é gerado, porque o build sem multilib não o produz | O `--specs=picolibc.specs` é o da imagem |
+| 1 | O GCC só usa a biblioteca e os cabeçalhos gerados com as opções da seção 3 | Sem elas, o GCC procura a variante pré-compilada mais próxima, e uma variante que a imagem não traz não compila C++ nem liga C |
+| 2 | O `picolibc.specs` não é gerado, porque o build sem multilib não o produz | O `--specs=picolibc.specs` é o da imagem |
 
 ---
 

@@ -43,7 +43,7 @@ generate() {
 digest() {
   [[ "$1" != *.[ao] ]] || set -- "$work/strip" "$1"
   [[ "$#" = 1 ]] || "$prefix/bin/riscv32-unknown-elf-objcopy" -D -g "$2" "$1"
-  md5sum <"$1"
+  if [[ "${2:-}" == *.a ]]; then "$prefix/bin/riscv32-unknown-elf-ar" p "$1"; else cat "$1"; fi | md5sum
 }
 same_md5() { [[ "$(digest "$1")" = "$(digest "$2")" ]]; }
 
@@ -53,6 +53,7 @@ compare_prebuilt() {
   lib="$prefix/riscv32-unknown-elf/lib"
   files=("$lib/picolibc.ld" "$lib/$dir"/crt0*.o)
   for f in "${FILES[@]}"; do files+=("$lib/$dir/$f"); done
+  files+=("$prefix"/lib/gcc/riscv32-unknown-elf/*/"$dir"/{libgcc.a,crt*.o})
   for path in "${files[@]}"; do
     [[ -e "$path" ]] || continue
     same_md5 "$path" "$out/${path##*/}" \

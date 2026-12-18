@@ -28,7 +28,7 @@ fail() {
 # cabeçalhos de $1, e confere no .map que a libc (e a libstdc++) são as de $1.
 link_program() {
   local out="$1" src="$2" march="$3" mabi="$4" cc="$tool-gcc"
-  local libs=(libc.a libsemihost.a)
+  local libs=(libc.a libsemihost.a libgcc.a)
   local specs=picolibc.specs lib script=()
   if [[ "$src" == *.cc ]]; then
     # O picolibc.ld descarta o .eh_frame, então C++ pede o picolibcpp.ld.
@@ -52,7 +52,9 @@ main() {
     || variants=(rv32imc_zmmul_zca:ilp32 rv64imc_zmmul_zca:lp64)
   work="$(mktemp -d /tmp/libs-build-link.XXXXXX)"
   trap 'rm -rf "$work"' EXIT
-  printf 'int main(void) { return 0; }\n' >"$work/m.c"
+  # O popcount de 64 bits chama a libgcc nas variantes sem Zbb.
+  printf '%s\n' 'volatile long long n = 1;' \
+    'int main(void) { return __builtin_popcountll(n) != 1; }' >"$work/m.c"
   printf '%s\n' '#include <string>' '#include <vector>' \
     'extern "C" int getentropy(void *, unsigned long) { return -1; }' \
     'int main() { std::vector<std::string> v{"a"};' \

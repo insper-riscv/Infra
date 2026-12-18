@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Gera, para uma variante, a libc e a libm da picolibc e a libstdc++ e a
-# libsupc++ do GCC, com os crt0, o picolibc.ld e os cabeçalhos de C++ da
-# variante (em <out>/include), no formato que o Tools
-# espera. Roda dentro da ci-elf, a partir do fonte reduzido do GCC e do fonte
-# da picolibc que a imagem leva em <prefixo>/libs-src (veja
+# Gera, para uma variante, a libc e a libm da picolibc, a libstdc++, a
+# libsupc++ e a libgcc do GCC, os crt, o picolibc.ld e os cabeçalhos de C++
+# (em <out>/include), no formato que o Tools espera. Roda dentro da ci-elf, a
+# partir dos fontes que a imagem leva em <prefixo>/libs-src (veja
 # docs/pt-br/docker/libs-build.md). A saída é idêntica à pré-compilada da
-# imagem para a mesma variante.
-#
+# docs/pt-br/docker/libs-build.md). A saída é idêntica à da imagem.
 #   libs-build --march <string> --mabi <abi> --width 32|64 --out <dir>
 #   libs-build --check
 #
@@ -32,6 +30,8 @@ source "$here/cxx-libs-batch.sh"
 source "$here/libs-build-picolibc.sh"
 # shellcheck source=scripts/libs-build-cxx.sh
 source "$here/libs-build-cxx.sh"
+# shellcheck source=scripts/libs-build-libgcc.sh
+source "$here/libs-build-libgcc.sh"
 # shellcheck source=scripts/libs-build-stamp.sh
 source "$here/libs-build-stamp.sh"
 
@@ -90,6 +90,7 @@ main() {
     check_cxx_source
   else
     mkdir -p "$out"
+    build_libgcc
     build_picolibc
     build_cxx
     write_stamp

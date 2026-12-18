@@ -13,7 +13,7 @@
 #                quando dada, tem de ser igual ao gcc/BASE-VER do fonte
 #
 # O que fica: as pastas de MIN_DIRS (sem o testsuite da libstdc++, de
-# que sobram só os Makefile.in), os arquivos da raiz (configure, scripts do
+# que sobram só os Makefile.in), os .h e .def de gcc/, os arquivos da raiz (configure, scripts do
 # libtool e do autoconf), os arquivos de MIN_FILES e o config-lang.in de cada
 # linguagem, que o configure da raiz lê. Se o GCC passar a pedir outro arquivo,
 # o configure ou o make da libstdc++ falha por arquivo que falta, e
@@ -69,6 +69,10 @@ copy_tree() {
     mkdir -p "$dest/$(dirname "${cfg#"$src/"}")"
     cp -a "$cfg" "$dest/${cfg#"$src/"}"
   done < <(find "$src/gcc" -mindepth 2 -maxdepth 3 -name config-lang.in)
+  # Os cabeçalhos do compilador, que a libgcc inclui (tm.h e os de config/).
+  (cd "$src" && find gcc -path gcc/testsuite -prune -o -type f \
+    \( -name "*.h" -o -name "*.def" \) -print0 | tar -c --null -T -) \
+    | tar -C "$dest" -x
 }
 
 main() {

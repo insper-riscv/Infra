@@ -6,7 +6,7 @@
 
 | Componente | Detalhe | Caminho |
 | :--- | :--- | :--- |
-| GCC RISC-V | alvo `riscv32-unknown-elf`, com as 384 variantes de biblioteca (192 de RV32 e 192 de RV64) da [`base-gcc`](base-gcc.md) | `/opt/riscv-foundation/riscv32-elf` |
+| GCC RISC-V | alvo `riscv32-unknown-elf`, com as 384 variantes de biblioteca (192 de RV32 e 192 de RV64) da [`base-gcc`](base-gcc.md); com `LIBS_SET` `default` ou `none`, a `libgcc` e os `crt` ficam só na variante `rv32i/ilp32`, e os das outras saem do [`libs-build`](libs-build.md) | `/opt/riscv-foundation/riscv32-elf` |
 | GDB | o `riscv32-unknown-elf-gdb` da `base-gcc`, com Python e Guile embutidos; o Python é o do `uv` que a `ci-vhdl` instala, ligado pelo diretório da série (seção 1.3.1 de [base-gcc.md](base-gcc.md)) | `/opt/riscv-foundation/riscv32-elf/bin` |
 | OpenOCD | o `openocd` da `base-gcc`, com o alvo RISC-V e os adaptadores da seção 1.4 de [base-gcc.md](base-gcc.md) | `/opt/riscv-foundation/riscv32-elf/bin` e `share/openocd` |
 | `guile-3.0-libs` | o runtime do Guile que o GDB embute (a `libguile` e os módulos Scheme dela), da série com que a `base-gcc` o construiu | `/usr/lib` e `/usr/share/guile` |

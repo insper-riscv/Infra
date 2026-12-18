@@ -16,6 +16,9 @@ copy_outputs() {
   for f in "$pico"/*.a "$pico"/*.o "$pico"/*.ld; do
     if [[ -e "$f" ]]; then cp -f "$f" "$out/"; fi
   done
+  for f in "$work"/gccb/*; do
+    if [[ -e "$f" ]]; then cp -f "$f" "$out/"; fi
+  done
   mkdir -p "$out/include"
   cp -a "$cxx_inc/bits" "$out/include/"
   if [[ -d "$cxx_inc/ext" ]]; then cp -a "$cxx_inc/ext" "$out/include/"; fi

@@ -28,7 +28,8 @@ for arg in "\$@"; do
       exit ;;
   esac
 done
-exec $tool-$lang "\$@"
+# LIBS_GCC_B é a libgcc gerada por scripts/libs-build.sh, na frente da do GCC.
+exec $tool-$lang \${LIBS_GCC_B:+"-B\$LIBS_GCC_B/"} "\$@"
 WRAP
     chmod +x "$work/wrap/wrap-$lang"
   done
