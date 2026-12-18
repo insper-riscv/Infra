@@ -3,5 +3,6 @@
 # na informação de depuração e onde o fonte está. A ci-elf carrega este arquivo
 # em todo GDB que abre.
 set substitute-path /build/out/../../src /opt/riscv-foundation/riscv32-elf/libs-src/picolibc
+set substitute-path ../../src /opt/riscv-foundation/riscv32-elf/libs-src/picolibc
 set substitute-path /gcc-src/gcc /opt/riscv-foundation/riscv32-elf/libs-src/gcc
 set substitute-path /src/gcc /opt/riscv-foundation/riscv32-elf/libs-src/gcc

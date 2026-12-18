@@ -54,6 +54,11 @@ write_stamp() {
   "mabi": "$mabi",
   "width": $width,
   "flags": "-Os -g -mcmodel=$cmodel -msave-restore -fno-common",
+  "sources": {
+    "../../src": "$prefix/libs-src/picolibc",
+    "/gcc-src/gcc": "$prefix/libs-src/gcc",
+    "/src/gcc": "$prefix/libs-src/gcc"
+  },
   "sha256": {
 $(sha256_entries)  }
 }

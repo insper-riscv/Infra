@@ -33,6 +33,8 @@ generate() {
     | grep -F "$dir;")" || fail "$dir is not in the GCC multilib list"
   flags="${line#*;}"
   march="${flags#@march=}" march="${march%%@*}"
+  # A raiz (.) não tem flags, é o padrão do compilador.
+  [[ -n "$flags" ]] || march=rv32i flags="@mabi=ilp32"
   mabi="${flags##*@mabi=}"
   "${libs_build[@]}" --march "$march" --mabi "$mabi" \
     --width "$(sed -E 's/^rv([0-9]+).*/\1/' <<<"$march")" --out "$out"
@@ -42,7 +44,7 @@ generate() {
 # construção mudam entre as duas).
 digest() {
   [[ "$1" != *.[ao] ]] || set -- "$work/strip" "$1"
-  [[ "$#" = 1 ]] || "$prefix/bin/riscv32-unknown-elf-objcopy" -g "$2" "$1"
+  [[ "$#" = 1 ]] || "$prefix/bin/riscv32-unknown-elf-objcopy" -D -g "$2" "$1"
   md5sum <"$1"
 }
 same_md5() { [[ "$(digest "$1")" = "$(digest "$2")" ]]; }
@@ -67,7 +69,7 @@ compare_prebuilt() {
 specs_sum() { md5sum "$prefix"/lib/gcc/riscv32-unknown-elf/*/*.specs; }
 
 main() {
-  local dirs=("$@") dir specs_before
+  local dirs=("$@") dir specs_before out
   [[ "${#dirs[@]}" -gt 0 ]] \
     || dirs=(rv32im_zmmul/ilp32 rv32e_zmmul/ilp32e
       rv32imc_zmmul_zca_zba_zbb_zbs/ilp32)
@@ -75,11 +77,12 @@ main() {
   specs_before="$(specs_sum)"
   trap 'rm -rf "$work"' EXIT
   for dir in "${dirs[@]}"; do
-    generate "$dir" "$work/${dir%%/*}"
-    compare_prebuilt "$dir" "$work/${dir%%/*}"
+    out="$work/v${dir//[\/.]/_}"
+    generate "$dir" "$out"
+    compare_prebuilt "$dir" "$out"
   done
   generate "${dirs[0]}" "$work/again"
-  diff -r "$work/${dirs[0]%%/*}" "$work/again" \
+  diff -r "$work/v${dirs[0]//[\/.]/_}" "$work/again" \
     || fail "two runs of ${dirs[0]} differ"
   echo "ok    ${dirs[0]}: two runs are identical"
   [[ "$(specs_sum)" = "$specs_before" ]] || fail "libs-build changed the image specs"

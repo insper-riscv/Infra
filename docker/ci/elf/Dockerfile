@@ -7,7 +7,8 @@
 #   docker buildx build --platform linux/amd64,linux/arm64 -f docker/ci/elf/Dockerfile -t ci-elf \
 #     --build-arg VHDL_IMAGE=ci-vhdl --build-arg GCC_IMAGE=base-gcc \
 #     --build-arg PICOLIBC_IMAGE=base-picolibc --build-arg PICOLIBC_RV64_IMAGE=base-picolibc-rv64 \
-#     --build-arg SPIKE_IMAGE=base-spike --build-arg RUST_IMAGE=base-rust --build-arg GLIBC_IMAGE=base-glibc .
+#     --build-arg SPIKE_IMAGE=base-spike --build-arg RUST_IMAGE=base-rust .
+#   (com o GCC de Linux, acrescente --build-arg GLIBC_IMAGE=base-glibc)
 
 ARG VHDL_IMAGE=ghcr.io/insper-riscv/ci-vhdl:latest
 ARG GCC_IMAGE=ghcr.io/insper-riscv/base-gcc:latest
@@ -15,8 +16,9 @@ ARG PICOLIBC_IMAGE=ghcr.io/insper-riscv/base-picolibc:latest
 ARG PICOLIBC_RV64_IMAGE=ghcr.io/insper-riscv/base-picolibc-rv64:latest
 ARG SPIKE_IMAGE=ghcr.io/insper-riscv/base-spike:latest
 ARG RUST_IMAGE=ghcr.io/insper-riscv/base-rust:latest
-# O GCC de Linux com a glibc (docker/base/glibc), num prefixo à parte.
-ARG GLIBC_IMAGE=ghcr.io/insper-riscv/base-glibc:latest
+# O GCC de Linux com a glibc (docker/base/glibc), num prefixo à parte. O padrão é um estágio vazio, para a
+# imagem construir enquanto a base-glibc não está publicada; o workflow passa a imagem quando ela existe.
+ARG GLIBC_IMAGE=no-glibc
 # O meson e o ninja que o libs-build usa para compilar a picolibc de uma variante sob demanda.
 ARG MESON_VERSION=1.12.1
 ARG NINJA_VERSION=1.13.2
@@ -28,6 +30,18 @@ FROM ${GCC_IMAGE} AS gcc
 FROM ${PICOLIBC_IMAGE} AS picolibc
 FROM ${PICOLIBC_RV64_IMAGE} AS picolibc-rv64
 FROM ${SPIKE_IMAGE} AS spike
+
+# O Spike sem a informação de depuração dos binários dele (cerca de 1,7 GB); a depuração do programa que roda
+# no Spike não usa essa informação. A filtragem é aqui porque removê-la numa camada posterior não encolheria.
+FROM ${VHDL_IMAGE} AS spike-strip
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+COPY --from=spike /opt/riscv-foundation/spike /opt/riscv-foundation/spike
+RUN find /opt/riscv-foundation/spike -type f \( -perm -u+x -o -name "*.so" -o -name "*.a" \) -print0 \
+ | while IFS= read -r -d "" f; do \
+      if [ "$(head -c 4 "$f" | tail -c 3)" = ELF ] || [[ "$f" == *.a ]]; then strip --strip-debug "$f"; fi; \
+    done
+FROM ${VHDL_IMAGE} AS no-glibc
+RUN mkdir -p /opt/riscv-foundation/riscv-linux
 FROM ${GLIBC_IMAGE} AS glibc
 FROM ${RUST_IMAGE} AS rust
 
@@ -37,8 +51,11 @@ FROM ${RUST_IMAGE} AS rust
 FROM ${VHDL_IMAGE} AS rust-trim
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG LIBS_SET
-COPY --from=rust /opt/rust /opt/rust
-RUN if [ "${LIBS_SET}" = none ] || [ "${LIBS_SET}" = default ]; then \
+# O rustup não renomeia arquivos de uma camada anterior do overlayfs, então a cópia é refeita na mesma camada em
+# que os alvos saem.
+COPY --from=rust /opt/rust /tmp/rust
+RUN mkdir -p /opt && cp -a /tmp/rust /opt/rust && rm -rf /tmp/rust \
+ && if [ "${LIBS_SET}" = none ] || [ "${LIBS_SET}" = default ]; then \
       export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; \
       /opt/rust/cargo/bin/rustup target list --installed \
         | grep "^riscv" | { if [ "${LIBS_SET}" = default ]; then grep -v "^riscv32i-unknown"; else cat; fi; } \
@@ -119,7 +136,7 @@ RUN --mount=type=bind,from=picolibc,source=/opt/riscv-foundation/riscv32-elf,tar
     done
 COPY --from=picolibc /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
 COPY --from=picolibc-rv64 /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
-COPY --from=spike /opt/riscv-foundation/spike /opt/riscv-foundation/spike
+COPY --from=spike-strip /opt/riscv-foundation/spike /opt/riscv-foundation/spike
 COPY --from=glibc /opt/riscv-foundation/riscv-linux /opt/riscv-foundation/riscv-linux
 
 # Todo GDB desta imagem acha os fontes das bibliotecas (libs-src): o pacote gdb.function do diretório de
@@ -152,11 +169,13 @@ RUN set -e; \
     echo "libs      $(wc -l < /tmp/libs-set) of $(riscv32-unknown-elf-gcc -print-multi-lib | wc -l) variants pre-built"; \
     rm /tmp/libs-set; \
     if [ -d "$prefix/libs-src" ]; then libs-build --check; else echo "libs      no libs-src in the picolibc images: libs-build cannot generate variants"; fi; \
-    printf '%s\n' '#include <stdio.h>' 'int main(void) { puts("ok"); return 0; }' > /tmp/linux.c; \
+    if [ -x /opt/riscv-foundation/riscv-linux/bin/riscv64-unknown-linux-gnu-gcc ]; then \
+      printf '%s\n' '#include <stdio.h>' 'int main(void) { puts("ok"); return 0; }' > /tmp/linux.c; \
     for v in rv64gc:lp64d rv32gc:ilp32d; do \
       riscv64-unknown-linux-gnu-gcc "-march=${v%:*}" "-mabi=${v#*:}" /tmp/linux.c -o /tmp/linux.elf || exit 1; \
     done; \
-    echo "glibc     $(tail -n 1 /opt/riscv-foundation/riscv-linux/.glibc.tag)"; rm /tmp/linux.c /tmp/linux.elf; \
+      echo "glibc     $(tail -n 1 /opt/riscv-foundation/riscv-linux/.glibc.tag)"; rm /tmp/linux.c /tmp/linux.elf; \
+    else echo "glibc     not in this image (no GLIBC_IMAGE)"; fi; \
     test -s /opt/riscv-foundation/spike/.tag; \
     echo "spike     $(spike --help 2>&1 | head -n 1) (commit $(tail -n 1 /opt/riscv-foundation/spike/.tag))"; \
     echo "clang     $(clang --version | head -n 1), $(clang-format --version), $(clang-tidy --version | grep -m 1 version)"; \

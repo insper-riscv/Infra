@@ -92,6 +92,8 @@ As bibliotecas saem com informação de depuração (`-g`), tanto as pré-compil
 
 Um GDB de fora da imagem usa os mesmos pares, com `set substitute-path <caminho gravado> <cópia do fonte>`. Os cabeçalhos de C++ aparecem já no caminho do sysroot.
 
+No simulador do GDB, a flash e a RAM do `picolibc.ld` têm de ser pedidas, com `target sim --model RV32IMC --memory-region 0x10000000,0x1000000 --memory-region 0x20000000,0x1000000`. Sem o `--model`, o simulador é um RV32I.
+
 ## 5. Rust
 
 O Rust constrói as bibliotecas dele com o próprio `cargo`, a partir do `rust-src` da imagem, sem comando à parte.

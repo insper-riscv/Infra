@@ -27,7 +27,8 @@ fail() {
 # Compila e liga $2 (C ou C++) para march $3 e mabi $4 só com as bibliotecas e
 # cabeçalhos de $1, e confere no .map que a libc (e a libstdc++) são as de $1.
 link_program() {
-  local out="$1" src="$2" march="$3" mabi="$4" cc="$tool-gcc" libs=(libc.a)
+  local out="$1" src="$2" march="$3" mabi="$4" cc="$tool-gcc"
+  local libs=(libc.a libsemihost.a)
   local specs=picolibc.specs lib script=()
   if [[ "$src" == *.cc ]]; then
     # O picolibc.ld descarta o .eh_frame, então C++ pede o picolibcpp.ld.

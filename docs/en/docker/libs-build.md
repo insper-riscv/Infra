@@ -92,6 +92,8 @@ The libraries have debug information (`-g`), both the pre-built ones and those o
 
 A GDB outside the image uses the same pairs, with `set substitute-path <recorded path> <source copy>`. The C++ headers already show the sysroot path.
 
+In the GDB simulator, the flash and RAM of `picolibc.ld` must be asked for, with `target sim --model RV32IMC --memory-region 0x10000000,0x1000000 --memory-region 0x20000000,0x1000000`. Without `--model`, the simulator is an RV32I.
+
 ## 5. Rust
 
 Rust builds its libraries with its own `cargo`, from the `rust-src` of the image, without a separate command.
