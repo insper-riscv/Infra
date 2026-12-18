@@ -47,7 +47,7 @@ A `ci-elf` acrescenta o que a geração pede ao host: `build-essential`, `libmpc
 4. Acha, pelo `-print-multi-directory` do GCC para o par `-march` e `-mabi`, o diretório "mais próximo" em que o GCC instalou a `libstdc++`, e copia de lá os arquivos para `--out`.
 5. Escreve o `stamp.json`.
 
-A saída em `--out` tem `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o`, o `picolibc.ld` e a pasta `include`, com os cabeçalhos de C++ da variante (`bits/c++config.h` e os demais). Para compilar e ligar com ela, o compilador recebe `-isystem <out>/include`, `-B <out>/` (os `crt0`) e `-L <out>` (as bibliotecas), além do `--specs=picolibc.specs` da imagem (`picolibcpp.specs` para C++).
+A saída em `--out` tem `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o`, o `picolibc.ld` e a pasta `include`, com os cabeçalhos de C++ da variante (`bits/c++config.h` e os demais). Para compilar e ligar com ela, o compilador recebe `-isystem <out>/include`, `-B <out>/` (os `crt0`) e `-L <out>` (as bibliotecas), além do `--specs=picolibc.specs` da imagem (`picolibcpp.specs` e o linker script `picolibcpp.ld` para C++).
 
 ### 3.1. O `stamp.json`
 

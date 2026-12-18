@@ -28,11 +28,14 @@ fail() {
 # cabeçalhos de $1, e confere no .map que a libc (e a libstdc++) são as de $1.
 link_program() {
   local out="$1" src="$2" march="$3" mabi="$4" cc="$tool-gcc" libs=(libc.a)
-  local specs=picolibc.specs lib
+  local specs=picolibc.specs lib script=()
   if [[ "$src" == *.cc ]]; then
+    # O picolibc.ld descarta o .eh_frame, então C++ pede o picolibcpp.ld.
     cc="$tool-g++" specs=picolibcpp.specs libs+=(libstdc++.a)
+    script=("-T$prefix/riscv32-unknown-elf/lib/picolibcpp.ld")
   fi
   "$cc" "-march=$march" "-mabi=$mabi" "--specs=$specs" --oslib=semihost \
+    "${script[@]}" \
     -isystem "$out/include" "-B$out/" "-L$out" -Wl,--defsym=__flash_size=16M \
     -Wl,--defsym=__ram_size=4M "-Wl,-Map=$work/link.map" "$src" \
     -o "$work/a.elf" || fail "$march/$mabi: ${src##*/} does not link"

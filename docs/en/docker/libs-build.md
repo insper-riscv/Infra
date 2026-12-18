@@ -47,7 +47,7 @@ The `ci-elf` adds what the generation asks of the host: `build-essential`, `libm
 4. Finds, through the GCC `-print-multi-directory` for the `-march` and `-mabi` pair, the "closest" directory where the GCC installed the `libstdc++`, and copies the files from there to `--out`.
 5. Writes `stamp.json`.
 
-The output in `--out` has `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, the `crt0*.o`, `picolibc.ld` and the `include` folder, with the C++ headers of the variant (`bits/c++config.h` and the others). To compile and link with it, the compiler takes `-isystem <out>/include`, `-B <out>/` (the `crt0`s) and `-L <out>` (the libraries), besides the image `--specs=picolibc.specs` (`picolibcpp.specs` for C++).
+The output in `--out` has `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, the `crt0*.o`, `picolibc.ld` and the `include` folder, with the C++ headers of the variant (`bits/c++config.h` and the others). To compile and link with it, the compiler takes `-isystem <out>/include`, `-B <out>/` (the `crt0`s) and `-L <out>` (the libraries), besides the image `--specs=picolibc.specs` (`picolibcpp.specs` and the linker script `picolibcpp.ld` for C++).
 
 ### 3.1. The `stamp.json`
 
