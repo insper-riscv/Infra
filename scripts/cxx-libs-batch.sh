@@ -32,18 +32,24 @@ configure_and_make() {
       CC_FOR_TARGET="$cc" CXX_FOR_TARGET="$cxx" AR_FOR_TARGET="$ar" \
       RANLIB_FOR_TARGET="$ranlib" \
       CFLAGS_FOR_TARGET="-Os -mcmodel=$cmodel" \
-      CXXFLAGS_FOR_TARGET="-Os -mcmodel=$cmodel"
-    # Os alvos do compilador são marcados como atualizados (-o), então o make
-    # não constrói o GCC, e os compiladores vão na linha de comando porque os
-    # valores do configure não chegam às regras.
-    make -j"$threads" -o all-gcc -o maybe-all-gcc -o all-target-libgcc \
-      -o maybe-all-target-libgcc \
-      CC_FOR_TARGET="$cc" GCC_FOR_TARGET="$cc" CXX_FOR_TARGET="$cxx" \
-      RAW_CXX_FOR_TARGET="$cxx" AR_FOR_TARGET="$ar" RANLIB_FOR_TARGET="$ranlib" \
-      all-target-libstdc++-v3
-    # install-target-libstdc++-v3 depende de install-target-libgcc, que não
-    # é construído aqui.
-    make -C "$tuple/libstdc++-v3" DESTDIR="$dir/inst" install
+      CXXFLAGS_FOR_TARGET="-Os -mcmodel=$cmodel${CXX_EXTRA_FLAGS:+ $CXX_EXTRA_FLAGS}" \
+      &&
+      # Os alvos do compilador são marcados como atualizados (-o), então o make
+      # não constrói o GCC, e os compiladores vão na linha de comando porque os
+      # valores do configure não chegam às regras. Com CXX_MAKE_GOAL definida
+      # (configure-target-libstdc++-v3, em scripts/libs-build.sh --check) o make
+      # só vai até esse alvo e nada é instalado.
+      make -j"$threads" -o all-gcc -o maybe-all-gcc -o all-target-libgcc \
+        -o maybe-all-target-libgcc \
+        CC_FOR_TARGET="$cc" GCC_FOR_TARGET="$cc" CXX_FOR_TARGET="$cxx" \
+        RAW_CXX_FOR_TARGET="$cxx" AR_FOR_TARGET="$ar" \
+        RANLIB_FOR_TARGET="$ranlib" \
+        "${CXX_MAKE_GOAL:-all-target-libstdc++-v3}" \
+      &&
+      # install-target-libstdc++-v3 depende de install-target-libgcc, que não
+      # é construído aqui.
+      { [[ -n "${CXX_MAKE_GOAL:-}" ]] \
+        || make -C "$tuple/libstdc++-v3" DESTDIR="$dir/inst" install; }
   } >"$dir/log" 2>&1
 }
 

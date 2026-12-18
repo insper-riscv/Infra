@@ -7,7 +7,10 @@ declare -g work tool prefix tuple
 
 # O configure e o build perguntam ao compilador quais são as variantes
 # (-print-multi-lib). Estes wrappers respondem só com as linhas do lote em
-# construção, que é como um lote é escolhido.
+# construção, que é como um lote é escolhido. Com CXX_SYNTH_LINE definida (uma
+# linha <diretório>;@march=...@mabi=... que o GCC não lista), respondem só
+# com essa linha, que é como scripts/libs-build.sh gera uma variante fora da
+# lista do GCC.
 write_compiler_wrappers() {
   local lang
   mkdir "$work/wrap"
@@ -16,7 +19,13 @@ write_compiler_wrappers() {
 #!/bin/bash
 for arg in "\$@"; do
   case "\$arg" in
-    -print-multi-lib|--print-multi-lib) $tool-$lang "\$@" | grep -Fx -f "\$CXX_BATCH_LINES"; exit ;;
+    -print-multi-lib|--print-multi-lib)
+      if [ -n "\${CXX_SYNTH_LINE:-}" ]; then
+        echo "\$CXX_SYNTH_LINE"
+      else
+        $tool-$lang "\$@" | grep -Fx -f "\$CXX_BATCH_LINES"
+      fi
+      exit ;;
   esac
 done
 exec $tool-$lang "\$@"

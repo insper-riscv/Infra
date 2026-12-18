@@ -10,7 +10,9 @@
 | GDB | o `riscv32-unknown-elf-gdb` da `base-gcc`, com Python e Guile embutidos; o Python é o do `uv` que a `ci-vhdl` instala, ligado pelo diretório da série (seção 1.3.1 de [base-gcc.md](base-gcc.md)) | `/opt/riscv-foundation/riscv32-elf/bin` |
 | OpenOCD | o `openocd` da `base-gcc`, com o alvo RISC-V e os adaptadores da seção 1.4 de [base-gcc.md](base-gcc.md) | `/opt/riscv-foundation/riscv32-elf/bin` e `share/openocd` |
 | `guile-3.0-libs` | o runtime do Guile que o GDB embute (a `libguile` e os módulos Scheme dela), da série com que a `base-gcc` o construiu | `/usr/lib` e `/usr/share/guile` |
-| picolibc e libstdc++ | as bibliotecas C e C++ desse GCC, vindas da `base-picolibc` (variantes de 32 bits) e da `base-picolibc-rv64` (variantes de 64 bits), compiladas com ele. Os diretórios de biblioteca das duas imagens não se sobrepõem, e os arquivos que as duas têm (cabeçalhos, specs e scripts de ligação) são idênticos | `/opt/riscv-foundation/riscv32-elf` |
+| picolibc e libstdc++ | as bibliotecas C e C++ desse GCC, vindas da `base-picolibc` (variantes de 32 bits) e da `base-picolibc-rv64` (variantes de 64 bits), compiladas com ele, para as variantes do conjunto pré-compilado das duas imagens (`.libs-set` e `.libs-set-rv64`, seção 2.5 de [base-picolibc.md](base-picolibc.md)). Os diretórios de biblioteca das duas imagens não se sobrepõem, e os arquivos que as duas têm (cabeçalhos, specs e scripts de ligação) são idênticos | `/opt/riscv-foundation/riscv32-elf` |
+| `libs-build` | o comando que gera as outras variantes sob demanda ([libs-build.md](libs-build.md)), com a árvore reduzida do GCC e o fonte da picolibc que a `base-picolibc` deixa em `libs-src` | `/usr/local/bin/libs-build` e `/opt/riscv-foundation/riscv32-elf/libs-src` |
+| Pacotes de host do `libs-build` | `build-essential`, `libmpc-dev`, `libmpfr-dev`, `libgmp-dev`, `zlib1g-dev`, `gawk`, `bison`, `flex` e `texinfo`, e o `meson` e o `ninja` numa instalação à parte do `uv`, com os dois comandos em `/usr/local/bin` | `/usr`, `/opt/libs-build` |
 | Spike | com o módulo de depuração em `0x70000000` | `/opt/riscv-foundation/spike` |
 | `libmpc3` e `libmpfr6` | as bibliotecas que o `cc1` do GCC RISC-V liga, do Ubuntu | `/usr/lib` |
 | `clang-format` e `clang-tidy` | os do LLVM que o Ubuntu 26.04 empacota, para conferir código C e C++ | `/usr/bin` |
@@ -33,7 +35,7 @@ A picolibc é a `base-picolibc` e a `base-picolibc-rv64` mais recentes. O workfl
 
 O Rust é a `base-rust:latest`, que segue a release estável mais recente do Rust e de cada ferramenta. O `plan-elf` lê as versões dos rótulos dela e põe a tag dela na combinação, então um Rust ou uma ferramenta nova gera uma combinação nova, o que também reconstrói os níveis de cima. O `clang`, o `clang-format` e o `clang-tidy` seguem os pacotes do Ubuntu, como os demais pacotes.
 
-Antes de publicar, o workflow confere que os commits deixados na imagem (os arquivos `.tag`) são os fixados, que o GCC compila com a picolibc, que ele tem uma libgcc, uma libc e uma libstdc++ para cada variante de biblioteca que lista, que o Spike não coloca o módulo de depuração no endereço `0` e que o `.tag` de `/opt/rust` tem as versões dos rótulos da `base-rust`. O `Dockerfile` também compila e liga um crate `no_std` para `riscv32im-unknown-none-elf` e roda o `rust-gdb --version`. O próprio build falha se o GDB, num ambiente vazio (`env -i`), não roda Python, roda um Python de outra série que o `python3` da imagem, não roda Guile ou roda um Guile de outra série que a gravada no `.tag` da `base-gcc`, e se o OpenOCD não roda, não é a versão do `.openocd.tag` ou não tem o alvo `riscv` e os adaptadores `ftdi`, `usb_blaster`, `jtag_vpi`, `remote_bitbang`, `cmsis-dap` e `jlink`.
+Antes de publicar, o workflow confere que os commits deixados na imagem (os arquivos `.tag`) são os fixados, que o GCC compila com a picolibc, que ele tem uma libgcc para cada variante de biblioteca que lista e uma libc e uma libstdc++ para cada variante do conjunto pré-compilado, que o `libs-build --check` configura a libstdc++ contra a árvore reduzida do GCC, que o Spike não coloca o módulo de depuração no endereço `0` e que o `.tag` de `/opt/rust` tem as versões dos rótulos da `base-rust`. O `Dockerfile` também compila e liga um crate `no_std` para `riscv32im-unknown-none-elf` e roda o `rust-gdb --version`. O próprio build falha se o GDB, num ambiente vazio (`env -i`), não roda Python, roda um Python de outra série que o `python3` da imagem, não roda Guile ou roda um Guile de outra série que a gravada no `.tag` da `base-gcc`, e se o OpenOCD não roda, não é a versão do `.openocd.tag` ou não tem o alvo `riscv` e os adaptadores `ftdi`, `usb_blaster`, `jtag_vpi`, `remote_bitbang`, `cmsis-dap` e `jlink`.
 
 ## 3. Execução manual
 
@@ -58,6 +60,7 @@ docker build -f docker/ci/elf/Dockerfile -t ci-elf \
 | `PICOLIBC_RV64_IMAGE` | `base-picolibc-rv64:latest` | de onde vêm as variantes de 64 bits da picolibc |
 | `SPIKE_IMAGE` | `base-spike:latest` | de onde vem o Spike |
 | `RUST_IMAGE` | `base-rust:latest` | de onde vem o Rust |
+| `MESON_VERSION` e `NINJA_VERSION` | as versões fixadas na receita | o `meson` e o `ninja` do `libs-build` |
 | `RUST_TOOLCHAIN`, `CARGO_AUDIT_VERSION`, `CARGO_DENY_VERSION` e `CARGO_BINUTILS_VERSION` | vazios | as versões da `base-rust` copiada, para os rótulos; quando dadas, o build falha se o `.tag` de `/opt/rust` tem outra |
 
 ## 5. Verificando
@@ -73,7 +76,7 @@ docker run --rm ci-elf riscv32-unknown-elf-gdb -batch -ex "python import sys; pr
 docker run --rm ci-elf openocd --version
 ```
 
-O segundo comando imprime uma linha para cada variante de biblioteca da [`base-gcc`](base-gcc.md).
+O segundo comando imprime uma linha para cada variante de biblioteca da [`base-gcc`](base-gcc.md), e `cat /opt/riscv-foundation/riscv32-elf/.libs-set` as que a imagem traz pré-compiladas de 32 bits.
 
 ---
 
