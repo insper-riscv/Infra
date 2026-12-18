@@ -15,3 +15,5 @@
 !scripts/libs-set-act4.txt
 !scripts/libs-debug-flags.sh
 !scripts/gdb-sources.gdb
+!docker/base/glibc/smoke.sh
+!docker/base/glibc/programs.sh
