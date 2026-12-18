@@ -61,6 +61,8 @@ docker build -f docker/ci/elf/Dockerfile -t ci-elf \
 | `SPIKE_IMAGE` | `base-spike:latest` | where Spike comes from |
 | `RUST_IMAGE` | `base-rust:latest` | where Rust comes from |
 | `MESON_VERSION` and `NINJA_VERSION` | the versions pinned in the recipe | the `meson` and `ninja` of `libs-build` |
+| `GLIBC_IMAGE` | `base-glibc:latest` | where the Linux GCC with glibc comes from (see [base-glibc.md](base-glibc.md)), copied to `/opt/riscv-foundation/riscv-linux` |
+| `LIBS_SET` | `default` | the set of the picolibc images; with `default` Rust ships only the `riscv32i-unknown-none-elf` target, and with `none` none |
 | `RUST_TOOLCHAIN`, `CARGO_AUDIT_VERSION`, `CARGO_DENY_VERSION` and `CARGO_BINUTILS_VERSION` | empty | the versions of the copied `base-rust`, for the labels; when given, the build fails if the `.tag` of `/opt/rust` has another |
 
 ## 5. Verifying

@@ -1,12 +1,13 @@
 # Nível 2 das imagens: a imagem VHDL mais o GCC RISC-V, a picolibc (com libstdc++), o Spike, o
 # clang-format, o clang-tidy, o clang com a libclang (para o bindgen) e o Rust com rustfmt, clippy,
-# cargo-audit, cargo-deny e cargo-binutils, para linux/amd64 e linux/arm64. O GCC, a picolibc, o Spike e o
+# cargo-audit, cargo-deny e cargo-binutils, mais o GCC de Linux com a glibc (base-glibc), para linux/amd64 e
+# linux/arm64. O GCC, a picolibc, o Spike, o GCC de Linux e o
 # Rust são copiados de base-gcc, base-picolibc, base-spike e base-rust, e as variantes de 64 bits da
 # picolibc de base-picolibc-rv64. Ver docs/pt-br/docker/ci-elf.md.
 #   docker buildx build --platform linux/amd64,linux/arm64 -f docker/ci/elf/Dockerfile -t ci-elf \
 #     --build-arg VHDL_IMAGE=ci-vhdl --build-arg GCC_IMAGE=base-gcc \
 #     --build-arg PICOLIBC_IMAGE=base-picolibc --build-arg PICOLIBC_RV64_IMAGE=base-picolibc-rv64 \
-#     --build-arg SPIKE_IMAGE=base-spike --build-arg RUST_IMAGE=base-rust .
+#     --build-arg SPIKE_IMAGE=base-spike --build-arg RUST_IMAGE=base-rust --build-arg GLIBC_IMAGE=base-glibc .
 
 ARG VHDL_IMAGE=ghcr.io/insper-riscv/ci-vhdl:latest
 ARG GCC_IMAGE=ghcr.io/insper-riscv/base-gcc:latest
@@ -14,15 +15,35 @@ ARG PICOLIBC_IMAGE=ghcr.io/insper-riscv/base-picolibc:latest
 ARG PICOLIBC_RV64_IMAGE=ghcr.io/insper-riscv/base-picolibc-rv64:latest
 ARG SPIKE_IMAGE=ghcr.io/insper-riscv/base-spike:latest
 ARG RUST_IMAGE=ghcr.io/insper-riscv/base-rust:latest
+# O GCC de Linux com a glibc (docker/base/glibc), num prefixo à parte.
+ARG GLIBC_IMAGE=ghcr.io/insper-riscv/base-glibc:latest
 # O meson e o ninja que o libs-build usa para compilar a picolibc de uma variante sob demanda.
 ARG MESON_VERSION=1.12.1
 ARG NINJA_VERSION=1.13.2
+# O conjunto pré-compilado das imagens da picolibc (ver docker/base/picolibc). Com none, o Rust também fica
+# sem os alvos pré-compilados e constrói o core e o alloc com -Zbuild-std.
+ARG LIBS_SET=default
 
 FROM ${GCC_IMAGE} AS gcc
 FROM ${PICOLIBC_IMAGE} AS picolibc
 FROM ${PICOLIBC_RV64_IMAGE} AS picolibc-rv64
 FROM ${SPIKE_IMAGE} AS spike
+FROM ${GLIBC_IMAGE} AS glibc
 FROM ${RUST_IMAGE} AS rust
+
+# O Rust sem os alvos pré-compilados quando LIBS_SET=none, e só com o riscv32i (o padrão) quando
+# LIBS_SET=default; o rust-src é o que o build-std usa para o resto.
+# Removê-los numa camada posterior não encolheria a imagem, então a cópia é filtrada aqui.
+FROM ${VHDL_IMAGE} AS rust-trim
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG LIBS_SET
+COPY --from=rust /opt/rust /opt/rust
+RUN if [ "${LIBS_SET}" = none ] || [ "${LIBS_SET}" = default ]; then \
+      export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; \
+      /opt/rust/cargo/bin/rustup target list --installed \
+        | grep "^riscv" | { if [ "${LIBS_SET}" = default ]; then grep -v "^riscv32i-unknown"; else cat; fi; } \
+        | xargs -r /opt/rust/cargo/bin/rustup target remove; \
+    fi
 
 FROM ${VHDL_IMAGE}
 # As versões do Rust, do cargo-audit, do cargo-deny e do cargo-binutils da base-rust copiada, que o workflow
@@ -32,6 +53,7 @@ ARG RUST_TOOLCHAIN=
 ARG CARGO_AUDIT_VERSION=
 ARG CARGO_DENY_VERSION=
 ARG CARGO_BINUTILS_VERSION=
+ARG LIBS_SET
 
 # O GCC RISC-V, o Spike e o Rust, copiados abaixo, no PATH. O CARGO_HOME é gravável por qualquer
 # usuário do contêiner, para o cargo guardar nele o índice e as dependências que baixa. O rust-gdb roda o
@@ -39,7 +61,7 @@ ARG CARGO_BINUTILS_VERSION=
 ENV RUSTUP_HOME=/opt/rust/rustup \
     CARGO_HOME=/opt/rust/cargo \
     RUST_GDB=riscv32-unknown-elf-gdb \
-    PATH=/opt/riscv-foundation/riscv32-elf/bin:/opt/riscv-foundation/spike/bin:/opt/rust/cargo/bin:$PATH
+    PATH=/opt/riscv-foundation/riscv32-elf/bin:/opt/riscv-foundation/riscv-linux/bin:/opt/riscv-foundation/spike/bin:/opt/rust/cargo/bin:$PATH
 
 # bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -75,9 +97,10 @@ RUN uv venv --quiet /opt/libs-build \
  && ln -s /opt/libs-build/bin/ninja /usr/local/bin/ninja
 COPY --chmod=755 scripts/libs-build.sh /usr/local/bin/libs-build
 COPY scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh scripts/libs-build-stamp.sh \
-     scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-set.sh scripts/libs-set-act4.txt /usr/local/bin/
+     scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-debug-flags.sh scripts/libs-set.sh scripts/libs-set-act4.txt \
+     /usr/local/bin/
 
-COPY --from=rust /opt/rust /opt/rust
+COPY --from=rust-trim /opt/rust /opt/rust
 LABEL rust.version="${RUST_TOOLCHAIN}" \
       cargo-audit.version="${CARGO_AUDIT_VERSION}" \
       cargo-deny.version="${CARGO_DENY_VERSION}" \
@@ -97,6 +120,13 @@ RUN --mount=type=bind,from=picolibc,source=/opt/riscv-foundation/riscv32-elf,tar
 COPY --from=picolibc /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
 COPY --from=picolibc-rv64 /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
 COPY --from=spike /opt/riscv-foundation/spike /opt/riscv-foundation/spike
+COPY --from=glibc /opt/riscv-foundation/riscv-linux /opt/riscv-foundation/riscv-linux
+
+# Todo GDB desta imagem acha os fontes das bibliotecas (libs-src): o pacote gdb.function do diretório de
+# dados é importado na partida, e o módulo carrega os substitute-path.
+COPY scripts/gdb-sources.gdb /opt/riscv-foundation/gdb-sources.gdb
+RUN printf '%s\n' 'import gdb' 'gdb.execute("source /opt/riscv-foundation/gdb-sources.gdb")' \
+      > /opt/riscv-foundation/riscv32-elf/share/gdb/python/gdb/function/insper_sources.py
 
 # Falha o build aqui, não no CI de quem usa: o GCC compila com a picolibc e tem libgcc, tem
 # libgcc, libc e libstdc++ para cada variante de biblioteca que lista, o Spike roda, o Rust copiado é o das
@@ -122,6 +152,11 @@ RUN set -e; \
     echo "libs      $(wc -l < /tmp/libs-set) of $(riscv32-unknown-elf-gcc -print-multi-lib | wc -l) variants pre-built"; \
     rm /tmp/libs-set; \
     if [ -d "$prefix/libs-src" ]; then libs-build --check; else echo "libs      no libs-src in the picolibc images: libs-build cannot generate variants"; fi; \
+    printf '%s\n' '#include <stdio.h>' 'int main(void) { puts("ok"); return 0; }' > /tmp/linux.c; \
+    for v in rv64gc:lp64d rv32gc:ilp32d; do \
+      riscv64-unknown-linux-gnu-gcc "-march=${v%:*}" "-mabi=${v#*:}" /tmp/linux.c -o /tmp/linux.elf || exit 1; \
+    done; \
+    echo "glibc     $(tail -n 1 /opt/riscv-foundation/riscv-linux/.glibc.tag)"; rm /tmp/linux.c /tmp/linux.elf; \
     test -s /opt/riscv-foundation/spike/.tag; \
     echo "spike     $(spike --help 2>&1 | head -n 1) (commit $(tail -n 1 /opt/riscv-foundation/spike/.tag))"; \
     echo "clang     $(clang --version | head -n 1), $(clang-format --version), $(clang-tidy --version | grep -m 1 version)"; \
@@ -137,9 +172,18 @@ RUN set -e; \
     printf '%s\n' '#![no_std]' '#![no_main]' \
       '#[unsafe(no_mangle)]' 'pub extern "C" fn _start() -> ! { loop {} }' \
       '#[panic_handler]' 'fn panic(_: &core::panic::PanicInfo) -> ! { loop {} }' > "$tmp/bare/src/main.rs"; \
-    cargo build --quiet --release --manifest-path "$tmp/bare/Cargo.toml" --target riscv32im-unknown-none-elf; \
-    riscv32-unknown-elf-objdump -f "$tmp/bare/target/riscv32im-unknown-none-elf/release/bare" | grep -q 'elf32-littleriscv'; \
-    rm -rf "$tmp" "$CARGO_HOME/registry"; chmod -R a+rwX "$CARGO_HOME"; \
+    if [ "${LIBS_SET}" != none ]; then \
+      cargo build --quiet --release --manifest-path "$tmp/bare/Cargo.toml" --target riscv32i-unknown-none-elf; \
+      riscv32-unknown-elf-objdump -f "$tmp/bare/target/riscv32i-unknown-none-elf/release/bare" | grep -q 'elf32-littleriscv'; \
+    fi; \
+    rm -rf "$tmp" "$CARGO_HOME/registry"; \
+    tmp=$(mktemp -d); \
+    cargo new --quiet --vcs none --lib "$tmp/std"; \
+    printf '%s\n' '#![no_std]' 'extern crate alloc;' \
+      'pub fn f(v: &alloc::vec::Vec<u32>) -> u32 { v.iter().sum() }' > "$tmp/std/src/lib.rs"; \
+    RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_DEBUG=2 RUSTFLAGS="-Ctarget-feature=+m,+c,+zba" \
+      cargo build --quiet --release -Zbuild-std=core,alloc --target riscv32i-unknown-none-elf --manifest-path "$tmp/std/Cargo.toml"; \
+    rm -rf "$tmp"; chmod -R a+rwX "$CARGO_HOME"; \
     echo "rust-gdb  $(rust-gdb --version | head -n 1)"
 
 # Falha o build se o GDB, num ambiente vazio (env -i), não roda Python, roda um Python de outra série

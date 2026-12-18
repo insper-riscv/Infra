@@ -80,13 +80,45 @@ The picolibc debug information and some `libstdc++` strings hold paths, so two b
 
 `ar` and `ranlib` run in deterministic mode (`D`), as in the pre-built construction, so two runs of the command also give identical files.
 
-## 4. Tests
+## 4. Debugging
+
+The libraries have debug information (`-g`), both the pre-built ones and those of `libs-build`, and the sources are in the image, in `libs-src`. The GDB of the `ci-elf` loads, on every run, the pairs that take the recorded path to the installed source.
+
+| Recorded path | Installed source | Library |
+| :--- | :--- | :--- |
+| `/build/out/../../src` | `libs-src/picolibc` | picolibc |
+| `/gcc-src/gcc` | `libs-src/gcc` | `libstdc++` and `libsupc++` |
+| `/src/gcc` | `libs-src/gcc` | `libgcc` |
+
+A GDB outside the image uses the same pairs, with `set substitute-path <recorded path> <source copy>`. The C++ headers already show the sysroot path.
+
+## 5. Rust
+
+Rust builds its libraries with its own `cargo`, from the `rust-src` of the image, without a separate command.
+
+```bash
+RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_DEBUG=2 RUSTFLAGS="-Ctarget-feature=+m,+c" \
+  cargo build --release -Zbuild-std=core,alloc --target riscv32i-unknown-none-elf
+```
+
+| Item | Value |
+| :--- | :--- |
+| Base target | `riscv32i`, `riscv32e` or `riscv64imac` (`-unknown-none-elf`); to pass `float` in registers, `riscv32imafc` (ABI `ilp32f`) or `riscv64gc` (ABI `lp64d`) |
+| Extensions | `-Ctarget-feature`; `rustc` warns on the unstable ones, such as `f`, `d` and `zcmp` |
+| Debugging | `CARGO_PROFILE_RELEASE_DEBUG=2`, which also applies to `core` and `alloc` |
+| Without network | the `std` dependencies are in the `CARGO_HOME` cache of the image |
+
+With `LIBS_SET=none`, the image does not ship the pre-compiled RV32 targets, and every Rust build uses `-Zbuild-std`.
+
+## 6. Tests
 
 | Test | What it proves | Where it runs |
 | :--- | :--- | :--- |
 | `tests/test_libs_scripts.py` | the choice of the sets, the GCC source reduction and the argument validation, with a fake compiler | `uv run pytest tests`, without the image |
-| `tests/libs-build-md5.sh` | generates three variants the image ships pre-built (base I, base E and the full profile) and compares the MD5 of each file with the pre-built one, and checks that every line of `libs-set-act4.txt` is in the GCC list and pre-built; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
+| `tests/libs-build-md5.sh` | generates three variants the image ships pre-built (base I, base E and the full profile) and compares the MD5 of each file with the pre-built one, without the debug sections; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
 | `tests/libs-build-link.sh` | compiles and links a C and a C++ program with a container and an exception for variants outside the pre-built set (one RV32 and one RV64), only with the generated libraries and headers | inside the `ci-elf` |
+| `tests/libs-gdb.sh` | stops in the GDB simulator inside `memcpy`, `printf`, a `libstdc++` function and a `libgcc` one and checks the source listing | inside the `ci-elf` |
+| `tests/libs-set-act4.sh` | every line of `libs-set-act4.txt` is in the GCC list and pre-built | inside a `ci-elf` with the `act4` set |
 
 ```bash
 docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organization>/ci-elf:latest \
@@ -95,7 +127,7 @@ docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organization>/ci-elf:latest \
 
 Each variant takes about 2 minutes with 28 cores (measured). With `LIBS_BUILD=scripts/libs-build.sh` the test uses the repository copy instead of the image command.
 
-## 5. Limitations
+## 7. Limitations
 
 | # | Limitation | Consequence |
 | ---: | :--- | :--- |

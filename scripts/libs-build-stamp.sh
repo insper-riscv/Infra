@@ -7,14 +7,14 @@
 # cxx_inc.
 declare -g work prefix tuple tool out march mabi width cmodel cxx_lib cxx_inc
 
-# Copia para $out os arquivos que o Tools usa, e para $out/include os
+# Copia para $out os arquivos que o Tools usa (todas as .a, os crt0 e os .ld
+# da picolibc, para --oslib=semihost também), e para $out/include os
 # cabeçalhos de C++ da variante (bits/c++config.h e os demais), que o g++ só
-# tem no sysroot para as variantes pré-compiladas. A libm e a libstdc++exp só vão
-# se existem.
+# tem no sysroot para as variantes pré-compiladas.
 copy_outputs() {
   local pico="$work/pico/inst/$tuple/lib" f
-  for f in libc.a libm.a picolibc.ld "$pico"/crt0*.o; do
-    [[ -e "$pico/${f##*/}" ]] && cp -f "$pico/${f##*/}" "$out/"
+  for f in "$pico"/*.a "$pico"/*.o "$pico"/*.ld; do
+    if [[ -e "$f" ]]; then cp -f "$f" "$out/"; fi
   done
   mkdir -p "$out/include"
   cp -a "$cxx_inc/bits" "$out/include/"
@@ -53,7 +53,7 @@ write_stamp() {
   "march": "$march",
   "mabi": "$mabi",
   "width": $width,
-  "flags": "-Os -mcmodel=$cmodel -msave-restore -fno-common",
+  "flags": "-Os -g -mcmodel=$cmodel -msave-restore -fno-common",
   "sha256": {
 $(sha256_entries)  }
 }

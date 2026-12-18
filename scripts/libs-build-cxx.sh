@@ -9,12 +9,9 @@
 # sozinha. Usa as globais work, src, prefix, tuple, tool, march, mabi, cmodel e
 # threads.
 #
-# O caminho do fonte aparece em strings da libstdc++ (o debug.cc, por
-# exemplo), e a construção pré-compilada roda com o fonte em /gcc-src/gcc. O
-# -ffile-prefix-map troca o caminho do fonte reduzido por esse, e a saída sai
-# idêntica à da imagem.
-declare -g work src prefix tuple tool march mabi cxx_lib cxx_inc
-readonly PREBUILT_GCC_SRC=/gcc-src/gcc
+# Os caminhos do DWARF e das strings da libstdc++ saem iguais aos da imagem pelos
+# flags de scripts/libs-debug-flags.sh.
+declare -g work prefix tuple tool march mabi cxx_lib cxx_inc
 
 # Prepara os wrappers e a linha sintética, e cria o diretório de construção
 # $work/cxx/build. Em falha termina com status 1.
@@ -22,7 +19,6 @@ prepare_cxx() {
   mkdir -p "$work/cxx/build"
   write_wrappers
   export CXX_SYNTH_LINE="ondemand/$mabi;@march=$march@mabi=$mabi"
-  export CXX_EXTRA_FLAGS="-ffile-prefix-map=$src=$PREBUILT_GCC_SRC"
 }
 
 # Se o log tem a marca de um arquivo que falta no fonte reduzido, diz isso.

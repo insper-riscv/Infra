@@ -38,8 +38,14 @@ generate() {
     --width "$(sed -E 's/^rv([0-9]+).*/\1/' <<<"$march")" --out "$out"
 }
 
-# Diz (status 0) se os dois arquivos têm o mesmo MD5.
-same_md5() { [[ "$(md5sum <"$1")" = "$(md5sum <"$2")" ]]; }
+# MD5 de um arquivo, das .a e .o sem as seções de depuração (os caminhos da
+# construção mudam entre as duas).
+digest() {
+  [[ "$1" != *.[ao] ]] || set -- "$work/strip" "$1"
+  [[ "$#" = 1 ]] || "$prefix/bin/riscv32-unknown-elf-objcopy" -g "$2" "$1"
+  md5sum <"$1"
+}
+same_md5() { [[ "$(digest "$1")" = "$(digest "$2")" ]]; }
 
 # Compara o MD5 dos arquivos de $2 com os da variante pré-compilada $1.
 compare_prebuilt() {
@@ -57,22 +63,6 @@ compare_prebuilt() {
   echo "ok    $dir: md5 equal to the pre-built (${#files[@]} files)"
 }
 
-# Confere que cada variante de libs-set-act4.txt existe no -print-multi-lib do
-# GCC e que a ci-elf a traz pré-compilada (libc.a e libstdc++.a).
-check_act4_set() {
-  local file lib dir list
-  file="$(dirname "${BASH_SOURCE[0]}")/../scripts/libs-set-act4.txt"
-  lib="$prefix/riscv32-unknown-elf/lib"
-  list="$("$prefix/bin/riscv32-unknown-elf-gcc" -print-multi-lib)"
-  while read -r dir; do
-    grep -q "^$dir;" <<<"$list" \
-      || fail "$dir of libs-set-act4.txt is not in the GCC list"
-    [[ -s "$lib/$dir/libc.a" && -s "$lib/$dir/libstdc++.a" ]] \
-      || fail "$dir of libs-set-act4.txt is not pre-built in the image"
-  done < <(grep -v '^#' "$file")
-  echo "ok    libs-set-act4.txt: every variant is in the GCC list and pre-built"
-}
-
 # O MD5 dos .specs do GCC da imagem, que a geração não pode mexer.
 specs_sum() { md5sum "$prefix"/lib/gcc/riscv32-unknown-elf/*/*.specs; }
 
@@ -83,7 +73,6 @@ main() {
       rv32imc_zmmul_zca_zba_zbb_zbs/ilp32)
   work="$(mktemp -d /tmp/libs-build-test.XXXXXX)"
   specs_before="$(specs_sum)"
-  check_act4_set
   trap 'rm -rf "$work"' EXIT
   for dir in "${dirs[@]}"; do
     generate "$dir" "$work/${dir%%/*}"

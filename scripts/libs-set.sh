@@ -11,10 +11,12 @@
 #
 #   width        32 ou 64 (para 32, a raiz do diretório de bibliotecas e toda
 #                variante rv32; para 64, toda variante rv64)
-#   set          act4 (as variantes de RV32 de libs-set-act4.txt e nenhuma de
+#   set          default (só a raiz, rv32i/ilp32, o que a imagem sempre traz), act4 (as variantes de RV32 de libs-set-act4.txt e nenhuma de
 #                RV64), full (toda variante da largura), small (sem
 #                A e sem B) ou tiny (small, só a base I e só o ABI natural de
-#                cada float)
+#                cada float), none (nada: todas saem do libs-build) ou headers
+#                (só a raiz, de onde a receita tira os cabeçalhos do conjunto
+#                none)
 #   tool-prefix  o prefixo das ferramentas (padrão
 #                /opt/riscv-foundation/riscv32-elf/bin/riscv32-unknown-elf)
 set -euo pipefail
@@ -37,6 +39,11 @@ die() {
 # tem (f: ilp32f ou lp64f; fd: ilp32d ou lp64d; sem float: o ABI simples).
 in_set() {
   local dir="$1" set="$2" abi
+  [[ "$set" = none ]] && return 1
+  if [[ "$set" = default || "$set" = headers ]]; then
+    [[ "$dir" = . ]]
+    return
+  fi
   if [[ "$set" = act4 ]]; then
     grep -qxF -e "$dir" <(grep -v "^#" "$ACT4_FILE")
     return
@@ -64,7 +71,8 @@ main() {
     64) pick='^rv64' ;;
     *) die "width must be 32 or 64" ;;
   esac
-  [[ "$set" =~ ^(full|small|tiny|act4)$ ]] || die "set must be full, small, tiny or act4"
+  [[ "$set" =~ ^(default|full|small|tiny|act4|none|headers)$ ]] \
+    || die "set must be default, full, small, tiny, act4, none or headers"
   "$tool-gcc" -print-multi-lib | grep -E "$pick" | while read -r line; do
     if in_set "${line%%;*}" "$set"; then echo "$line"; fi
   done

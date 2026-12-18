@@ -123,12 +123,14 @@ The `LIBS_SET` argument chooses which variants of section 2.1 the image builds. 
 
 | `LIBS_SET` | Variants per width | What it has |
 | :--- | ---: | :--- |
+| `default` | 1 of RV32 and 0 of RV64 | only the root, `rv32i/ilp32`, the compiler default |
 | `act4` | 12 of RV32 and 0 of RV64 | the variants of `scripts/libs-set-act4.txt` (the root, `rv32i_zmmul`, `rv32im_zmmul`, `rv32ic_zca`, `rv32ic_zmmul_zca`, `rv32imc_zmmul_zca_zba_zbb_zbs`, `rv32e`, `rv32e_zmmul`, `rv32em_zmmul`, `rv32ec_zca`, `rv32ec_zmmul_zca` and `rv32emc_zmmul_zca_zba_zbb_zbs`); the 64-bit image ships without libraries |
 | `full` | 192 | all of them |
+| `none` | 0 | no `libc` nor `libstdc++`; the headers, the `.specs`, the linker scripts and the `libgcc` of every variant stay, and the `ci-elf` ships without the pre-compiled Rust targets |
 | `small` | 48 | without A and without B (section 2.2), with bases I and E |
 | `tiny` | 18 | `small` with only base I and only the natural ABI of each float (`ilp32` without float, `ilp32f` with F, `ilp32d` with F and D, and the `lp64*` ones at width 64) |
 
-The default is `act4`. Each RV32 variant takes about 24 MB and each RV64 one about 34 MB, and the reduced GCC tree and the picolibc source add up to 156 MB.
+The default is `default`. Each RV32 variant takes about 24 MB and each RV64 one about 34 MB, and the reduced GCC tree and the picolibc source add up to 156 MB.
 
 The `act4` set is the minimum of each ACT4 test (the `# MARCH:` of the header of each `.S` test of `rv32i` and `rv32e`, with only the extensions the processor implements) plus the full integration profile, and the two full profiles are the variants `rv32imc_zmmul_zca_zba_zbb_zbs/ilp32` and `rv32emc_zmmul_zca_zba_zbb_zbs/ilp32e`. Zba, Zbb and Zbs alone fall on the root, because the GCC only has the joint B variant. The variants are in `scripts/libs-set-act4.txt`, one per line, and `scripts/libs-set-act4-gen.sh <ACT4 tests folder> [<march>...]` regenerates them from the headers and extra `-march` values when the ACT4 or the profiles change. Since the ACT4 tests are assembly, the pre-built library serves the C and C++ programs of the same profiles. The 64-bit image has an empty set, and the RV64 libraries come from [`libs-build`](libs-build.md).
 
@@ -204,7 +206,6 @@ A program that uses `new` or exceptions pulls in `getentropy` and `read` (and, f
 | Tags | `<picolibc commit>-<GCC commit>` and `latest`, in each image |
 | Labels | `picolibc.commit`, `riscv-gnu-toolchain.commit`, `riscv-gnu-toolchain.variants` (the number of variants of that GCC) and `libs.set` (the `LIBS_SET` of the image), besides the `org.opencontainers.image.*` ones described in [README.md](README.md) |
 | Schedule | every day, 03:10 UTC, and when `GCC image` finishes successfully on `main` |
-| Pre-built set | the workflow passes `LIBS_SET` from the repository variable of the same name, and `full` when it does not exist |
 | Platforms | `linux/amd64` and `linux/arm64` |
 
 The workflow follows series 1 (`SERIES`), so the scheduled run takes the latest `1.x.y` release tag. The scheduled run waits for a `GCC image` run that is going, and the end of that run triggers this workflow again with the new GCC. The tag has the two commits only, so the run also compares the number of variants in the label of the image of that tag with the one of the GCC, and builds again when they differ. The two images are built together, and the lack of either one builds both. The workflow passes `LIBS_SET` from the repository variable of the same name and uses `full` when it is not set. Changing the set needs a manual run with `force`, because the tag does not record it.
@@ -223,7 +224,7 @@ Each image is built once, on `linux/amd64`, and published for `linux/amd64` and 
 
 ```bash
 docker build -f docker/base/picolibc/Dockerfile -t base-picolibc \
-  --build-arg GCC_IMAGE=base-gcc --build-arg LIBS_SET=act4 \
+  --build-arg GCC_IMAGE=base-gcc --build-arg LIBS_SET=default \
   --build-arg PICOLIBC_COMMIT="$(git ls-remote https://github.com/picolibc/picolibc 'refs/tags/1.8.12^{}' | cut -f1)" \
   --build-arg GCC_COMMIT="$(docker image inspect base-gcc --format '{{index .Config.Labels "riscv-gnu-toolchain.commit"}}')" .
 ```
@@ -244,7 +245,7 @@ The build of the `full` set takes hours, because it builds libstdc++ for 192 var
 | `PICOLIBC_COMMIT` | none | the picolibc commit to compile |
 | `GCC_COMMIT` | none | the GCC commit of that image, where the libstdc++ source comes from, recorded in the label `riscv-gnu-toolchain.commit` |
 | `WIDTH` | `32` | `32` builds the RV32 variants (the root and the `rv32` ones), and `64` the RV64 ones |
-| `LIBS_SET` | `act4` | the pre-built set: `act4`, `full`, `small` or `tiny` (section 2.5) |
+| `LIBS_SET` | `default` | the pre-built set: `default`, `act4`, `full`, `small`, `tiny` or `none` (section 2.5) |
 | `CXX_BATCH` | `12` | how many libstdc++ variants are built before the build tree is deleted |
 | `CXX_JOBS` | `auto` | how many batches are built at the same time: a number, or `auto` for one for every 7 cores of the builder |
 
