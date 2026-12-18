@@ -18,6 +18,7 @@
 | [base-bitwuzla](docker/base-bitwuzla.md) | Bitwuzla solver |
 | [base-gcc](docker/base-gcc.md) | RISC-V GCC |
 | [base-picolibc](docker/base-picolibc.md) | picolibc C library |
+| [base-glibc](docker/base-glibc.md) | Linux GCC with glibc |
 | [base-rust](docker/base-rust.md) | Rust toolchain |
 | [base-spike](docker/base-spike.md) | Spike simulator |
 | [base-sail](docker/base-sail.md) | Sail model |

@@ -1,0 +1,52 @@
+name: Libs build test
+
+# Roda tests/libs-build-md5.sh dentro da ci-elf: gera variantes pré-compiladas com o libs-build e compara o MD5
+# de cada arquivo com o da imagem, e gera uma delas duas vezes. Uma imagem sem os fontes (libs-src) é pulada.
+on:
+  workflow_run:
+    workflows: ["CI images"]
+    types: [completed]
+    branches: [main]
+  pull_request:
+    paths: [scripts/**, tests/libs-build-md5.sh, tests/libs-build-link.sh, docker/base/picolibc/**, docker/ci/elf/**]
+  workflow_dispatch:
+
+concurrency:
+  group: libs-build-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  md5:
+    name: "Libs: Build MD5"
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/insper-riscv/ci-elf:latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Check that the image has the generator
+        id: image
+        run: |
+          if [ -d /opt/riscv-foundation/riscv32-elf/libs-src ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::the ci-elf image has no libs-src yet"
+          fi
+
+      - name: Generate pre-built variants and compare the MD5
+        if: steps.image.outputs.ready == 'true'
+        env:
+          LIBS_BUILD: bash scripts/libs-build.sh
+        run: bash tests/libs-build-md5.sh
+
+      - name: Compile and link C and C++ outside the pre-built set
+        if: steps.image.outputs.ready == 'true' && hashFiles('tests/libs-build-link.sh') != ''
+        env:
+          LIBS_BUILD: bash scripts/libs-build.sh
+        run: bash tests/libs-build-link.sh
