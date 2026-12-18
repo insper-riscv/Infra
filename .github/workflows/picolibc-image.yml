@@ -251,6 +251,7 @@ jobs:
           push: true
           build-args: |
             WIDTH=32
+            LIBS_SET=${{ vars.LIBS_SET || 'full' }}
             GCC_IMAGE=${{ needs.pin.outputs.gcc_image }}
             PICOLIBC_COMMIT=${{ needs.pin.outputs.commit }}
             GCC_COMMIT=${{ needs.pin.outputs.gcc }}
@@ -264,7 +265,7 @@ jobs:
             riscv-gnu-toolchain.commit=${{ needs.pin.outputs.gcc }}
             riscv-gnu-toolchain.variants=${{ needs.pin.outputs.gcc_variants }}
             org.opencontainers.image.title=picolibc for the RISC-V GCC
-            org.opencontainers.image.description=picolibc and libstdc++, the C and C++ libraries of the RISC-V GCC for the RV32 variants (every combination of I or E, multiply none, Zmmul or M, F and D (D only with I), A, C and B (Zba, Zbb and Zbs), with the ABIs each allows, 192 variants). Only the files they install into the sysroot of that GCC, under /opt/riscv-foundation/riscv32-elf.
+            org.opencontainers.image.description=picolibc and libstdc++, the C and C++ libraries of the RISC-V GCC for the RV32 variants (every combination of I or E, multiply none, Zmmul or M, F and D (D only with I), A, C and B (Zba, Zbb and Zbs), with the ABIs each allows; the pre-built ones are those of the LIBS_SET set, by default full, and libs-build generates the others). Only the files they install into the sysroot of that GCC, under /opt/riscv-foundation/riscv32-elf.
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ steps.created.outputs.value }}
@@ -312,6 +313,7 @@ jobs:
           push: true
           build-args: |
             WIDTH=64
+            LIBS_SET=${{ vars.LIBS_SET || 'full' }}
             GCC_IMAGE=${{ needs.pin.outputs.gcc_image }}
             PICOLIBC_COMMIT=${{ needs.pin.outputs.commit }}
             GCC_COMMIT=${{ needs.pin.outputs.gcc }}
@@ -323,7 +325,7 @@ jobs:
             riscv-gnu-toolchain.commit=${{ needs.pin.outputs.gcc }}
             riscv-gnu-toolchain.variants=${{ needs.pin.outputs.gcc_variants }}
             org.opencontainers.image.title=picolibc for the RISC-V GCC, RV64
-            org.opencontainers.image.description=picolibc and libstdc++, the C and C++ libraries of the RISC-V GCC for the RV64 variants (every combination of I or E, multiply none, Zmmul or M, F and D (D only with I), A, C and B (Zba, Zbb and Zbs), with the ABIs each allows, 192 variants). Only the files they install into the sysroot of that GCC, under /opt/riscv-foundation/riscv32-elf.
+            org.opencontainers.image.description=picolibc and libstdc++, the C and C++ libraries of the RISC-V GCC for the RV64 variants (every combination of I or E, multiply none, Zmmul or M, F and D (D only with I), A, C and B (Zba, Zbb and Zbs), with the ABIs each allows; the pre-built ones are those of the LIBS_SET set, by default full, and libs-build generates the others). Only the files they install into the sysroot of that GCC, under /opt/riscv-foundation/riscv32-elf.
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ steps.created.outputs.value }}
