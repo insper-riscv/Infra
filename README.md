@@ -11,7 +11,7 @@ A infraestrutura do projeto Insper RISC-V: as imagens Docker com as ferramentas 
 | Imagem | Para que serve |
 | :--- | :--- |
 | `ci-vhdl` | Testes VHDL, com GHDL, Yosys, solvers, cocotb e verificadores de código |
-| `ci-elf` | A anterior mais GCC RISC-V, Spike, `clang` e Rust, para gerar e rodar ELFs |
+| `ci-elf` | A anterior mais GCC RISC-V, GCC de Linux com glibc, Spike, `clang` e Rust, para gerar e rodar ELFs |
 | `ci-act4` | A anterior mais o Sail, para a certificação ACT4 |
 | `dev_tools` | A anterior mais o GTKWave, para o Dev Container |
 | `ci-flutter` | Flutter para o CI do PlatformApp, separada das outras |
@@ -22,7 +22,7 @@ A infraestrutura do projeto Insper RISC-V: as imagens Docker com as ferramentas 
 | :--- | :--- |
 | `base-ghdl`, `base-yosys` | Simulador VHDL e ferramentas de síntese e prova formal |
 | `base-yices`, `base-bitwuzla` | Solvers usados nas provas formais |
-| `base-gcc`, `base-picolibc`, `base-rust` | Compiladores e biblioteca C para RISC-V |
+| `base-gcc`, `base-glibc`, `base-picolibc`, `base-picolibc-rv64`, `base-rust` | Compiladores e bibliotecas C para RISC-V |
 | `base-spike`, `base-sail` | Modelos de referência do RISC-V |
 | `base-gtkwave` | Visualizador de formas de onda |
 

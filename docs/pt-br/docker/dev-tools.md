@@ -1,6 +1,6 @@
 # dev_tools
 
-`ghcr.io/<organização>/dev_tools` é o ambiente de desenvolvimento para um Dev Container: o último nível das imagens, a [`ci-act4`](ci-act4.md) (e portanto os níveis VHDL, assembly e ELF) mais o que se precisa para trabalhar dentro dela, e o usuário `dev`. A visão geral das imagens está em [README.md](README.md). Ela é construída a partir do `docker/dev-tools/Dockerfile` pelo workflow `CI images` e publicada para `linux/amd64` e `linux/arm64`.
+`ghcr.io/<organização>/dev_tools` é o ambiente de desenvolvimento para um Dev Container: o último nível das imagens, a [`ci-act4`](ci-act4.md) (e portanto os níveis VHDL e ELF) mais o que se precisa para trabalhar dentro dela, e o usuário `dev`. A visão geral das imagens está em [README.md](README.md). Ela é construída a partir do `docker/dev-tools/Dockerfile` pelo workflow `CI images` e publicada para `linux/amd64` e `linux/arm64`.
 
 ## 1. O que ela soma à ci-act4
 
@@ -13,7 +13,7 @@
 | Tcl | `tcl` (o `tclsh`), com que os testes do `riscv-tools` rodam os scripts Tcl do Quartus que ele gera |
 | Globalização | `libicu78`, de que dependem os servidores .NET de extensões do editor, como a V4P |
 
-O GHDL, o Yosys, o GCC RISC-V com picolibc, o GDB com Python e Guile, o OpenOCD (o servidor de depuração para a placa por USB Blaster ou FTDI e para o processador simulado por `jtag_vpi` ou `remote_bitbang`), o Spike, o Sail, as dependências do ACT4, o `uv`, o Python 3.14, o cocotb 2.1.0, as ferramentas de análise estática, o `shellcheck`, o `shfmt`, o `hadolint`, o `clang` com a `libclang`, o `clang-format`, o `clang-tidy`, o Rust com os alvos bare-metal RV32, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` e `cargo-binutils` e os guias de contribuição em `/opt/org-guides` vêm da `ci-act4`, que também explica por que o Python é fixado em 3.14 (o cocotb o fixa). A imagem não tem o comando `pip` no `PATH`; um projeto Python instala as outras dependências com `uv sync`, que encontra esse Python.
+O GHDL, o Yosys, o GCC RISC-V com picolibc, o GDB com Python e Guile, o OpenOCD (o servidor de depuração para a placa por USB Blaster ou FTDI e para o processador simulado por `jtag_vpi` ou `remote_bitbang`), o Spike, o Sail, as dependências do ACT4, o `uv`, o Python 3.14, o cocotb 2.1.0, as ferramentas de análise estática, o `shellcheck`, o `shfmt`, o `hadolint`, o `clang` com a `libclang`, o `clang-format`, o `clang-tidy`, o Rust com os alvos bare-metal RV32, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` e `cargo-binutils` e os guias de contribuição em `/opt/org-guides` vêm da `ci-act4`. A [`ci-vhdl`](ci-vhdl.md) explica por que o Python é fixado em 3.14 (o cocotb o fixa). A imagem não tem o comando `pip` no `PATH`; um projeto Python instala as outras dependências com `uv sync`, que encontra esse Python.
 
 ## 2. Como usar
 

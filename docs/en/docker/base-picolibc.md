@@ -10,7 +10,7 @@
 | `libsupc++` and `libstdc++` | the C++ libraries of the same GCC, built against the installed picolibc, for the same variants (section 4), and the C++ headers in `riscv32-unknown-elf/include/c++/<GCC version>` |
 | Sources to generate other variants | only in the 32-bit image: the reduced GCC source tree and the picolibc source, in `libs-src`, which [`libs-build`](libs-build.md) uses in the `ci-elf` |
 
-The file `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` in the 64-bit image) has two lines. The first is the picolibc commit, and the second is the version, the date of the commit, the short commit, the number of library variants of the image and the libstdc++ version (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`; in a set other than `full`, the number is followed by the set name, as in `6 variants (act4 set)`). The `.libs-set` file (`.libs-set-rv64` in the 64-bit image) has one `<directory>;<flags>` line for each pre-built variant, in the `-print-multi-lib` format.
+The file `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` in the 64-bit image) has two lines. The first is the picolibc commit, and the second is the version, the date of the commit, the short commit, the number of library variants of the image and the libstdc++ version (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`; in a set other than `full`, the number is followed by the set name, as in `12 variants (act4 set)`). The `.libs-set` file (`.libs-set-rv64` in the 64-bit image) has one `<directory>;<flags>` line for each pre-built variant, in the `-print-multi-lib` format.
 
 picolibc is compiled by a cross compiler, so the build uses the latest GCC image. The image carries the commit of that GCC in the label `riscv-gnu-toolchain.commit`, and a new GCC makes a new picolibc build.
 
@@ -126,11 +126,11 @@ The `LIBS_SET` argument chooses which variants of section 2.1 the image builds. 
 | `default` | 1 of RV32 and 0 of RV64 | only the root, `rv32i/ilp32`, the compiler default |
 | `act4` | 12 of RV32 and 0 of RV64 | the variants of `scripts/libs-set-act4.txt` (the root, `rv32i_zmmul`, `rv32im_zmmul`, `rv32ic_zca`, `rv32ic_zmmul_zca`, `rv32imc_zmmul_zca_zba_zbb_zbs`, `rv32e`, `rv32e_zmmul`, `rv32em_zmmul`, `rv32ec_zca`, `rv32ec_zmmul_zca` and `rv32emc_zmmul_zca_zba_zbb_zbs`); the 64-bit image ships without libraries |
 | `full` | 192 | all of them |
-| `none` | 0 | no `libc` nor `libstdc++`; the headers, the `.specs`, the linker scripts and the `libgcc` of every variant stay, and the `ci-elf` ships without the pre-compiled Rust targets |
+| `none` | 0 | no `libc` nor `libstdc++`; the headers, the `.specs` and the linker scripts stay; the `ci-elf` keeps the `libgcc` of the `rv32i/ilp32` variant only and ships without the pre-compiled Rust targets |
 | `small` | 48 | without A and without B (section 2.2), with bases I and E |
 | `tiny` | 18 | `small` with only base I and only the natural ABI of each float (`ilp32` without float, `ilp32f` with F, `ilp32d` with F and D, and the `lp64*` ones at width 64) |
 
-The default is `default`. Each RV32 variant takes about 24 MB and each RV64 one about 34 MB, and the reduced GCC tree and the picolibc source add up to 156 MB.
+The default is `default`. Each RV32 variant takes about 24 MB and each RV64 one about 34 MB, and the reduced GCC tree and the picolibc source add up to 188 MB.
 
 The `act4` set is the minimum of each ACT4 test (the `# MARCH:` of the header of each `.S` test of `rv32i` and `rv32e`, with only the extensions the processor implements) plus the full integration profile, and the two full profiles are the variants `rv32imc_zmmul_zca_zba_zbb_zbs/ilp32` and `rv32emc_zmmul_zca_zba_zbb_zbs/ilp32e`. Zba, Zbb and Zbs alone fall on the root, because the GCC only has the joint B variant. The variants are in `scripts/libs-set-act4.txt`, one per line, and `scripts/libs-set-act4-gen.sh <ACT4 tests folder> [<march>...]` regenerates them from the headers and extra `-march` values when the ACT4 or the profiles change. Since the ACT4 tests are assembly, the pre-built library serves the C and C++ programs of the same profiles. The 64-bit image has an empty set, and the RV64 libraries come from [`libs-build`](libs-build.md).
 
