@@ -29,6 +29,19 @@ for arg in "\$@"; do
   esac
 done
 # LIBS_GCC_B é a libgcc gerada por scripts/libs-build.sh, na frente da do GCC.
+# Com LIBS_THREADS=posix (libs-build --threads posix) o GCC, construído sem
+# threads, se diz posix (o configure da libstdc++ lê o -v) e acha o pthread.h.
+if [ "\${LIBS_THREADS:-single}" = posix ]; then
+  for arg in "\$@"; do
+    if [ "\$arg" = -v ]; then
+      $tool-$lang "\$@" 2>&1 | sed "s/^Thread model: single/Thread model: posix/" >&2
+      exit "\${PIPESTATUS[0]}"
+    fi
+  done
+  exec $tool-$lang \${LIBS_GCC_B:+"-B\$LIBS_GCC_B/"} -isystem "\$LIBS_PTHREAD_INCLUDE" \\
+    \${LIBS_GTHR_DIR:+-isystem "\$LIBS_GTHR_DIR"} \\
+    -D_GLIBCXX_GTHREAD_USE_WEAK=0 "\$@"
+fi
 exec $tool-$lang \${LIBS_GCC_B:+"-B\$LIBS_GCC_B/"} "\$@"
 WRAP
     chmod +x "$work/wrap/wrap-$lang"

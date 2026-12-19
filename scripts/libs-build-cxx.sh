@@ -11,7 +11,7 @@
 #
 # Os caminhos do DWARF e das strings da libstdc++ saem iguais aos da imagem pelos
 # flags de scripts/libs-debug-flags.sh.
-declare -g work prefix tuple tool march mabi cxx_lib cxx_inc
+declare -g work src prefix tuple tool march mabi cxx_lib cxx_inc
 
 # Prepara os wrappers e a linha sintética, e cria o diretório de construção
 # $work/cxx/build. Em falha termina com status 1.
@@ -19,6 +19,12 @@ prepare_cxx() {
   mkdir -p "$work/cxx/build"
   [[ -d "$work/wrap" ]] || write_wrappers
   export CXX_SYNTH_LINE="ondemand/$mabi;@march=$march@mabi=$mabi"
+  # O gthr.h da libgcc inclui o gthr-default.h, que só o build da libgcc cria.
+  if [[ "${LIBS_THREADS:-single}" = posix ]]; then
+    mkdir -p "$work/gthr"
+    cp "$src/libgcc/gthr-posix.h" "$work/gthr/gthr-default.h"
+    export LIBS_GTHR_DIR="$work/gthr"
+  fi
 }
 
 # Se o log tem a marca de um arquivo que falta no fonte reduzido, diz isso.
@@ -74,4 +80,18 @@ find_headers() {
   [[ -n "$config" ]] \
     || config="$(find "$root" -path "*/$tuple/bits/c++config.h" | head -n 1)"
   [[ -z "$config" ]] || dirname "$(dirname "$config")"
+}
+
+# Confere o modelo de threads (LIBS_THREADS, do --threads) e o pthread.h que o
+# posix pede.
+check_threads() {
+  export LIBS_THREADS="${LIBS_THREADS:-single}"
+  [[ "$LIBS_THREADS" =~ ^(single|posix)$ ]] \
+    || die "--threads must be single or posix"
+  [[ "$LIBS_THREADS" = single ]] && return 0
+  [[ -s "${LIBS_PTHREAD_INCLUDE:-}/pthread.h" ]] \
+    || die "--threads posix needs LIBS_PTHREAD_INCLUDE with a pthread.h"
+  # O pthread.h do porte não tem rwlock: o configure não o procura, e o
+  # std::shared_mutex usa a implementação da libstdc++ (mutex e condição).
+  export ac_cv_type_pthread_rwlock_t=no
 }

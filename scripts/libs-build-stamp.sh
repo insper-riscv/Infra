@@ -56,6 +56,7 @@ write_stamp() {
   "march": "$march",
   "mabi": "$mabi",
   "width": $width,
+  "threads": "${LIBS_THREADS:-single}",
   "flags": "-Os -g -mcmodel=$cmodel -msave-restore -fno-common",
   "sources": {
     "../../src": "$prefix/libs-src/picolibc",

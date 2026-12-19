@@ -24,9 +24,11 @@ configure_and_make() {
   local cc="$wrap/wrap-gcc" cxx="$wrap/wrap-g++"
   local ar="$wrap/wrap-ar" ranlib="$wrap/wrap-ranlib" dbg
   dbg="$(cxx_debug_flags "$dir/build")"
+  local model=--disable-threads
+  [[ "${LIBS_THREADS:-single}" = single ]] || model=--enable-threads=posix
   {
     "$src/configure" --target="$tuple" --prefix="$prefix" \
-      --disable-shared --disable-threads --with-system-zlib --enable-tls \
+      --disable-shared "$model" --with-system-zlib --enable-tls \
       --with-newlib --with-picolibc --with-sysroot="$prefix/$tuple" \
       --disable-libmudflap --disable-libssp --disable-libquadmath \
       --disable-libgomp --disable-nls --disable-tm-clone-registry \

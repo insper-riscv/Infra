@@ -15,6 +15,7 @@ libs-build --check
 | `--mabi` | `ilp32`, `ilp32f`, `ilp32d`, `ilp32e`, `lp64`, `lp64f`, `lp64d` or `lp64e`; it must be of the width of `--march` |
 | `--width` | `32` or `64` |
 | `--out` | the output folder, created if missing |
+| `--threads` | `single` (default) or `posix`, the thread model of the `libstdc++`; `posix` needs `LIBS_PTHREAD_INCLUDE`, the folder of `pthread.h`, and the program is compiled with it and with `-D_GLIBCXX_GTHREAD_USE_WEAK=0`. `pthread.h` does not need a rwlock: `std::shared_mutex` uses mutex and condition variable |
 | `--check` | configures the `libstdc++` against the reduced GCC tree and writes nothing; it proves the tree serves the installed GCC |
 
 The command exits with a non-zero status on any failure, and the cause goes to `stderr`. Status 2 is for an argument outside the allowed lists, before any compilation.
@@ -25,6 +26,7 @@ The command exits with a non-zero status on any failure, and the cause goes to `
 | `LIBS_SRC` | `<prefix>/libs-src` | the folder with `gcc` and `picolibc` (section 2) |
 | `LIBS_JOBS` | `nproc` | parallel processes of `ninja` and `make` |
 | `LIBS_KEEP_WORK` | empty | when set, the temporary folder is not deleted, for debugging |
+| `LIBS_PTHREAD_INCLUDE` | empty | the folder of `pthread.h`, required with `--threads posix` |
 
 ## 2. What the image ships to generate
 
@@ -61,6 +63,7 @@ The output in `--out` has the `libgcc.a` and the GCC `crt*.o` of the variant, `l
   "march": "rv32imc_zmmul_zca",
   "mabi": "ilp32",
   "width": 32,
+  "threads": "single",
   "flags": "-Os -mcmodel=medlow -msave-restore -fno-common",
   "sha256": {
     "libc.a": "1027f01a...",
@@ -122,6 +125,7 @@ With `LIBS_SET=none`, the image does not ship the pre-compiled RV32 targets, and
 | `tests/libs-build-md5.sh` | generates up to three variants the image ships pre-built and compares the MD5 of each file with the pre-built one, without the debug sections; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
 | `tests/libs-build-link.sh` | compiles and links a C and a C++ program with a container and an exception for variants outside the pre-built set (one RV32 and one RV64), only with the generated libraries and headers | inside the `ci-elf` |
 | `tests/libs-gdb.sh` | stops in the GDB simulator inside `memcpy`, `printf`, a `libstdc++` function and a `libgcc` one and checks the source listing | inside the `ci-elf` |
+| `tests/libs-build-threads.sh` | generates `rv32imac` and `rv32im` with `--threads posix` and links a program with `std::thread`, `std::mutex`, `std::shared_mutex` and `std::shared_ptr`; it takes the folder of `pthread.h` and does not run the program | inside the `ci-elf` |
 | `tests/libs-set-act4.sh` | every line of `libs-set-act4.txt` is in the GCC list and pre-built | inside a `ci-elf` with the `act4` set |
 
 ```bash
