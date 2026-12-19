@@ -1,0 +1,524 @@
+# Um caso por extensão da Fase 1, lido por tests/isa_extensions.py.
+#
+#   name    a extensão
+#   march   o -march do C e do C++
+#   mabi    o -mabi (padrão ilp32)
+#   target  o alvo do Rust (padrão riscv32i-unknown-none-elf)
+#   rustf   o target-feature do Rust (padrão nenhum)
+#   expect  as instruções que têm de aparecer no objeto (objdump -M
+#           no-aliases), como expressões regulares do começo da linha
+#   c       o fonte C, compilado também como C++
+#   rust    o fonte Rust, sem o #![no_std] que o script acrescenta
+#   asm     só onde o compilador não gera a instrução numa das linguagens: a
+#           limitação (TOOLCHAIN.md seção 1), e o fonte dela usa asm embutido
+#
+# Zicclsm (acesso desalinhado), Ztso (ordem de memória) e U não acrescentam
+# instrução que um compilador possa gerar, e por isso não têm caso.
+
+[[case]]
+name = "I (fence.tso)"
+march = "rv32i"
+expect = ['fence\.tso']
+c = "void f(void) { __atomic_thread_fence(__ATOMIC_ACQ_REL); }"
+rust = """
+use core::sync::atomic::{Ordering, fence};
+#[unsafe(no_mangle)]
+pub fn f() {
+    fence(Ordering::AcqRel);
+}
+"""
+
+[[case]]
+name = "E"
+march = "rv32e"
+mabi = "ilp32e"
+target = "riscv32e-unknown-none-elf"
+expect = ['add ']
+c = "int f(int a, int b) { return a + b; }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: i32, b: i32) -> i32 {
+    a.wrapping_add(b)
+}
+"""
+
+[[case]]
+name = "M"
+march = "rv32im"
+rustf = "+m"
+expect = ['mul ', 'divu ']
+c = "unsigned f(unsigned a, unsigned b) { return a * b / (b | 1U); }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: u32, b: u32) -> u32 {
+    a.wrapping_mul(b) / (b | 1)
+}
+"""
+
+[[case]]
+name = "Zmmul"
+march = "rv32i_zmmul"
+rustf = "+zmmul"
+expect = ['mul ']
+c = "int f(int a, int b) { return a * b; }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: i32, b: i32) -> i32 {
+    a.wrapping_mul(b)
+}
+"""
+
+[[case]]
+name = "Zca (C)"
+march = "rv32i_zca"
+rustf = "+zca"
+expect = ['c\.add ']
+c = "int f(int a, int b) { return a + b; }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: i32, b: i32) -> i32 {
+    a.wrapping_add(b)
+}
+"""
+
+[[case]]
+name = "Zcb"
+march = "rv32i_zmmul_zca_zcb"
+rustf = "+zmmul,+zca,+zcb"
+expect = ['c\.lbu ', 'c\.mul ']
+c = """
+int f(int a, int b, const unsigned char *p) { return a * b + p[1]; }
+"""
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: u32, b: u32, p: &[u8; 4]) -> u32 {
+    a.wrapping_mul(b).wrapping_add(u32::from(p[1]))
+}
+"""
+
+[[case]]
+name = "Zcmp"
+march = "rv32i_zca_zcmp"
+rustf = "+zca,+zcmp"
+expect = ['cm\.push ', 'cm\.popret']
+c = "int g(int x); int f(int a, int b) { return g(g(a) + b) + a + b; }"
+rust = """
+unsafe extern "C" {
+    safe fn g(x: i32) -> i32;
+}
+#[unsafe(no_mangle)]
+pub fn f(a: i32, b: i32) -> i32 {
+    g(g(a).wrapping_add(b)).wrapping_add(a).wrapping_add(b)
+}
+"""
+
+[[case]]
+name = "Zcmt"
+march = "rv32i_zicsr_zca_zcmt"
+rustf = "+zca,+zcmt"
+expect = ['cm\.jalt ']
+asm = "a instrução cm.jalt é escolha do ligador, por relaxação"
+c = 'void f(void) { __asm__ volatile("cm.jalt 32"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("cm.jalt 32") }
+}
+"""
+
+[[case]]
+name = "Zce"
+march = "rv32i_zce"
+rustf = "+zca,+zcb,+zcmp,+zcmt"
+expect = ['cm\.push ', 'c\.lbu ']
+c = "int g(int x); int f(const unsigned char *p) { return g(p[1]) + p[2]; }"
+rust = """
+unsafe extern "C" {
+    safe fn g(x: u32) -> u32;
+}
+#[unsafe(no_mangle)]
+pub fn f(p: &[u8; 4]) -> u32 {
+    g(u32::from(p[1])).wrapping_add(u32::from(p[2]))
+}
+"""
+
+[[case]]
+name = "Zcmop"
+march = "rv32i_zca_zcmop"
+rustf = "+zca,+zcmop"
+expect = ['c\.mop\.1']
+asm = "os compiladores não geram may-be-ops"
+c = 'void f(void) { __asm__ volatile("c.mop.1"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("c.mop.1") }
+}
+"""
+
+[[case]]
+name = "Zilsd"
+march = "rv32i_zilsd"
+rustf = "+zilsd"
+expect = ['ld ', 'sd ']
+c = "void f(long long *d, const long long *s) { *d = *s; }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(d: &mut u64, s: &u64) {
+    *d = *s;
+}
+"""
+
+[[case]]
+name = "Zclsd"
+march = "rv32i_zca_zilsd_zclsd"
+rustf = "+zca,+zilsd,+zclsd"
+expect = ['c\.ld ', 'c\.sd ']
+c = "void f(long long *d, const long long *s) { *d = *s; }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(d: &mut u64, s: &u64) {
+    *d = *s;
+}
+"""
+
+[[case]]
+name = "Zba"
+march = "rv32i_zba"
+rustf = "+zba"
+expect = ['sh2add ']
+c = "int f(const int *p, int i) { return p[i]; }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(p: &[i32; 64], i: usize) -> i32 {
+    p[i & 63]
+}
+"""
+
+[[case]]
+name = "Zbb"
+march = "rv32i_zbb"
+rustf = "+zbb"
+expect = ['clz ']
+c = "int f(unsigned a) { return __builtin_clz(a | 1U); }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: u32) -> u32 {
+    a.leading_zeros()
+}
+"""
+
+[[case]]
+name = "Zbs"
+march = "rv32i_zbs"
+rustf = "+zbs"
+expect = ['bset ']
+c = "unsigned f(unsigned a, unsigned b) { return a | (1U << (b & 31U)); }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: u32, b: u32) -> u32 {
+    a | (1 << (b & 31))
+}
+"""
+
+[[case]]
+name = "B"
+march = "rv32ib"
+rustf = "+b"
+expect = ['sh2add ', 'clz ', 'bset ']
+c = """
+int f(const int *p, int i, unsigned a, unsigned b) {
+    return p[i] + __builtin_clz(a | 1U) + (int)(a | (1U << (b & 31U)));
+}
+"""
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(p: &[u32; 64], i: usize, a: u32, b: u32) -> u32 {
+    p[i & 63]
+        .wrapping_add(a.leading_zeros())
+        .wrapping_add(a | (1 << (b & 31)))
+}
+"""
+
+[[case]]
+name = "Zbc"
+march = "rv32i_zbc"
+rustf = "+zbc"
+expect = ['clmul ']
+asm = "o intrínseco clmul do core::arch é instável no Rust"
+c = "unsigned f(unsigned a, unsigned b) { return __builtin_riscv_clmul_32(a, b); }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: u32, b: u32) -> u32 {
+    let r;
+    // SAFETY: clmul não acessa memória.
+    unsafe { core::arch::asm!("clmul {0}, {1}, {2}", out(reg) r, in(reg) a, in(reg) b) }
+    r
+}
+"""
+
+[[case]]
+name = "Zbkb"
+march = "rv32i_zbkb"
+rustf = "+zbkb"
+expect = ['brev8 ']
+asm = "o intrínseco brev8 do core::arch é instável no Rust"
+c = "unsigned f(unsigned a) { return __builtin_riscv_brev8_32(a); }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: u32) -> u32 {
+    let r;
+    // SAFETY: brev8 não acessa memória.
+    unsafe { core::arch::asm!("brev8 {0}, {1}", out(reg) r, in(reg) a) }
+    r
+}
+"""
+
+[[case]]
+name = "Zbkc"
+march = "rv32i_zbkc"
+rustf = "+zbkc"
+expect = ['clmulh ']
+asm = "o intrínseco clmulh do core::arch é instável no Rust"
+c = "unsigned f(unsigned a, unsigned b) { return __builtin_riscv_clmulh_32(a, b); }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: u32, b: u32) -> u32 {
+    let r;
+    // SAFETY: clmulh não acessa memória.
+    unsafe { core::arch::asm!("clmulh {0}, {1}, {2}", out(reg) r, in(reg) a, in(reg) b) }
+    r
+}
+"""
+
+[[case]]
+name = "Zbkx"
+march = "rv32i_zbkx"
+rustf = "+zbkx"
+expect = ['xperm4 ']
+asm = "o intrínseco xperm4 do core::arch é instável no Rust"
+c = "unsigned f(unsigned a, unsigned b) { return __builtin_riscv_xperm4(a, b); }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: u32, b: u32) -> u32 {
+    let r;
+    // SAFETY: xperm4 não acessa memória.
+    unsafe { core::arch::asm!("xperm4 {0}, {1}, {2}", out(reg) r, in(reg) a, in(reg) b) }
+    r
+}
+"""
+
+[[case]]
+name = "Zicond"
+march = "rv32i_zicond"
+rustf = "+zicond"
+expect = ['czero\.']
+c = "int f(int c, int a) { return c != 0 ? a : 0; }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(c: i32, a: i32) -> i32 {
+    if c != 0 { a } else { 0 }
+}
+"""
+
+[[case]]
+name = "Zimop"
+march = "rv32i_zimop"
+rustf = "+zimop"
+expect = ['mop\.r\.0 ']
+asm = "os compiladores não geram may-be-ops"
+c = """
+unsigned f(unsigned a) {
+    unsigned r;
+    __asm__ volatile("mop.r.0 %0, %1" : "=r"(r) : "r"(a));
+    return r;
+}
+"""
+rust = """
+#[unsafe(no_mangle)]
+pub fn f(a: u32) -> u32 {
+    let r;
+    // SAFETY: mop.r.0 não acessa memória.
+    unsafe { core::arch::asm!("mop.r.0 {0}, {1}", out(reg) r, in(reg) a) }
+    r
+}
+"""
+
+[[case]]
+name = "Zihintntl"
+march = "rv32i_zihintntl"
+rustf = "+zihintntl"
+expect = ['ntl\.all']
+asm = "o GCC 16 não tem o riscv_ntlh.h, e o Rust não tem intrínseco"
+c = 'void f(void) { __asm__ volatile("ntl.all"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a dica não muda o estado da máquina.
+    unsafe { core::arch::asm!("ntl.all") }
+}
+"""
+
+[[case]]
+name = "Zihintpause"
+march = "rv32i_zihintpause"
+rustf = "+zihintpause"
+expect = ['pause']
+c = "void f(void) { __builtin_riscv_pause(); }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    core::hint::spin_loop();
+}
+"""
+
+[[case]]
+name = "Zifencei"
+march = "rv32i_zifencei"
+rustf = "+zifencei"
+expect = ['fence\.i']
+asm = "o core do Rust não tem intrínseco de fence.i"
+c = "void f(char *b, char *e) { __builtin___clear_cache(b, e); }"
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: fence.i só ordena a busca de instruções.
+    unsafe { core::arch::asm!("fence.i") }
+}
+"""
+
+[[case]]
+name = "Zicsr"
+march = "rv32i_zicsr"
+rustf = "+zicsr"
+expect = ['csrrs .*mscratch']
+asm = "o acesso a CSR não tem forma na linguagem"
+c = 'void f(void) { __asm__ volatile("csrr a0, mscratch" : : : "a0"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("csrr a0, mscratch", out("a0") _) }
+}
+"""
+
+[[case]]
+name = "Zicntr"
+march = "rv32i_zicsr_zicntr"
+rustf = "+zicsr"
+expect = ['(csrrs|rdcycle).*']
+asm = "os contadores são CSRs"
+c = 'void f(void) { __asm__ volatile("rdcycle a0" : : : "a0"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("rdcycle a0", out("a0") _) }
+}
+"""
+
+[[case]]
+name = "Zihpm"
+march = "rv32i_zicsr_zihpm"
+rustf = "+zicsr"
+expect = ['csrrs .*hpmcounter3']
+asm = "os contadores são CSRs"
+c = 'void f(void) { __asm__ volatile("csrr a0, hpmcounter3" : : : "a0"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("csrr a0, hpmcounter3", out("a0") _) }
+}
+"""
+
+[[case]]
+name = "Sm e Smpmp"
+march = "rv32i_zicsr"
+rustf = "+zicsr"
+expect = ['csrrw .*pmpcfg0', 'mret']
+asm = "a arquitetura privilegiada não tem forma na linguagem"
+c = 'void f(void) { __asm__ volatile("csrw pmpcfg0, zero\n mret"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("csrw pmpcfg0, zero", "mret") }
+}
+"""
+
+[[case]]
+name = "Smepmp"
+march = "rv32i_zicsr_smepmp"
+rustf = "+zicsr"
+expect = ['csrrw .*(mseccfg|0x747)']
+asm = "a arquitetura privilegiada não tem forma na linguagem"
+c = 'void f(void) { __asm__ volatile("csrw mseccfg, zero"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("csrw mseccfg, zero") }
+}
+"""
+
+[[case]]
+name = "Smrnmi"
+march = "rv32i_zicsr_smrnmi"
+expect = ['mnret']
+asm = "a arquitetura privilegiada não tem forma na linguagem"
+c = 'void f(void) { __asm__ volatile("mnret"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!(".option push", ".option arch, +smrnmi", "mnret", ".option pop") }
+}
+"""
+
+[[case]]
+name = "Sscofpmf"
+march = "rv32i_zicsr_sscofpmf"
+rustf = "+zicsr"
+expect = ['csrrs .*scountovf']
+asm = "os contadores são CSRs"
+c = 'void f(void) { __asm__ volatile("csrr a0, scountovf" : : : "a0"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("csrr a0, scountovf", out("a0") _) }
+}
+"""
+
+[[case]]
+name = "Sdext"
+march = "rv32i_zicsr"
+rustf = "+zicsr"
+expect = ['dret', 'csrrs .*dcsr']
+asm = "o modo de depuração não tem forma na linguagem"
+c = 'void f(void) { __asm__ volatile("csrr a0, dcsr\n dret" : : : "a0"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("csrr a0, dcsr", "dret", out("a0") _) }
+}
+"""
+
+[[case]]
+name = "Sdtrig"
+march = "rv32i_zicsr"
+rustf = "+zicsr"
+expect = ['csrrw .*tselect', 'csrrs .*tdata1']
+asm = "os gatilhos são CSRs"
+c = 'void f(void) { __asm__ volatile("csrw tselect, zero\n csrr a0, tdata1" : : : "a0"); }'
+rust = """
+#[unsafe(no_mangle)]
+pub fn f() {
+    // SAFETY: a função só é desmontada, nunca executada.
+    unsafe { core::arch::asm!("csrw tselect, zero", "csrr a0, tdata1", out("a0") _) }
+}
+"""
