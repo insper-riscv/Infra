@@ -111,12 +111,12 @@ sudo chmod 755 /opt/riscv-foundation
 Este script e o da seção 3 rodam de acordo com o dono escolhido nas seções
 2.1/2.2:
 
-- **Workstation (seção 2.1)**: como o usuário `runner` (ou alguém do grupo
+- Numa **workstation (seção 2.1)**, rode como o usuário `runner` (ou alguém do grupo
   dele):
   ```bash
   sudo -u runner bash -c '<script>'
   ```
-- **Máquina de teste (seção 2.2)**: via `sudo`:
+- Numa **máquina de teste (seção 2.2)**, rode via `sudo`:
   ```bash
   sudo bash -c '<script>'
   ```

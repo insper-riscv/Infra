@@ -23,7 +23,7 @@ The image exists for `linux/amd64` only.
 | Workflow | `Flutter image` |
 | Tags | `<Flutter version>` and `latest` |
 | Labels | `flutter.version`, and from the `Dockerfile` `org-guides.commit`, `shellcheck.version`, `shfmt.version` and `hadolint.version` |
-| Schedule | every day, 03:20 UTC |
+| Schedule | every day, 03:20 UTC, and when `Org guides watch` dispatches it |
 
 The workflow builds when the latest stable release has no image yet, or when the tip of the `main` of `.github` or the latest release of `shellcheck`, `shfmt` or `hadolint` differs from the label of `ci-flutter:latest`. The Flutter archive is checked against the sha256 the release list itself publishes.
 

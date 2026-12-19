@@ -22,9 +22,9 @@ sudo apt-get install -y ca-certificates git make gcc g++ clang gnat llvm-dev \
 
 ### 1.2. RHEL-like (`dnf`/`yum`)
 
-Em RHEL 8 ou mais novo, `yum` é um alias de `dnf`; os dois comandos são equivalentes. Os comandos foram executados no Rocky Linux 9.
+Em RHEL 8 ou mais novo, `yum` é um alias de `dnf`; os dois comandos são equivalentes. Os comandos foram executados no Fedora.
 
-O GHDL é escrito em Ada, então precisa do GNAT. No Rocky Linux 9 o pacote `gcc-gnat` do EPEL não instala (`dnf install gcc-gnat` instala só o `gcc`), e no Rocky Linux 10 ele não está nos repositórios, então este build não foi executado neles. A lista abaixo foi executada no Fedora, que não precisa do `crb` nem do EPEL; o `diffutils` fornece o `cmp` que o `configure` pede. A imagem Docker [`base-ghdl`](../docker/base-ghdl.md) já traz o GHDL compilado.
+O GHDL é escrito em Ada, então precisa do GNAT. No Rocky Linux 9 o pacote `gcc-gnat` do EPEL não instala (`dnf install gcc-gnat` instala só o `gcc`), e no Rocky Linux 10 ele não está nos repositórios, então este build não roda neles. O Fedora não precisa do `crb` nem do EPEL; o `diffutils` fornece o `cmp` que o `configure` pede. A imagem Docker [`base-ghdl`](../docker/base-ghdl.md) já traz o GHDL compilado.
 
 ```bash
 sudo dnf install -y ca-certificates git make gcc gcc-c++ clang gcc-gnat llvm-devel \

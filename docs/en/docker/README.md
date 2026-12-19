@@ -6,7 +6,7 @@ The project's Docker images hold what the RISC-V test flow needs. There are four
 
 | Kind | Name | What it is |
 | :--- | :--- | :--- |
-| Base | `base-*` | one tool per image (GHDL, Yosys with SBY, the SMT solvers Yices and Bitwuzla, the GCC, picolibc, Spike, Rust, Sail, GTKWave) and nothing else; they exist to be copied from |
+| Base | `base-*` | one tool per image (GHDL, Yosys with SBY, the SMT solvers Yices and Bitwuzla, the GCC, the Linux GCC with glibc, picolibc, Spike, Rust, Sail, GTKWave) and nothing else; they exist to be copied from |
 | CI | `ci-*` | the images a project's CI runs in; each is the one before it plus more tools, in levels |
 | Final | `dev_tools` | the last level, for the Dev Container |
 | Standalone | `ci-flutter` | Flutter for GTK applications, with `shellcheck`, `shfmt`, `hadolint` and the contribution guides, for the PlatformApp CI, outside the chain of levels |
@@ -21,10 +21,10 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
                  ▼
             ci-vhdl            GHDL, Yosys, solvers, uv, Python, cocotb, static analysis, lint, guides, riscv-tools
                  │
-                 │      base-gcc → base-picolibc(-rv64)  base-spike  base-rust
+                 │      base-gcc → base-picolibc(-rv64), base-glibc  base-spike  base-rust
                  │              └────────┬─────────────────┴──────────┘
                  ▼                       ▼
-            ci-elf   = ci-vhdl + GCC with picolibc and libstdc++ + Spike + Rust + clang with libclang + clang-format/tidy
+            ci-elf   = ci-vhdl + GCC with picolibc and libstdc++ + Linux GCC with glibc + Spike + Rust + clang with libclang + clang-format/tidy
                  │
                  │      base-sail
                  │          │
@@ -40,7 +40,7 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
 | Level | Image | For | Adds to the level before |
 | :--- | :--- | :--- | :--- |
 | 1 | [`ci-vhdl`](ci-vhdl.md) | VHDL tests (cocotb, formal proofs) | GHDL, Yosys with SBY, the Yices and Bitwuzla solvers, `uv`, Python 3.14, cocotb, static analysis tools, `shellcheck`, `shfmt`, `hadolint`, the contribution guides in `/opt/org-guides`, `riscv-tools` |
-| 2 | [`ci-elf`](ci-elf.md) | building ELFs (compiling assembly and C) and running them on Spike | the RISC-V GCC with picolibc, Spike, `clang`, `libclang`, `clang-format`, `clang-tidy`, Rust with the RV32 bare-metal targets, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` and `cargo-binutils` |
+| 2 | [`ci-elf`](ci-elf.md) | building ELFs (compiling assembly and C) and running them on Spike | the RISC-V GCC with picolibc, the Linux GCC with glibc, Spike, `clang`, `libclang`, `clang-format`, `clang-tidy`, Rust with the RV32 bare-metal targets, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` and `cargo-binutils` |
 | 3 | [`ci-act4`](ci-act4.md) | ACT4 certification | Sail, the dependencies of one ACT4 commit |
 | 4 | [`dev_tools`](dev-tools.md) | Dev Container | GTKWave, the user `dev` |
 
@@ -117,8 +117,9 @@ Each base image has a workflow that runs every day (UTC) with no field to fill i
 | `Spike image` | every day, 03:00 | the latest upstream commit with green CI (it can wait up to 60 minutes for a running one) |
 | `Rust image` | every day, 03:00 | the latest stable release of Rust, `cargo-audit`, `cargo-deny` and `cargo-binutils` |
 | `GCC image` | every day, 03:00 | the latest commit of `riscv-gnu-toolchain` whose `Build` succeeded |
+| `Glibc image` | every day, 03:20, and when `GCC image` finishes | the `riscv-gnu-toolchain` commit of the latest `base-gcc` and the highest `vX.Y` release of the Linux kernel |
 | `Sail image` | every day, 03:00 | the latest commit of the Sail `master` whose upstream `ci.yml` passed and that declares the Sail version the latest green ACT4 commit requires |
-| `CI images` | every day, 03:00, when `GHDL image`, `Yosys image`, `Yices image`, `Bitwuzla image`, `GCC image`, `Picolibc image`, `Spike image`, `Rust image` or `Sail image` finishes, and when `Tools watch` sees a new release of Tools | the latest `uv` of series 0, Tools, the GHDL plugin, the static analysis tools, the nine bases above, GTKWave, and the image of the level below at each level |
+| `CI images` | every day, 03:00, when `GHDL image`, `Yosys image`, `Yices image`, `Bitwuzla image`, `GCC image`, `Picolibc image`, `Spike image`, `Rust image`, `Sail image` or `Glibc image` finishes, and when `Tools watch` or `Org guides watch` dispatches it | the latest `uv` of series 0, Tools, the GHDL plugin, the static analysis tools, the base images above, GTKWave, and the image of the level below at each level |
 | `Flutter image` | every day, 03:20 | the latest stable release of Flutter |
 | `Tools watch` | every 20 minutes | the latest `vX.Y.Z` release of Tools, compared with the `tools.commit` label of `ci-vhdl:latest`; if they differ, it dispatches `CI images` with `from_level` set to `vhdl`. It does not dispatch while a `CI images` run is queued or running, nor for three hours after a failed run |
 | `Org guides watch` | every 30 minutes | the tip of the `main` of `insper-riscv/.github`, compared with the `org-guides.commit` label of `ci-vhdl:latest` and of `ci-flutter:latest`; if it differs, it dispatches `CI images` with `from_level` set to `vhdl` or `Flutter image`. An image without the label is left to the nightly run, and the queue and post-failure wait rules are those of `Tools watch` |
@@ -134,7 +135,7 @@ Each level has a stage before it, and the stage says what it selected in an anno
 | Stage | Level | What it selects and reports |
 | :--- | :--- | :--- |
 | `plan-vhdl` | 1, `ci-vhdl` | the versions of uv, Python, cocotb, click, Tools and the static analysis tools and the commits of GHDL, Yosys, SBY, Yices, Bitwuzla and the GHDL plugin |
-| `plan-elf` | 2, `ci-elf` | the commits of the GCC, picolibc and Spike, the number of library variants of the GCC, and the versions of Rust and of the `cargo` tools of `base-rust` |
+| `plan-elf` | 2, `ci-elf` | the commits of the GCC, picolibc and Spike, the digest of `base-glibc`, the number of library variants of the GCC, and the versions of Rust and of the `cargo` tools of `base-rust` |
 | `plan-act4` | 3, `ci-act4` | the commit of Sail and its version, and the commit of ACT4 |
 | `plan-dev_tools` | 4, `dev_tools` | the commit of GTKWave |
 

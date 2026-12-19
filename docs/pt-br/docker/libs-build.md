@@ -64,7 +64,12 @@ A saída em `--out` tem a `libgcc.a` e os `crt*.o` do GCC da variante, `libc.a`,
   "mabi": "ilp32",
   "width": 32,
   "threads": "single",
-  "flags": "-Os -mcmodel=medlow -msave-restore -fno-common",
+  "flags": "-Os -g -mcmodel=medlow -msave-restore -fno-common",
+  "sources": {
+    "../../src": "/opt/riscv-foundation/riscv32-elf/libs-src/picolibc",
+    "/gcc-src/gcc": "/opt/riscv-foundation/riscv32-elf/libs-src/gcc",
+    "/src/gcc": "/opt/riscv-foundation/riscv32-elf/libs-src/gcc"
+  },
   "sha256": {
     "libc.a": "1027f01a...",
     "libstdc++.a": "d6176c84..."
@@ -92,6 +97,7 @@ As bibliotecas saem com informação de depuração (`-g`), tanto as pré-compil
 | Caminho gravado | Fonte instalado | Biblioteca |
 | :--- | :--- | :--- |
 | `/build/out/../../src` | `libs-src/picolibc` | picolibc |
+| `../../src` | `libs-src/picolibc` | picolibc |
 | `/gcc-src/gcc` | `libs-src/gcc` | `libstdc++` e `libsupc++` |
 | `/src/gcc` | `libs-src/gcc` | `libgcc` |
 
@@ -122,9 +128,11 @@ Com `LIBS_SET=none`, a imagem não traz os alvos pré-compilados do RV32, e todo
 | Teste | O que prova | Onde roda |
 | :--- | :--- | :--- |
 | `tests/test_libs_scripts.py` | a escolha dos conjuntos e o arquivo do `act4`, a redução do fonte do GCC e a validação dos argumentos, com um compilador falso | `uv run pytest tests`, sem a imagem |
+| `tests/test_libs_stamp.py` | o conteúdo do `stamp.json` | `uv run pytest tests`, sem a imagem |
 | `tests/libs-build-md5.sh` | gera até três variantes que a imagem traz pré-compiladas e compara o MD5 de cada arquivo com o da pré-compilada, sem as seções de depuração; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
 | `tests/libs-build-link.sh` | compila e liga um programa C e um C++ com contêiner e exceção para variantes fora do conjunto pré-compilado (uma de RV32 e uma de RV64), só com as bibliotecas e os cabeçalhos gerados | dentro da `ci-elf` |
 | `tests/libs-gdb.sh` | para no simulador do GDB dentro de `memcpy`, `printf`, uma função da `libstdc++` e uma da `libgcc` e confere a listagem do fonte | dentro da `ci-elf` |
+| `tests/libs-gdb-rust.sh` | constrói uma biblioteca Rust com `-Zbuild-std`, para no simulador do GDB dentro de `core::fmt::write` e confere a listagem do fonte da `libcore` | dentro da `ci-elf` |
 | `tests/libs-build-threads.sh` | gera `rv32imac` e `rv32im` com `--threads posix` e liga um programa com `std::thread`, `std::mutex`, `std::shared_mutex` e `std::shared_ptr`; recebe a pasta do `pthread.h` e não executa o programa | dentro da `ci-elf` |
 | `tests/libs-set-act4.sh` | cada linha de `libs-set-act4.txt` está na lista do GCC e pré-compilada | dentro de uma `ci-elf` com o conjunto `act4` |
 

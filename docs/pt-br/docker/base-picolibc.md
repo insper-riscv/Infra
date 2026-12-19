@@ -10,7 +10,7 @@
 | `libsupc++` e `libstdc++` | as bibliotecas C++ do mesmo GCC, construídas contra a picolibc instalada, para as mesmas variantes (seção 4), e os cabeçalhos de C++ em `riscv32-unknown-elf/include/c++/<versão do GCC>` |
 | Fontes para gerar outras variantes | só na imagem de 32 bits: a árvore reduzida do fonte do GCC e o fonte da picolibc, em `libs-src`, que o [`libs-build`](libs-build.md) usa na `ci-elf` |
 
-O arquivo `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` na imagem de 64 bits) tem duas linhas. A primeira é o commit da picolibc, e a segunda é a versão, a data do commit, o commit curto, o número de variantes de biblioteca da imagem e a versão da libstdc++ (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`; num conjunto diferente do `full`, o número vem seguido do nome do conjunto, como em `6 variants (act4 set)`). O arquivo `.libs-set` (`.libs-set-rv64` na imagem de 64 bits) tem uma linha `<diretório>;<flags>` para cada variante pré-compilada, no formato do `-print-multi-lib`.
+O arquivo `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` na imagem de 64 bits) tem duas linhas. A primeira é o commit da picolibc, e a segunda é a versão, a data do commit, o commit curto, o número de variantes de biblioteca da imagem e a versão da libstdc++ (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`; num conjunto diferente do `full`, o número vem seguido do nome do conjunto, como em `12 variants (act4 set)`). O arquivo `.libs-set` (`.libs-set-rv64` na imagem de 64 bits) tem uma linha `<diretório>;<flags>` para cada variante pré-compilada, no formato do `-print-multi-lib`.
 
 A picolibc é compilada por um cross compiler, então o build usa a imagem de GCC mais recente. A imagem leva o commit desse GCC no rótulo `riscv-gnu-toolchain.commit`, e um GCC novo gera um build novo da picolibc.
 
@@ -126,11 +126,11 @@ O argumento `LIBS_SET` escolhe quais variantes da seção 2.1 a imagem constrói
 | `default` | 1 de RV32 e 0 de RV64 | só a raiz, `rv32i/ilp32`, o padrão do compilador |
 | `act4` | 12 de RV32 e 0 de RV64 | as variantes de `scripts/libs-set-act4.txt` (a raiz, `rv32i_zmmul`, `rv32im_zmmul`, `rv32ic_zca`, `rv32ic_zmmul_zca`, `rv32imc_zmmul_zca_zba_zbb_zbs`, `rv32e`, `rv32e_zmmul`, `rv32em_zmmul`, `rv32ec_zca`, `rv32ec_zmmul_zca` e `rv32emc_zmmul_zca_zba_zbb_zbs`); a imagem de 64 bits sai sem biblioteca |
 | `full` | 192 | todas |
-| `none` | 0 | nenhuma `libc` nem `libstdc++`; ficam os cabeçalhos, os `.specs`, os linker scripts e a `libgcc` de todas as variantes, e a `ci-elf` sai sem os alvos pré-compilados do Rust |
+| `none` | 0 | nenhuma `libc` nem `libstdc++`; ficam os cabeçalhos, os `.specs` e os linker scripts; a `ci-elf` fica com a `libgcc` só da variante `rv32i/ilp32` e sem os alvos pré-compilados do Rust |
 | `small` | 48 | sem A e sem B (seção 2.2), com as bases I e E |
 | `tiny` | 18 | `small` só com a base I e só com o ABI natural de cada float (`ilp32` sem float, `ilp32f` com F, `ilp32d` com F e D, e os `lp64*` na largura 64) |
 
-O padrão é `default`. Cada variante de RV32 ocupa cerca de 24 MB e cada uma de RV64 cerca de 34 MB, e a árvore reduzida do GCC e o fonte da picolibc somam 156 MB.
+O padrão é `default`. Cada variante de RV32 ocupa cerca de 24 MB e cada uma de RV64 cerca de 34 MB, e a árvore reduzida do GCC e o fonte da picolibc somam 188 MB.
 
 O conjunto `act4` é o mínimo de cada teste do ACT4 (o `# MARCH:` do cabeçalho de cada teste `.S` de `rv32i` e `rv32e`, só com as extensões que o processador implementa) mais o perfil completo de integração, e os dois perfis completos são as variantes `rv32imc_zmmul_zca_zba_zbb_zbs/ilp32` e `rv32emc_zmmul_zca_zba_zbb_zbs/ilp32e`. Zba, Zbb e Zbs isolados caem na raiz, porque o GCC só tem a variante B conjunta. As variantes ficam em `scripts/libs-set-act4.txt`, uma por linha, e `scripts/libs-set-act4-gen.sh <pasta tests do ACT4> [<march>...]` as regenera a partir dos cabeçalhos e de `-march` extras, quando o ACT4 ou os perfis mudarem. Como os testes do ACT4 são em assembly, a biblioteca pré-compilada serve aos programas em C e C++ dos mesmos perfis. A imagem de 64 bits tem o conjunto vazio, e as bibliotecas de RV64 saem do [`libs-build`](libs-build.md).
 

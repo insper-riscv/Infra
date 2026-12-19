@@ -11,7 +11,7 @@
 | `.github/scripts/` | Os scripts da seção 3 |
 | `.github/actions/` | As ações compostas da seção 4 |
 | `scripts/` | A lista de variantes do GCC, o conjunto pré-compilado das bibliotecas, o build das bibliotecas C++, o `libs-build` que gera uma variante sob demanda e a limpeza de versões antigas dos pacotes |
-| `tests/` | Os testes da ação `version-bump` e dos scripts das bibliotecas sob demanda |
+| `tests/` | Os testes da ação `version-bump`, do `.dockerignore` (`test_dockerignore.py`), da limpeza de pacotes e dos scripts das bibliotecas sob demanda, e o `isa_extensions.py`, que confere na `ci-elf` as extensões da Fase 1 |
 | `pyproject.toml` e `uv.lock` | O ambiente dos testes e das ferramentas de Python dos guias (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` e `ruff`) |
 | `docs/` | Os documentos, em `en/` e `pt-br/` |
 
@@ -21,7 +21,7 @@
 | :--- | :--- |
 | Imagens | Um por imagem base, o `Flutter image`, o `CI images` para os níveis `ci-vhdl`, `ci-elf`, `ci-act4` e `dev_tools` e o build compartilhado |
 | Atualização | `Tools watch`, `Org guides watch` e o aviso de receitas alteradas |
-| Verificação | `lint`, a conferência da árvore e o autoteste da ação `version-bump` |
+| Verificação | `lint`, a conferência da árvore, o `Libs build test` e o autoteste da ação `version-bump` |
 | Manutenção | A limpeza de versões antigas |
 
 O `Tools watch` dispara a reconstrução das imagens quando o Tools publica uma versão nova, e os repositórios passam a usar a imagem nova sem nenhuma edição. Ele não dispara enquanto um `CI images` está na fila ou rodando, nem por três horas depois de uma execução que falhou.
@@ -36,6 +36,7 @@ Os scripts de `.github/scripts/` fazem o seguinte:
 2. Escolhem a versão do Sail, com o autoteste `test-sail-version.sh`.
 3. Descobrem as versões mais recentes do Rust e a tag da `base-rust`.
 4. Montam os nomes de versão e o resumo das execuções.
+5. Descobrem a release mais recente do `shellcheck`, do `shfmt` e do `hadolint` e o commit dos guias da organização (`latest-lint.sh`).
 
 ## 4. Ações compostas
 

@@ -8,7 +8,7 @@
 | :--- | :--- |
 | Binutils e GCC | `riscv64-unknown-linux-gnu-*` (`gcc`, `g++`, `as`, `ld`, `readelf` e os demais), com C e C++ |
 | glibc | construída pelo GCC do próprio prefixo, uma vez para cada variante (seção 2), instalada no sysroot `/opt/riscv-foundation/riscv-linux/sysroot` |
-| Cabeçalhos do kernel | os do release de mainline `vX.Y` mais alto do kernel Linux (hoje `v7.3`), e não os `linux-headers` do `riscv-gnu-toolchain`, instalados para RISC-V no sysroot, em `usr/include` (seção 2.1) |
+| Cabeçalhos do kernel | os do release de mainline `vX.Y` mais alto do kernel Linux, e não os `linux-headers` do `riscv-gnu-toolchain`, instalados para RISC-V no sysroot, em `usr/include` (seção 2.1) |
 | `libstdc++`, `libsupc++` e `libgcc` | do mesmo GCC, ligadas à glibc, estáticas e compartilhadas, mais os cabeçalhos de C++ em `riscv64-unknown-linux-gnu/include/c++/<versão do GCC>` |
 
 O arquivo `/opt/riscv-foundation/riscv-linux/.glibc.tag` tem três linhas. A primeira é o commit do `riscv-gnu-toolchain`, a segunda o commit da tag do kernel, e a terceira tem as versões do GCC, da glibc e dos cabeçalhos do kernel e o número de variantes (`gcc 16.1.0, glibc 2.44, linux-headers 7.3, 4 variants`).
@@ -28,7 +28,7 @@ O compilador é um só, multilib, com o triplo `riscv64-unknown-linux-gnu`, e es
 
 O conjunto é o do próprio `riscv-gnu-toolchain`. O GCC de Linux não aceita `--with-multilib-generator` (só o de ELF aceita), então não há como escolher outras variantes sem mudar o fonte. A glibc de RV32 só tem os ABIs `ilp32` e `ilp32d` (os `LIBC_SLIBDIR_RTLDDIR` de `sysdeps/unix/sysv/linux/riscv/configure.ac` listam só esses dois), e a de RV64 só `lp64` e `lp64d`. O padrão do compilador é `rv64gc` com `lp64d`.
 
-A versão da glibc, `2.44`, vem de `version.h` do submódulo `glibc`. O kernel mínimo de cada largura é o `arch_minimum_kernel` do `configure.ac` da glibc, que ela grava na nota `ABI-tag` do `libc.so.6` (5.4.0 em RV32 e 4.15.0 em RV64). O build usa `--enable-kernel=3.0.0`, abaixo desses mínimos, então vale o da arquitetura, também com cabeçalhos mais novos.
+A versão da glibc vem de `version.h` do submódulo `glibc`. O kernel mínimo de cada largura é o `arch_minimum_kernel` do `configure.ac` da glibc, que ela grava na nota `ABI-tag` do `libc.so.6` (5.4.0 em RV32 e 4.15.0 em RV64). O build usa `--enable-kernel=3.0.0`, abaixo desses mínimos, então vale o da arquitetura, também com cabeçalhos mais novos.
 
 ### 2.1. Cabeçalhos do kernel
 
@@ -62,17 +62,27 @@ Um programa C++ estático com contêiner e exceção tem cerca de 2 MB em RV64.
 | Item | Valor |
 | :--- | :--- |
 | Receita | `docker/base/glibc/Dockerfile` |
+| Workflow | `Glibc image` |
 | Imagem | `base-glibc` |
 | Tags | `<commit do riscv-gnu-toolchain>-<commit do kernel>` e `latest` |
 | Rótulos | `riscv-gnu-toolchain.commit`, `kernel.tag`, `kernel.commit`, `glibc.gcc`, `glibc.version` e `glibc.linux-headers`, além dos `org.opencontainers.image.*` descritos no [README.md](README.md) |
+| Agenda | todo dia, 03:20 UTC, e quando a `GCC image` termina com sucesso na `main` |
 | Plataformas | `linux/amd64` e `linux/arm64`, cada uma construída no runner nativo, porque o resultado inclui o compilador, que é um programa do host |
 
-## 6. Construindo localmente
+## 6. Execução manual
+
+| Campo | Significado |
+| :--- | :--- |
+| `commit` | o commit do `riscv-gnu-toolchain`; vazio, o da `base-gcc` mais recente |
+| `kernel_tag` | a tag `vX.Y` do kernel; vazio, a mais alta |
+| `force` | reconstrói e republica mesmo que a imagem desses commits já exista |
+
+## 7. Construindo localmente
 
 ```bash
 docker build -f docker/base/glibc/Dockerfile -t base-glibc \
   --build-arg RISCV_GNU_TOOLCHAIN_COMMIT="$(docker image inspect base-gcc --format '{{index .Config.Labels "riscv-gnu-toolchain.commit"}}')" \
-  --build-arg KERNEL_TAG=v7.3 .
+  --build-arg KERNEL_TAG="$(git ls-remote --tags --refs https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+$' | sort -V | tail -n 1)" .
 ```
 
 | Argumento | Padrão | Significado |
@@ -84,7 +94,7 @@ docker build -f docker/base/glibc/Dockerfile -t base-glibc \
 | `PREFIX` | `/opt/riscv-foundation/riscv-linux` | o prefixo da instalação, que o sysroot grava |
 | `GCC_VERSION`, `GLIBC_VERSION` e `LINUX_HEADERS_VERSION` | vazios | quando dados, o build falha se a versão construída é outra, e vão nos rótulos |
 
-## 7. Uso
+## 8. Uso
 
 ```bash
 export PATH=/opt/riscv-foundation/riscv-linux/bin:$PATH

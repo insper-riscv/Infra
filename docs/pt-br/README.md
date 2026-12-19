@@ -9,6 +9,7 @@
 | [Visão geral](docker/README.md) | Níveis, tags, uso, atualização, publicação e limpeza |
 | [ci-vhdl](docker/ci-vhdl.md) | Imagem dos testes VHDL |
 | [ci-elf](docker/ci-elf.md) | Imagem para gerar e rodar ELFs |
+| [libs-build](docker/libs-build.md) | Bibliotecas C e C++ sob demanda |
 | [ci-act4](docker/ci-act4.md) | Imagem da certificação ACT4 |
 | [ci-flutter](docker/ci-flutter.md) | Imagem do CI do PlatformApp |
 | [dev_tools](docker/dev-tools.md) | Imagem do Dev Container |

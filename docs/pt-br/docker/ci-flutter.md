@@ -23,7 +23,7 @@ A imagem existe só para `linux/amd64`.
 | Workflow | `Flutter image` |
 | Tags | `<versão do Flutter>` e `latest` |
 | Rótulos | `flutter.version`, e do `Dockerfile` `org-guides.commit`, `shellcheck.version`, `shfmt.version` e `hadolint.version` |
-| Agenda | todo dia, 03:20 UTC |
+| Agenda | todo dia, 03:20 UTC, e quando o `Org guides watch` dispara |
 
 O workflow constrói quando a release estável mais recente ainda não tem imagem, ou quando a ponta da `main` do `.github` ou a release mais recente do `shellcheck`, do `shfmt` ou do `hadolint` difere do rótulo da `ci-flutter:latest`. O pacote do Flutter é conferido pelo sha256 que a própria lista de releases publica.
 
