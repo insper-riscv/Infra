@@ -38,7 +38,8 @@ main() {
     echo "usage: $0 <gcc-source> <new-dest> [<jobs>]" >&2
     exit 2
   }
-  local source="$1" dest="$2" jobs="${3:-$(nproc)}"
+  local source dest jobs="${3:-$(nproc)}"
+  source="$(realpath -m "$1")" dest="$(realpath -m "$2")"
   work="$(mktemp -d /tmp/gcc-support.XXXXXX)"
   trap 'rm -rf "$work"' EXIT
   write_wrappers

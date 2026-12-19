@@ -40,7 +40,18 @@ def copied_sources(dockerfile: Path) -> list[str]:
 
 
 def allowed(path: str) -> bool:
-    """Diz se o ``.dockerignore`` libera o caminho."""
+    """Diz se o ``.dockerignore`` libera o caminho.
+
+    Parameters
+    ----------
+    path : str
+        Caminho relativo à raiz.
+
+    Returns
+    -------
+    bool
+        Se entra no contexto.
+    """
     keep = True
     for rule in (ROOT / ".dockerignore").read_text().splitlines():
         if not rule or rule.startswith("#"):
@@ -64,8 +75,11 @@ class DockerignoreTest(unittest.TestCase):
         for recipe in recipes:
             for source in copied_sources(recipe):
                 with self.subTest(recipe=recipe.parent.name, source=source):
-                    self.assertTrue(list(ROOT.glob(source)), "missing")
-                    self.assertTrue(allowed(source), "ignored")
+                    found = list(ROOT.glob(source))
+                    self.assertTrue(found, "missing")
+                    for path in found:
+                        relative = path.relative_to(ROOT).as_posix()
+                        self.assertTrue(allowed(relative), "ignored")
 
 
 if __name__ == "__main__":

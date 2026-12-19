@@ -91,6 +91,8 @@ check_threads() {
   [[ "$LIBS_THREADS" = single ]] && return 0
   [[ -s "${LIBS_PTHREAD_INCLUDE:-}/pthread.h" ]] \
     || die "--threads posix needs LIBS_PTHREAD_INCLUDE with a pthread.h"
+  LIBS_PTHREAD_INCLUDE="$(realpath "$LIBS_PTHREAD_INCLUDE")"
+  export LIBS_PTHREAD_INCLUDE
   # O pthread.h do porte não tem rwlock: o configure não o procura, e o
   # std::shared_mutex usa a implementação da libstdc++ (mutex e condição).
   export ac_cv_type_pthread_rwlock_t=no

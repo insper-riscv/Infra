@@ -21,7 +21,7 @@ check_act4_set() {
   lib="$prefix/riscv32-unknown-elf/lib"
   list="$("$prefix/bin/riscv32-unknown-elf-gcc" -print-multi-lib)"
   while read -r dir; do
-    grep -q "^$dir;" <<<"$list" \
+    grep -qxF "$dir" <(cut -d';' -f1 <<<"$list") \
       || fail "$dir of libs-set-act4.txt is not in the GCC list"
     [[ -s "$lib/$dir/libc.a" && -s "$lib/$dir/libstdc++.a" ]] \
       || fail "$dir of libs-set-act4.txt is not pre-built in the image"

@@ -53,7 +53,7 @@ build_libgcc() {
     echo "libs-build: the libgcc build failed for $march/$mabi" >&2
     exit 1
   fi
-  find "$build" -path "*/ondemand/$mabi/libgcc/*" -maxdepth 5 \
+  find "$build" -maxdepth 5 -path "*/ondemand/$mabi/libgcc/*" \
     \( -name libgcc.a -o -name libgcov.a -o -name 'crt*.o' \) \
     -exec cp {} "$work/gccb/" \;
   [[ -s "$work/gccb/libgcc.a" ]] || {
