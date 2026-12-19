@@ -43,13 +43,13 @@ The repositories of the project reuse the actions below, called as `insper-riscv
 
 | Action | What it does | Inputs | Outputs |
 | :--- | :--- | :--- | :--- |
-| `ci-plan` | Resolves the CI images (always the tag `latest`) and tells, for each expensive job the caller declares, whether the result of an earlier run can be reused | `gates`, one line `name\|image\|paths` per job, and `token` | `images` and `gates`, in JSON, with `key`, `artifact` and `skip` per job |
+| `ci-plan` | Resolves the CI images (the digest the tag `latest` has at the run) and tells, for each expensive job the caller declares, whether the result of an earlier run can be reused | `gates`, one line `name\|image\|paths` per job, and `token` | `images` and `gates`, in JSON, with `key`, `artifact` and `skip` per job |
 | `host-dns` | Discovers the DNS resolvers of the runner and returns the TOML list the image build uses in the `[dns]` section of BuildKit, without the loopback ones and with 1.1.1.1 and 8.8.8.8 at the end | None | `nameservers` |
 | `version-bump` | Fails the pull request that changes the repository without raising the version in `pyproject.toml` and `uv.lock`, reading the repository with the `dulwich` library through `uv run --script` (the action installs `uv` when it is missing) | `base`, the ref already fetched (`origin/main`), and `exempt`, globs of exempt paths | None |
 
 ### 4.1. Rules of `ci-plan`
 
-- The image of a job is `ci-vhdl`, `ci-elf`, `ci-act4` or `dev_tools`. The key joins the current digest of its `latest` with the files of the paths (`!` excludes; with no included path, the whole tree).
+- The image of a job is `ci-vhdl`, `ci-elf`, `ci-act4`, `dev_tools` or `ci-flutter`. The reference in `images` uses that digest (the tag `latest` when it cannot be read). The key joins the current digest of its `latest` with the files of the paths (`!` excludes; with no included path, the whole tree).
 - The job that passes uploads an artifact named `artifact`; without it nothing is reused.
 - Nothing is skipped on a scheduled, manual or debug logging run, when the digest cannot be read anonymously or when the artifact came from a fork.
 

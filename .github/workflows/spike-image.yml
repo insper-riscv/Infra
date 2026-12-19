@@ -33,6 +33,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: spike-image
   cancel-in-progress: false

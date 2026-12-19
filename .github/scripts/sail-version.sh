@@ -26,7 +26,7 @@ ACT4_WORKFLOWS=regress.yml
 sail_version_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # a version as both files write it: 0.16, or 0.16.1
-is_version() { printf '%s' "$1" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; }
+is_version() { [[ "$1" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; }
 
 act4_green_commit() {
   UPSTREAM_REPO="$ACT4_REPO" UPSTREAM_BRANCH="$ACT4_BRANCH" UPSTREAM_EVENTS=push \
@@ -37,7 +37,7 @@ act4_green_commit() {
 required_sail() {
   local v
   v=$(curl -fsSL "https://raw.githubusercontent.com/$ACT4_REPO/$1/framework/src/act/config.py" 2>/dev/null \
-    | sed -n 's/^REQUIRED_SAIL_VERSION *= *"\(.*\)".*/\1/p' | head -n 1) || true
+    | sed -n 's/^REQUIRED_SAIL_VERSION *= *"\([^"]*\)".*/\1/p' | head -n 1) || true
   if is_version "$v"; then printf '%s' "$v"; fi
 }
 
@@ -59,6 +59,7 @@ sail_release_is() {
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  set -euo pipefail
   case "${1:-}" in
     act4_green_commit | required_sail | sail_release_of | sail_release_is) "$@" ;;
     *)

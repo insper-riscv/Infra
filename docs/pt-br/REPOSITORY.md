@@ -43,13 +43,13 @@ Os repositórios do projeto reutilizam as ações abaixo, chamadas por `insper-r
 
 | Ação | O que faz | Entradas | Saídas |
 | :--- | :--- | :--- | :--- |
-| `ci-plan` | Resolve as imagens de CI (sempre a tag `latest`) e diz, para cada trabalho caro que o chamador declara, se o resultado de uma execução anterior pode ser reaproveitado | `gates`, uma linha `nome\|imagem\|caminhos` por trabalho, e `token` | `images` e `gates`, em JSON, com `key`, `artifact` e `skip` por trabalho |
+| `ci-plan` | Resolve as imagens de CI (o digest que a tag `latest` tem no run) e diz, para cada trabalho caro que o chamador declara, se o resultado de uma execução anterior pode ser reaproveitado | `gates`, uma linha `nome\|imagem\|caminhos` por trabalho, e `token` | `images` e `gates`, em JSON, com `key`, `artifact` e `skip` por trabalho |
 | `host-dns` | Descobre os DNS do runner e devolve a lista TOML que o build das imagens usa na seção `[dns]` do BuildKit, sem os de loopback e com 1.1.1.1 e 8.8.8.8 no fim | Nenhuma | `nameservers` |
 | `version-bump` | Falha o pull request que muda o repositório sem subir a versão do `pyproject.toml` e do `uv.lock`, lendo o repositório com a biblioteca `dulwich` pelo `uv run --script` (a ação instala o `uv` quando falta) | `base`, a ref já buscada (`origin/main`), e `exempt`, globs de caminhos isentos | Nenhuma |
 
 ### 4.1. Regras do `ci-plan`
 
-- A imagem de um trabalho é `ci-vhdl`, `ci-elf`, `ci-act4` ou `dev_tools`. A chave junta o digest atual da `latest` dela com os arquivos dos caminhos (`!` exclui; sem caminho incluído, a árvore inteira).
+- A imagem de um trabalho é `ci-vhdl`, `ci-elf`, `ci-act4`, `dev_tools` ou `ci-flutter`. A referência em `images` usa esse digest (a tag `latest` quando ele não pode ser lido). A chave junta o digest atual da `latest` dela com os arquivos dos caminhos (`!` exclui; sem caminho incluído, a árvore inteira).
 - O job que passa envia um artefato com o nome `artifact`; sem ele nada é reaproveitado.
 - Nada é pulado em run agendado, manual ou com debug logging, quando o digest não pode ser lido anonimamente ou quando o artefato veio de um fork.
 

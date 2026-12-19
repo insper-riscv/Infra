@@ -26,7 +26,7 @@ jobs:
         uv: [runner, absent]
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Fetch the base branch
         env:

@@ -39,6 +39,9 @@ on:
         description: "openocd-org/openocd commit to build into the image (empty: the head of its master branch)"
         required: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: gcc-image
   cancel-in-progress: false
