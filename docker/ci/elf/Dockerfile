@@ -133,6 +133,7 @@ RUN mkdir -p /opt && cp -a /tmp/rust /opt/rust && rm -rf /tmp/rust \
 
 # A libgcc e os crt do GCC: com LIBS_SET default ou none fica só a da raiz (rv32i/ilp32); as outras 383
 # variantes (cerca de 2 GB) saem do libs-build. Removê-las numa camada posterior não encolheria a imagem.
+# A segunda linha do .tag ganha quantas libgcc ficaram em cada largura, contadas; o número de variantes dela é o do compilador.
 FROM ${VHDL_IMAGE} AS gcc-trim
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG LIBS_SET
@@ -147,7 +148,11 @@ RUN --mount=type=bind,from=picolibc,source=/opt/riscv-foundation/riscv32-elf,tar
         rm -f "$lib/$dir/libgcc.a" "$lib/$dir/libgcov.a" "$lib/$dir"/crt*.o; \
       done; \
       test -s "$lib/libgcc.a"; touch "$prefix/.libgcc-root-only"; \
-    fi
+    fi; \
+    prefix=/opt/riscv-foundation/riscv32-elf; \
+    n=$(find "$prefix/lib/gcc" -name libgcc.a | wc -l); test "$n" -gt 0; \
+    n64=$(find "$prefix/lib/gcc" -path '*/rv64*' -name libgcc.a | wc -l); \
+    sed -i "2s|\$|, libgcc for $((n - n64)) RV32 and $n64 RV64|" "$prefix/.tag"
 
 FROM ${VHDL_IMAGE}
 # As versões do Rust, do cargo-audit, do cargo-deny e do cargo-binutils da base-rust copiada, que o workflow

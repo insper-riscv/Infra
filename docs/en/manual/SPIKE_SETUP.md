@@ -6,6 +6,7 @@ binaries and libraries:
 | Component | Role |
 | :--- | :--- |
 | `spike` | The RISC-V reference simulator itself: runs a compiled binary and reports the state of memory/registers |
+| `spike-debug` | `spike` with the debug module at address `0x0`, used by the debug suite of `riscv-tests` |
 | `spike-dasm` | Disassembles chunks of RISC-V machine code into assembly |
 | `elf2hex` | Converts an ELF binary into a hex file, the format used by FPGA boot memories (BRAM) |
 | `xspike` | Spike's graphical (X11) front-end |
@@ -97,10 +98,8 @@ sections 2.1/2.2:
 The source lives in `/opt/riscv-foundation/riscv-isa-sim`, next to the
 cache's `spike`. If `SRC_DIR` does not exist yet, the script clones the
 repository's default branch; if it already exists from a previous run, it
-does a `pull` to bring in new commits, without needing to reclone. Either
-way, the script ends by moving Spike's debug module from address `0x0` to
-`0x70000000`; before the `pull` it reverts that edit so it cannot conflict
-with upstream:
+does a `pull` to bring in new commits, without needing to reclone. Before the `pull`, it undoes the
+edit that section 3 makes to `riscv/platform.h`, so it does not conflict with upstream:
 
 ```bash
 set -euo pipefail
@@ -113,7 +112,6 @@ else
   git clone https://github.com/riscv-software-src/riscv-isa-sim "$SRC_DIR"
 fi
 git -C "$SRC_DIR" submodule update --init --depth 1 berkeley-softfloat-3
-sed -i "s/^#define DEBUG_START .*/#define DEBUG_START        0x70000000/" "$SRC_DIR/riscv/platform.h"
 ```
 
 ## 3. Build and install into the cache
@@ -127,6 +125,7 @@ set -euo pipefail
 CACHE_DIR=/opt/riscv-foundation/spike
 SRC_DIR=/opt/riscv-foundation/riscv-isa-sim
 TAG="$(git -C "$SRC_DIR" rev-parse HEAD)-debug-start"
+git -C "$SRC_DIR" checkout -- riscv/platform.h
 
 if [ "$(cat "$CACHE_DIR/.tag" 2>/dev/null)" = "$TAG" ]; then
   echo "Cache is already at $TAG, nothing to do"
@@ -140,14 +139,17 @@ cd "$BUILD_DIR"
 rm -rf "$CACHE_DIR" && mkdir -p "$CACHE_DIR"
 "$SRC_DIR/configure" --prefix="$CACHE_DIR"
 make -j"$(nproc)"
+cp spike spike-debug
+sed -i "s/^#define DEBUG_START .*/#define DEBUG_START        0x70000000/" "$SRC_DIR/riscv/platform.h"
+make -j"$(nproc)"
 make install
+install -m 0755 spike-debug "$CACHE_DIR/bin/spike-debug"
 echo "$TAG" > "$CACHE_DIR/.tag"
 ```
 
 - `--prefix` points at the cache itself, and `make install` installs the binaries there.
 - The build runs out-of-tree, in `/var/tmp`.
-- `DEBUG_START` (in `riscv/platform.h`) is the address where Spike places
-  its debug module, moved from `0x0` to `0x70000000` so it does not overlap a target instruction memory at `0x0`. The `-debug-start` suffix on `.tag` marks a cache built with this edit.
+- `DEBUG_START` (in `riscv/platform.h`) is the address of the Spike debug module. `spike-debug` is built with the original value, `0x0`, and `spike` with `0x70000000`, so it does not overlap a target instruction memory at `0x0`. The `-debug-start` suffix in `.tag` marks a cache built with this edit.
 - `.tag` is written last.
 
 ## 4. Verify

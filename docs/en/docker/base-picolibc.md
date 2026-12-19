@@ -2,6 +2,8 @@
 
 `ghcr.io/<organization>/base-picolibc` and `ghcr.io/<organization>/base-picolibc-rv64` hold the files picolibc and libstdc++ install into the GCC's sysroot, under `/opt/riscv-foundation/riscv32-elf`, the first for the 32-bit variants and the second for the 64-bit ones. They are compiled with [`base-gcc`](base-gcc.md), and [`ci-elf`](ci-elf.md) copies both over the GCC's prefix. The overview of the images is in [README.md](README.md).
 
+In the `default` set (section 2.5), `base-picolibc` ships the libraries of the `rv32i/ilp32` variant only, and `base-picolibc-rv64` ships no library at all. The other variants are generated on demand by [`libs-build`](libs-build.md), in about 2 minutes, and `riscv-tools` keeps them in `build/libs` in the project.
+
 ## 1. What it holds
 
 | Item | Detail |
@@ -10,7 +12,7 @@
 | `libsupc++` and `libstdc++` | the C++ libraries of the same GCC, built against the installed picolibc, for the same variants (section 4), and the C++ headers in `riscv32-unknown-elf/include/c++/<GCC version>` |
 | Sources to generate other variants | only in the 32-bit image: the reduced GCC source tree and the picolibc source, in `libs-src`, which [`libs-build`](libs-build.md) uses in the `ci-elf` |
 
-The file `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` in the 64-bit image) has two lines. The first is the picolibc commit, and the second is the version, the date of the commit, the short commit, the number of library variants of the image and the libstdc++ version (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`; in a set other than `full`, the number is followed by the set name, as in `12 variants (act4 set)`). The `.libs-set` file (`.libs-set-rv64` in the 64-bit image) has one `<directory>;<flags>` line for each pre-built variant, in the `-print-multi-lib` format.
+The file `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` in the 64-bit image) has two lines. The first is the picolibc commit, and the second is the version, the date of the commit, the short commit, the number of library variants of the image and the libstdc++ version (`1.8.12 2026-07-30 (2ae376c), 1 variants (default set), libstdc++ 16.1.0`; in the `full` set, the number comes without the set name, as in `192 variants`). The `.libs-set` file (`.libs-set-rv64` in the 64-bit image) has one `<directory>;<flags>` line for each pre-built variant, in the `-print-multi-lib` format.
 
 picolibc is compiled by a cross compiler, so the build uses the latest GCC image. The image carries the commit of that GCC in the label `riscv-gnu-toolchain.commit`, and a new GCC makes a new picolibc build.
 
@@ -20,7 +22,7 @@ The picolibc source carries a patch (`docker/base/picolibc/patches/riscv-rv64e-m
 
 ### 2.1. What runs in hardware and what in software
 
-Every row is a combination of base, multiply and floating point, built in eight versions (section 2.2), and each version is one library installed into the sysroot. An operation marked software is a call to a routine of `libgcc` (for example `__mulsi3`, `__divsi3`, `__addsf3` and `__adddf3`), so a core without the extension still runs the program, only slower.
+Every row is a combination of base, multiply and floating point, built in eight versions (section 2.2), and each version is one variant of the compiler. A ready library exists only for the variants of the pre-built set (section 2.5). An operation marked software is a call to a routine of `libgcc` (for example `__mulsi3`, `__divsi3`, `__addsf3` and `__adddf3`), so a core without the extension still runs the program, only slower.
 
 | `-march` | `-mabi` | Integer registers | Multiply | Divide | Single precision (`float`) | Double precision (`double`) |
 | :--- | :--- | :---: | :--- | :--- | :--- | :--- |
@@ -119,7 +121,7 @@ The extension added for `m` is not the variant `_zmmul` of section 2.1. The M ex
 
 ### 2.5. Pre-built sets
 
-The `LIBS_SET` argument chooses which variants of section 2.1 the image builds. The others are generated on demand by [`libs-build`](libs-build.md), with a result identical to the pre-built one. `scripts/libs-set.sh` selects the variants among those the GCC lists, so a reduced `MULTILIB` in `base-gcc` also reduces the set.
+The `LIBS_SET` argument chooses which variants of section 2.1 the image builds. The others are generated on demand by [`libs-build`](libs-build.md), with the same code and data as the pre-built one. `scripts/libs-set.sh` selects the variants among those the GCC lists, so a reduced `MULTILIB` in `base-gcc` also reduces the set.
 
 | `LIBS_SET` | Variants per width | What it has |
 | :--- | ---: | :--- |
@@ -130,13 +132,13 @@ The `LIBS_SET` argument chooses which variants of section 2.1 the image builds. 
 | `small` | 48 | without A and without B (section 2.2), with bases I and E |
 | `tiny` | 18 | `small` with only base I and only the natural ABI of each float (`ilp32` without float, `ilp32f` with F, `ilp32d` with F and D, and the `lp64*` ones at width 64) |
 
-The default is `default`. Each RV32 variant takes about 24 MB and each RV64 one about 34 MB, and the reduced GCC tree and the picolibc source add up to 188 MB.
+The default is `default`. Each RV32 variant takes about 80 MB and each RV64 one about 120 MB, with the debug information, and the `libs-src` folder takes about 205 MB.
 
 The `act4` set is the minimum of each ACT4 test (the `# MARCH:` of the header of each `.S` test of `rv32i` and `rv32e`, with only the extensions the processor implements) plus the full integration profile, and the two full profiles are the variants `rv32imc_zmmul_zca_zba_zbb_zbs/ilp32` and `rv32emc_zmmul_zca_zba_zbb_zbs/ilp32e`. Zba, Zbb and Zbs alone fall on the root, because the GCC only has the joint B variant. The variants are in `scripts/libs-set-act4.txt`, one per line, and `scripts/libs-set-act4-gen.sh <ACT4 tests folder> [<march>...]` regenerates them from the headers and extra `-march` values when the ACT4 or the profiles change. Since the ACT4 tests are assembly, the pre-built library serves the C and C++ programs of the same profiles. The 64-bit image has an empty set, and the RV64 libraries come from [`libs-build`](libs-build.md).
 
 ## 3. How the GCC chooses the variant
 
-The compiler receives `-march` and `-mabi`, or uses the default of the build (`rv32i` with `ilp32`) when they are absent. It then takes the variant by these rules, and `--specs=picolibc.specs` finds `libc.a` in the directory of that same variant.
+The compiler receives `-march` and `-mabi`, or uses the default of the build (`rv32i` with `ilp32`) when they are absent. It then takes the variant by these rules, and `--specs=picolibc.specs` looks for `libc.a` in the directory of that same variant. If the image does not ship the library of that variant, the compiler falls back to the root one (section 8), and the right library is the one [`libs-build`](libs-build.md) generates.
 
 1. The ABI must be the one of the variant. There is no conversion between ABIs.
 2. The `-march` of the variant must be a subset of the `-march` asked for. A library built for fewer extensions runs on a core with more of them, and not the other way around.
@@ -156,7 +158,7 @@ The extensions that have no variant of their own, such as Zicsr, Zifencei, Zicnt
 | `-march=rv32imafdc -mabi=ilp32d` | `rv32imafdc/ilp32d` | exact match |
 | `-march=rv32imfd -mabi=ilp32f` | `rv32imfd/ilp32f` | the library uses D in hardware and passes only `float` in registers |
 | `-march=rv32ec -mabi=ilp32e` | `rv32ec/ilp32e` | the E base with C |
-| `-march=rv32imf -mabi=ilp32e` | `rv32i/ilp32` | no variant has `ilp32e` with the I base, the compiler accepts it and takes the default directory |
+| `-march=rv32imf -mabi=ilp32e` | `rv32i/ilp32` | no variant has `ilp32e` with the I base, the compiler accepts it and takes the default directory, and the link fails |
 | `-march=rv32im -mabi=ilp32f` | none, the compiler reports an error | `ilp32f` requires F |
 | `-march=rv32efd -mabi=ilp32e` | none, the compiler reports an error | `ilp32e` does not support D |
 | `-march=rv64imafdc -mabi=lp64d` | `rv64imafdc/lp64d` | exact match |
@@ -256,7 +258,7 @@ What the image does not deliver, measured with GCC 16.1.0, and the consequence o
 | ---: | :--- | :--- |
 | 1 | `libatomic` is out of scope. GCC marks it as unsupported for `riscv32-unknown-elf` (`libatomic/configure.tgt` treats `*-*-elf*` as `UNSUPPORTED`) | A 4-byte `std::atomic` is inlined in the variants with A. The 8-byte ones, and every atomic in the variants without A, become calls to `__atomic_*` that nothing defines, and the link fails |
 | 2 | GCC does not support the Q extension (`extension 'q' is unsupported`, and the ABIs `ilp32q` and `lp64q` are refused) | C and C++ programs with Q do not compile. The assembler (`as`) accepts `-march=...q` and assembles instructions such as `fadd.q` |
-| 3 | A `-march` and a `-mabi` with no exact variant fall to the root `.`, which is the `rv32i/ilp32` variant, with no error (for example `-march=rv32imf -mabi=ilp32e`, or a `-march=rv64*` of a variant the image does not have) | The program links against libraries of another width or base, with no warning. Tools refuses `core.type: 64` and checks the multilib it picks |
+| 3 | A `-march` and a `-mabi` with no exact variant, or of a variant with no ready library, take the libraries of the root `.`, which is the `rv32i/ilp32` variant, with no error at the choice | An RV32 C program with `ilp32` links against them with no warning; with another ABI or on RV64 the link fails, and C++ for a variant with no library does not compile. [`libs-build`](libs-build.md), which `riscv-tools` calls in `compile`, generates the right variant |
 | 4 | `picolibc.specs` links neither `crtbegin.o` nor `crtend.o`, and `picolibc.ld` does not work for C++ (the link fails with `discarded section .eh_frame`) | For C++ use `--specs=picolibcpp.specs` and the linker script `picolibcpp.ld`, which link both and handle `.eh_frame` |
 | 5 | `libstdc++` asks the runtime for `getentropy`, `read`, `open` and `close` | A program with `new` or exceptions fails to link without them. Tools generates stubs that return `ENOSYS` when `toolchain.cxx` is on |
 

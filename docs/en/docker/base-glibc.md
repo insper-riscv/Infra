@@ -15,6 +15,8 @@ The file `/opt/riscv-foundation/riscv-linux/.glibc.tag` has three lines. The fir
 
 GCC and glibc come from the same `riscv-gnu-toolchain` commit, the one in the `riscv-gnu-toolchain.commit` label of `base-gcc`, so the Linux GCC version is the bare-metal GCC version. The kernel headers come from the kernel itself. There is no patch.
 
+The libraries of the variants of section 2 come ready in the image. [`libs-build`](libs-build.md) generates only those of the bare-metal GCC.
+
 ## 2. Variants
 
 There is a single multilib compiler, with the triplet `riscv64-unknown-linux-gnu`, and it picks the variant by `-march` and `-mabi`. An RV32 variant uses the same `riscv64-unknown-linux-gnu-gcc` with `-march=rv32...`, and the ELF comes out 32-bit.

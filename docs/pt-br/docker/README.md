@@ -40,13 +40,15 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
 | Nível | Imagem | Serve para | Acrescenta ao nível anterior |
 | :--- | :--- | :--- | :--- |
 | 1 | [`ci-vhdl`](ci-vhdl.md) | testes VHDL (cocotb, provas formais) | GHDL, Yosys com SBY, os solvers Yices e Bitwuzla, `uv`, Python 3.14, cocotb, ferramentas de análise estática, `shellcheck`, `shfmt`, `hadolint`, os guias de contribuição em `/opt/org-guides`, `riscv-tools` |
-| 2 | [`ci-elf`](ci-elf.md) | gerar ELFs (compilar assembly e C) e rodá-los no Spike | GCC RISC-V com picolibc, GCC de Linux com glibc, Spike, `clang`, `libclang`, `clang-format`, `clang-tidy`, Rust com os alvos bare-metal RV32, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` e `cargo-binutils` |
+| 2 | [`ci-elf`](ci-elf.md) | gerar ELFs (compilar assembly e C) e rodá-los no Spike | GCC RISC-V com picolibc, GCC de Linux com glibc, Spike, `clang`, `libclang`, `clang-format`, `clang-tidy`, Rust com o alvo `riscv32i-unknown-none-elf`, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` e `cargo-binutils` |
 | 3 | [`ci-act4`](ci-act4.md) | certificação ACT4 | Sail, dependências de um commit do ACT4 |
 | 4 | [`dev_tools`](dev-tools.md) | Dev Container | GTKWave, usuário `dev` |
 
 Cada nível contém todos os de baixo, então um job de CI usa o menor nível que tenha o que ele precisa.
 
-A `ci-elf` traz só um conjunto das variantes de biblioteca C e C++ pré-compiladas, e o comando `libs-build` gera as outras sob demanda, com resultado idêntico ([libs-build.md](libs-build.md)).
+### 1.1. Bibliotecas C e C++ sob demanda
+
+O GCC bare-metal lista 384 variantes de biblioteca, mas a `ci-elf` e os níveis acima dela trazem a `libc`, a `libstdc++` e a `libgcc` prontas só da variante `rv32i/ilp32`, e nenhuma de RV64. Toda outra variante é gerada na hora pelo comando `libs-build`, em cerca de 2 minutos ([libs-build.md](libs-build.md)). Com o `riscv-tools` (`compile` e `build-libs`), o resultado fica na pasta `build/libs` do projeto, e os usos seguintes da mesma variante o reaproveitam. Esse é o conjunto `default` da variável `LIBS_SET`; os outros conjuntos estão na seção 2.5 de [base-picolibc.md](base-picolibc.md). O GCC de Linux com a glibc traz as suas variantes prontas ([base-glibc.md](base-glibc.md)).
 
 As imagens base, uma por ferramenta:
 
@@ -145,7 +147,7 @@ Cada nível tem um estágio antes dele, e o estágio diz o que escolheu numa ano
 4. Cada nível publica só para uma combinação que ainda não existe. Um nível pulado por esse motivo não impede o seguinte, porque a imagem abaixo dele pode ter mudado; um nível que falha impede os de cima.
 5. O número de variantes de biblioteca do GCC é gravado num rótulo da `base-gcc` e da `base-picolibc`. O `Picolibc image` constrói de novo quando o número da imagem dele difere do do GCC, mesmo com os mesmos commits na tag, e o `plan-elf` põe o número na combinação da `ci-elf`. Assim um run do `GCC image` em que a receita mude o número de variantes reconstrói o mesmo commit, e ele percorre a picolibc, a imagem ELF e os níveis de cima sem run manual no meio.
 
-**Mudar um `Dockerfile` ou um workflow não constrói nada**, salvo quando a mudança altera algo que uma tag de imagem nomeia ou o número de variantes do GCC (como uma major nova em `static-analysis.txt`), para que uma mudança de receita sem versão nova não reconstrua para nada imagens que levam até uma hora. Um pull request que muda uma receita recebe um comentário (`Recipe PR warning`) com os workflows a rodar, e a reconstrução depois do merge é um run manual (`force` num componente, `from_level` no `CI images`). Os scripts `scripts/gcc-multilib.sh` e `scripts/cxx-libs.sh` não geram o comentário; depois do merge, rode com `force` o `GCC image` e o `Picolibc image` no primeiro caso e o `Picolibc image` no segundo.
+**Mudar um `Dockerfile` ou um workflow não constrói nada**, salvo quando a mudança altera algo que uma tag de imagem nomeia ou o número de variantes do GCC (como uma major nova em `static-analysis.txt`), para que uma mudança de receita sem versão nova não reconstrua para nada imagens que levam até uma hora. Um pull request que muda uma receita recebe um comentário (`Recipe PR warning`) com os workflows a rodar, e a reconstrução depois do merge é um run manual (`force` num componente, `from_level` no `CI images`). O comentário também cobre os scripts que as receitas copiam, como `scripts/gcc-multilib.sh` (`GCC image`) e os das bibliotecas (`Picolibc image` e `CI images`).
 
 Cada arquitetura é construída num runner próprio (`ubuntu-26.04` para `linux/amd64` e `ubuntu-26.04-arm` para `linux/arm64`), porque os builds do GCC e do GHDL levam horas sob emulação. Um job final junta as duas imagens num manifesto único com as tags, e `docker pull` entrega a cada máquina a sua.
 

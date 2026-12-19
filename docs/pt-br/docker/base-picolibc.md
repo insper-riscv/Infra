@@ -2,6 +2,8 @@
 
 `ghcr.io/<organização>/base-picolibc` e `ghcr.io/<organização>/base-picolibc-rv64` contêm os arquivos que a picolibc e a libstdc++ instalam no sysroot do GCC, sob `/opt/riscv-foundation/riscv32-elf`, a primeira para as variantes de 32 bits e a segunda para as de 64 bits. São compiladas com a [`base-gcc`](base-gcc.md), e a [`ci-elf`](ci-elf.md) copia as duas sobre o prefixo do GCC. A visão geral das imagens está em [README.md](README.md).
 
+No conjunto `default` (seção 2.5), a `base-picolibc` traz as bibliotecas só da variante `rv32i/ilp32`, e a `base-picolibc-rv64` não traz biblioteca nenhuma. As outras variantes são geradas sob demanda pelo [`libs-build`](libs-build.md), em cerca de 2 minutos, e o `riscv-tools` as guarda em `build/libs` no projeto.
+
 ## 1. O que contém
 
 | Item | Detalhe |
@@ -10,7 +12,7 @@
 | `libsupc++` e `libstdc++` | as bibliotecas C++ do mesmo GCC, construídas contra a picolibc instalada, para as mesmas variantes (seção 4), e os cabeçalhos de C++ em `riscv32-unknown-elf/include/c++/<versão do GCC>` |
 | Fontes para gerar outras variantes | só na imagem de 32 bits: a árvore reduzida do fonte do GCC e o fonte da picolibc, em `libs-src`, que o [`libs-build`](libs-build.md) usa na `ci-elf` |
 
-O arquivo `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` na imagem de 64 bits) tem duas linhas. A primeira é o commit da picolibc, e a segunda é a versão, a data do commit, o commit curto, o número de variantes de biblioteca da imagem e a versão da libstdc++ (`1.8.12 2026-07-30 (2ae376c), 192 variants, libstdc++ 16.1.0`; num conjunto diferente do `full`, o número vem seguido do nome do conjunto, como em `12 variants (act4 set)`). O arquivo `.libs-set` (`.libs-set-rv64` na imagem de 64 bits) tem uma linha `<diretório>;<flags>` para cada variante pré-compilada, no formato do `-print-multi-lib`.
+O arquivo `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` (`.picolibc-rv64.tag` na imagem de 64 bits) tem duas linhas. A primeira é o commit da picolibc, e a segunda é a versão, a data do commit, o commit curto, o número de variantes de biblioteca da imagem e a versão da libstdc++ (`1.8.12 2026-07-30 (2ae376c), 1 variants (default set), libstdc++ 16.1.0`; no conjunto `full`, o número vem sem o nome do conjunto, como em `192 variants`). O arquivo `.libs-set` (`.libs-set-rv64` na imagem de 64 bits) tem uma linha `<diretório>;<flags>` para cada variante pré-compilada, no formato do `-print-multi-lib`.
 
 A picolibc é compilada por um cross compiler, então o build usa a imagem de GCC mais recente. A imagem leva o commit desse GCC no rótulo `riscv-gnu-toolchain.commit`, e um GCC novo gera um build novo da picolibc.
 
@@ -20,7 +22,7 @@ O código-fonte da picolibc leva um patch (`docker/base/picolibc/patches/riscv-r
 
 ### 2.1. O que roda em hardware e o que roda em software
 
-Cada linha é uma combinação de base, multiplicação e ponto flutuante, construída em oito versões (seção 2.2), e cada versão é uma biblioteca instalada no sysroot. Uma operação marcada como software é uma chamada a uma rotina da `libgcc` (por exemplo `__mulsi3`, `__divsi3`, `__addsf3` e `__adddf3`), então um núcleo sem a extensão ainda executa o programa, só que mais devagar.
+Cada linha é uma combinação de base, multiplicação e ponto flutuante, construída em oito versões (seção 2.2), e cada versão é uma variante do compilador. A biblioteca pronta existe só para as variantes do conjunto pré-compilado (seção 2.5). Uma operação marcada como software é uma chamada a uma rotina da `libgcc` (por exemplo `__mulsi3`, `__divsi3`, `__addsf3` e `__adddf3`), então um núcleo sem a extensão ainda executa o programa, só que mais devagar.
 
 | `-march` | `-mabi` | Registradores inteiros | Multiplicação | Divisão | Precisão simples (`float`) | Precisão dupla (`double`) |
 | :--- | :--- | :---: | :--- | :--- | :--- | :--- |
@@ -119,7 +121,7 @@ A extensão acrescentada para o `m` não é a variante `_zmmul` da seção 2.1. 
 
 ### 2.5. Conjuntos pré-compilados
 
-O argumento `LIBS_SET` escolhe quais variantes da seção 2.1 a imagem constrói. As demais saem sob demanda do [`libs-build`](libs-build.md), com resultado idêntico ao pré-compilado. O `scripts/libs-set.sh` seleciona as variantes entre as que o GCC lista, então um `MULTILIB` reduzido na `base-gcc` também reduz o conjunto.
+O argumento `LIBS_SET` escolhe quais variantes da seção 2.1 a imagem constrói. As demais saem sob demanda do [`libs-build`](libs-build.md), com o mesmo código e os mesmos dados do pré-compilado. O `scripts/libs-set.sh` seleciona as variantes entre as que o GCC lista, então um `MULTILIB` reduzido na `base-gcc` também reduz o conjunto.
 
 | `LIBS_SET` | Variantes por largura | O que tem |
 | :--- | ---: | :--- |
@@ -130,13 +132,13 @@ O argumento `LIBS_SET` escolhe quais variantes da seção 2.1 a imagem constrói
 | `small` | 48 | sem A e sem B (seção 2.2), com as bases I e E |
 | `tiny` | 18 | `small` só com a base I e só com o ABI natural de cada float (`ilp32` sem float, `ilp32f` com F, `ilp32d` com F e D, e os `lp64*` na largura 64) |
 
-O padrão é `default`. Cada variante de RV32 ocupa cerca de 24 MB e cada uma de RV64 cerca de 34 MB, e a árvore reduzida do GCC e o fonte da picolibc somam 188 MB.
+O padrão é `default`. Cada variante de RV32 ocupa cerca de 80 MB e cada uma de RV64 cerca de 120 MB, com a informação de depuração, e a pasta `libs-src` ocupa cerca de 205 MB.
 
 O conjunto `act4` é o mínimo de cada teste do ACT4 (o `# MARCH:` do cabeçalho de cada teste `.S` de `rv32i` e `rv32e`, só com as extensões que o processador implementa) mais o perfil completo de integração, e os dois perfis completos são as variantes `rv32imc_zmmul_zca_zba_zbb_zbs/ilp32` e `rv32emc_zmmul_zca_zba_zbb_zbs/ilp32e`. Zba, Zbb e Zbs isolados caem na raiz, porque o GCC só tem a variante B conjunta. As variantes ficam em `scripts/libs-set-act4.txt`, uma por linha, e `scripts/libs-set-act4-gen.sh <pasta tests do ACT4> [<march>...]` as regenera a partir dos cabeçalhos e de `-march` extras, quando o ACT4 ou os perfis mudarem. Como os testes do ACT4 são em assembly, a biblioteca pré-compilada serve aos programas em C e C++ dos mesmos perfis. A imagem de 64 bits tem o conjunto vazio, e as bibliotecas de RV64 saem do [`libs-build`](libs-build.md).
 
 ## 3. Como o GCC escolhe a variante
 
-O compilador recebe `-march` e `-mabi`, ou usa o padrão do build (`rv32i` com `ilp32`) quando faltam. Ele então toma a variante por estas regras, e o `--specs=picolibc.specs` acha o `libc.a` no diretório dessa mesma variante.
+O compilador recebe `-march` e `-mabi`, ou usa o padrão do build (`rv32i` com `ilp32`) quando faltam. Ele então toma a variante por estas regras, e o `--specs=picolibc.specs` procura o `libc.a` no diretório dessa mesma variante. Se a imagem não traz a biblioteca dela, o compilador cai na da raiz (seção 8), e a biblioteca certa é a gerada pelo [`libs-build`](libs-build.md).
 
 1. O ABI tem de ser o da variante. Não há conversão entre ABIs.
 2. O `-march` da variante tem de ser subconjunto do `-march` pedido. Uma biblioteca feita para menos extensões roda num núcleo com mais extensões, e o contrário não vale.
@@ -156,7 +158,7 @@ As extensões que não têm variante própria, como Zicsr, Zifencei, Zicntr, Zih
 | `-march=rv32imafdc -mabi=ilp32d` | `rv32imafdc/ilp32d` | correspondência exata |
 | `-march=rv32imfd -mabi=ilp32f` | `rv32imfd/ilp32f` | a biblioteca usa o D em hardware e passa só `float` em registradores |
 | `-march=rv32ec -mabi=ilp32e` | `rv32ec/ilp32e` | a base E com C |
-| `-march=rv32imf -mabi=ilp32e` | `rv32i/ilp32` | nenhuma variante tem `ilp32e` com a base I, o compilador aceita e toma o diretório padrão |
+| `-march=rv32imf -mabi=ilp32e` | `rv32i/ilp32` | nenhuma variante tem `ilp32e` com a base I, o compilador aceita e toma o diretório padrão, e a ligação falha |
 | `-march=rv32im -mabi=ilp32f` | nenhuma, o compilador dá erro | o `ilp32f` exige F |
 | `-march=rv32efd -mabi=ilp32e` | nenhuma, o compilador dá erro | o `ilp32e` não suporta D |
 | `-march=rv64imafdc -mabi=lp64d` | `rv64imafdc/lp64d` | correspondência exata |
@@ -256,7 +258,7 @@ O que a imagem não entrega, medido com o GCC 16.1.0, e a consequência de cada 
 | ---: | :--- | :--- |
 | 1 | A `libatomic` está fora do escopo. O GCC a marca como não suportada para `riscv32-unknown-elf` (`libatomic/configure.tgt` trata `*-*-elf*` como `UNSUPPORTED`) | Um `std::atomic` de 4 bytes sai inline nas variantes com A. Os de 8 bytes, e todos os atômicos nas variantes sem A, viram chamadas a `__atomic_*` que ninguém define, e a ligação falha |
 | 2 | A extensão Q não é suportada pelo GCC (`extension 'q' is unsupported`, e os ABIs `ilp32q` e `lp64q` são recusados) | Programas em C e C++ com Q não compilam. O montador (`as`) aceita `-march=...q` e monta instruções como `fadd.q` |
-| 3 | Um `-march` e um `-mabi` sem variante exata caem na raiz `.`, que é a variante `rv32i/ilp32`, sem erro (por exemplo `-march=rv32imf -mabi=ilp32e`, ou um `-march=rv64*` de uma variante que a imagem não tem) | O programa liga com bibliotecas de outra largura ou de outra base, sem aviso. O Tools recusa `core.type: 64` e confere o multilib escolhido |
+| 3 | Um `-march` e um `-mabi` sem variante exata, ou de uma variante sem biblioteca pronta, tomam as bibliotecas da raiz `.`, que é a variante `rv32i/ilp32`, sem erro na escolha | Um programa C de RV32 com `ilp32` liga com elas sem aviso; com outro ABI ou em RV64 a ligação falha, e o C++ de uma variante sem biblioteca não compila. O [`libs-build`](libs-build.md), que o `riscv-tools` chama no `compile`, gera a variante certa |
 | 4 | O `picolibc.specs` não liga `crtbegin.o` nem `crtend.o`, e o `picolibc.ld` não serve para C++ (o link falha com `discarded section .eh_frame`) | Para C++ use `--specs=picolibcpp.specs` e o linker script `picolibcpp.ld`, que ligam os dois e tratam o `.eh_frame` |
 | 5 | A `libstdc++` pede ao runtime `getentropy`, `read`, `open` e `close` | Um programa com `new` ou exceções falha na ligação sem eles. O Tools gera stubs que devolvem `ENOSYS` quando `toolchain.cxx` está ligado |
 

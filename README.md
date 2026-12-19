@@ -16,6 +16,8 @@ A infraestrutura do projeto Insper RISC-V: as imagens Docker com as ferramentas 
 | `dev_tools` | A anterior mais o GTKWave, para o Dev Container |
 | `ci-flutter` | Flutter para o CI do PlatformApp, separada das outras |
 
+A `ci-elf`, a `ci-act4` e a `dev_tools` trazem pré-compiladas, por padrão, só as bibliotecas C, C++ e Rust de `rv32i/ilp32`. As das outras variantes são geradas na primeira vez que o projeto as pede, com o comando `riscv-tools build-libs`, e reaproveitadas do cache em `build/libs`. Gerar as de C e C++ leva cerca de 2 minutos.
+
 ### 1.2. Imagens de base
 
 | Imagens | Para que servem |
@@ -60,6 +62,7 @@ uv run --frozen pytest tests
 | Quero | Leia |
 | :--- | :--- |
 | Usar as ferramentas sem instalar nada | [Imagens Docker](docs/pt-br/docker/README.md) |
+| Gerar as bibliotecas C e C++ de outra variante | [libs-build](docs/pt-br/docker/libs-build.md) |
 | Instalar as ferramentas na minha máquina | [Instalação manual](docs/pt-br/manual/README.md) |
 | Transformar uma workstation em runner | [Runners self-hosted](docs/pt-br/RUNNER_SETUP.md) |
 | Contribuir com este repositório | [Guia de contribuição](CONTRIBUTING.md) |

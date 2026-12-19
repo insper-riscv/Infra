@@ -1,6 +1,12 @@
 # libs-build
 
-`libs-build` é o comando da [`ci-elf`](ci-elf.md) que gera, para uma variante de `-march` e `-mabi`, as bibliotecas C e C++ que a imagem não traz pré-compiladas. A saída é idêntica byte a byte à biblioteca pré-compilada da mesma variante. A visão geral das imagens está em [README.md](README.md).
+`libs-build` é o comando da [`ci-elf`](ci-elf.md) que gera, para uma variante de `-march` e `-mabi`, as bibliotecas C e C++ que a imagem não traz pré-compiladas. A imagem traz prontas só as da variante `rv32i/ilp32`, então toda outra é gerada na hora, em cerca de 2 minutos. O código e os dados da saída são iguais aos da biblioteca pré-compilada da mesma variante. A visão geral das imagens está em [README.md](README.md).
+
+O `libs-build` não tem cache, então cada chamada direta gera tudo de novo. Quem guarda o resultado é o `riscv-tools`, nos comandos `compile` e `build-libs`, que chamam o `libs-build` só quando falta a variante e a guardam na pasta `build/libs` do projeto, numa chave formada por `march`, `mabi`, largura e commits da picolibc e do GCC.
+
+```bash
+riscv-tools build-libs --march rv32imc --mabi ilp32
+```
 
 ## 1. Interface
 
@@ -77,11 +83,11 @@ A saída em `--out` tem a `libgcc.a` e os `crt*.o` do GCC da variante, `libc.a`,
 }
 ```
 
-Os commits saem de `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` e `.tag`. A chave de cache do Tools é `march`, `mabi`, `width`, `picolibc_commit` e `gcc_commit`.
+Os commits saem de `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` e `.tag`.
 
-### 3.2. Por que a saída é idêntica à pré-compilada
+### 3.2. Reprodutibilidade
 
-A informação de depuração da picolibc e algumas strings da `libstdc++` guardam caminhos, então dois builds só dão o mesmo MD5 se os caminhos forem os mesmos. O comando os iguala aos da construção pré-compilada.
+A informação de depuração da picolibc e algumas strings da `libstdc++` guardam caminhos. O comando os iguala aos da construção pré-compilada, e o código e os dados das duas saídas têm o mesmo MD5. As seções de depuração diferem e ficam fora dessa comparação.
 
 | Biblioteca | Caminho na pré-compilada | O que o comando faz |
 | :--- | :--- | :--- |
@@ -121,7 +127,7 @@ RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_DEBUG=2 RUSTFLAGS="-Ctarget-feature=+m,+
 | Depuração | `CARGO_PROFILE_RELEASE_DEBUG=2`, que vale também para o `core` e o `alloc` |
 | Sem rede | as dependências do `std` ficam no cache do `CARGO_HOME` da imagem |
 
-Com `LIBS_SET=none`, a imagem não traz os alvos pré-compilados do RV32, e todo build do Rust usa o `-Zbuild-std`.
+A imagem traz pré-compilado, no conjunto `default`, só o alvo `riscv32i-unknown-none-elf`, e nenhum com `LIBS_SET=none`. O `riscv-tools build-libs --rust` guarda o `core` e o `alloc` de cada alvo e conjunto de extensões em `build/libs` no projeto.
 
 ## 6. Testes
 
@@ -141,13 +147,13 @@ docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organização>/ci-elf:latest \
   bash tests/libs-build-md5.sh
 ```
 
-Cada variante leva cerca de 2 minutos com 28 núcleos (medido). Com `LIBS_BUILD=scripts/libs-build.sh` o teste usa a cópia do repositório no lugar do comando da imagem.
+Cada variante leva cerca de 2 minutos; com 22 núcleos, 123 s em RV32 e 124 s em RV64 (medido). A saída ocupa cerca de 80 MB em RV32 e 120 MB em RV64. Com `LIBS_BUILD=scripts/libs-build.sh` o teste usa a cópia do repositório no lugar do comando da imagem.
 
 ## 7. Limitações
 
 | # | Limitação | Consequência |
 | ---: | :--- | :--- |
-| 1 | O GCC só usa a biblioteca e os cabeçalhos gerados com as opções da seção 3 | Sem elas, o GCC procura a variante pré-compilada mais próxima, e uma variante que a imagem não traz não compila C++ nem liga C |
+| 1 | O GCC só usa a biblioteca e os cabeçalhos gerados com as opções da seção 3 | Sem elas, numa variante que a imagem não traz, o C++ não compila (falta o `c++config.h`). Um programa C de RV32 com ABI `ilp32` liga, sem aviso, com as bibliotecas `rv32i/ilp32`; com ABI de ponto flutuante ou em RV64, a ligação falha |
 | 2 | O `picolibc.specs` não é gerado, porque o build sem multilib não o produz | O `--specs=picolibc.specs` é o da imagem |
 
 ---

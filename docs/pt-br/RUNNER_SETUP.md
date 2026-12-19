@@ -189,7 +189,7 @@ O `HOME=/opt/runners` é passado explicitamente para que o registro não dependa
 | Runner | Labels | Quantos por máquina |
 | :--- | :--- | :--- |
 | `compute` | `self-hosted,<host>,formal,build,cert,quartus` | 1 |
-| `sim` | `self-hosted,<host>,sim,quartus` | 2 |
+| `sim` | `self-hosted,<host>,sim,quartus` (e `cert`, seção 9) | 2 |
 | Placa | `self-hosted,<host>,<placa>,quartus` | 1 por placa |
 
 O label `quartus` vai em todo runner de uma máquina que tem o Quartus instalado, e fica de fora nas máquinas sem ele. Um runner já registrado ganha ou perde um label pela API:
@@ -298,6 +298,8 @@ O runner `compute` carrega os três labels `formal`, `build` e `cert`. Como um r
 
 Uma máquina roda dois jobs de computação ao mesmo tempo com um segundo runner `compute`, de nome `<host>-compute-2`, registrado como na seção 5.
 
+Um runner `sim` de uma máquina com memória de sobra também pode levar o label `cert`, para rodar mais jobs da certificação ao mesmo tempo. Sem a garantia de um job por máquina, o número de runners `sim` com esse label é limitado pela memória que cada job usa.
+
 ## 10. Workflows
 
 O `runs-on` escolhe a classe pelo label.
@@ -316,10 +318,10 @@ board:
   runs-on: [self-hosted, DE2-115]
 
 specific-machine:
-  runs-on: [self-hosted, DE2-115, D-20003264-LINUX]
+  runs-on: [self-hosted, DE2-115, D-20003263-LINUX]
 ```
 
-Na Infra, as imagens são construídas em runners hospedados (`ubuntu-26.04` e `ubuntu-26.04-arm`), exceto as da picolibc, que usam `[self-hosted, build]`, ou `ubuntu-26.04` com a variável `RUNNERS_BUILD` igual a `hosted`. Com duas placas do mesmo tipo em máquinas diferentes, como a `DE2-115`, o label da máquina fixa o job numa delas. Um workflow que muda `runs-on` altera `.github/`.
+Na Infra, as imagens são construídas em runners hospedados (`ubuntu-26.04` e `ubuntu-26.04-arm`), exceto as da picolibc, que usam `[self-hosted, build]`, ou `ubuntu-26.04` com a variável `RUNNERS_BUILD` igual a `hosted`. Com duas placas do mesmo tipo em máquinas diferentes, como a `DE2-115`, o label da máquina fixa o job numa delas. Os jobs `formal`, `sim` e `cert` dos repositórios de hardware vão para o runner hospedado quando a variável `RUNNERS_FORMAL`, `RUNNERS_SIM` ou `RUNNERS_CERT` é `hosted`, e sempre num pull request de fork. Os jobs de placa que o repositório Tests dispara usam `[self-hosted, quartus, <placa>]`. Um workflow que muda `runs-on` altera `.github/`.
 
 ## 11. Segurança
 
@@ -329,13 +331,12 @@ Na Infra, as imagens são construídas em runners hospedados (`ubuntu-26.04` e `
 - O `_work` de um runner persistente não é limpo entre jobs. O workflow que usa o runner deve limpar o que cria.
 - O grupo `docker` do usuário `runner` equivale a root na máquina (seção 3), e por isso só repositórios de confiança entram no grupo.
 
-### 11.1. Secret para confirmar execuções manuais (opcional)
+### 11.1. Secret para confirmar execuções manuais
 
-Configurado por repositório no GitHub, é um segundo portão para execuções iniciadas à mão com `workflow_dispatch`, útil se mais gente ganhar acesso de escrita ao repo sem dever disparar o hardware físico.
+Os workflows do repositório Tests que rodam num runner self-hosted e são iniciados à mão (`workflow_dispatch`) exigem um segundo portão além do acesso de escrita: a entrada `confirm` tem de ser igual ao secret `FPGA_RUN_SECRET` do repositório. Sem o secret configurado, a execução manual falha.
 
 - Repo → **Settings → Secrets and variables → Actions → New repository secret**.
 - Nome `FPGA_RUN_SECRET`, com qualquer frase como valor (por exemplo `openssl rand -hex 32`).
-- O workflow compara uma entrada `confirm` com esse secret antes de qualquer passo que toque na placa.
 
 ## 12. Atualizar, remover e mover
 
@@ -364,7 +365,7 @@ Na máquina nova:
 4. Ligue o serviço pela seção 6, com o drop-in do `jtagd`.
 5. Rode o checklist da seção 13 para essa placa.
 
-Um `runs-on` que lista o label da máquina, como `[self-hosted, DE2-115, D-20003264-LINUX]`, deixa de achar runner depois da mudança. Os que listam só a placa, como `[self-hosted, DE0-Nano]`, continuam certos.
+Um `runs-on` que lista o label da máquina, como `[self-hosted, DE2-115, D-20003263-LINUX]`, deixa de achar runner depois da mudança. Os que listam só a placa, como `[self-hosted, DE0-Nano]`, continuam certos.
 
 ## 13. Checklist final
 
@@ -379,7 +380,7 @@ Um `runs-on` que lista o label da máquina, como `[self-hosted, DE2-115, D-20003
 - [ ] Um job de teste por label roda e imprime o nome do runner
 - [ ] O Docker funciona como `runner`: `sudo -u runner docker run --rm ghcr.io/insper-riscv/ci-elf:latest riscv32-unknown-elf-gcc --version`
 - [ ] O Quartus roda no contêiner, com as opções da seção 8: `quartus_pgm --version` imprime a versão
-- [ ] O secret de confirmação manual está configurado, se aplicável
+- [ ] O secret `FPGA_RUN_SECRET` está configurado no repositório Tests
 
 ---
 
