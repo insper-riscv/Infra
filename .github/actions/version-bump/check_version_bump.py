@@ -14,7 +14,7 @@ O repositorio e lido com a biblioteca ``dulwich``, sem chamar o ``git``.
 """
 
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["dulwich"]
 # ///
 
@@ -33,7 +33,7 @@ from dulwich.objectspec import parse_commit
 from dulwich.repo import Repo
 
 GITLINK = 0o160000
-VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)")
+VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,18 @@ class Snapshot:
     tree: Tree
 
     def show(self, path: str) -> str | None:
-        """Conteudo de um arquivo no commit, ou None se nao existir."""
+        """Conteudo de um arquivo no commit, ou None se nao existir.
+
+        Parameters
+        ----------
+        path : str
+            Caminho relativo à raiz.
+
+        Returns
+        -------
+        str or None
+            O texto do arquivo.
+        """
         try:
             _, sha = self.tree.lookup_path(
                 self.repo.object_store.__getitem__, path.encode()
@@ -56,7 +67,22 @@ class Snapshot:
 
 
 def parent_of(repo: Repo, commit: Commit, index: int) -> Commit:
-    """Pai de um commit pelo numero de ordem (0 e o primeiro)."""
+    """Pai de um commit pelo numero de ordem (0 e o primeiro).
+
+    Parameters
+    ----------
+    repo : Repo
+        O repositório.
+    commit : Commit
+        O commit.
+    index : int
+        Número do pai.
+
+    Returns
+    -------
+    Commit
+        O pai.
+    """
     parent = repo.object_store[commit.parents[index]]
     if not isinstance(parent, Commit):
         raise KeyError(commit.parents[index])
@@ -64,7 +90,20 @@ def parent_of(repo: Repo, commit: Commit, index: int) -> Commit:
 
 
 def commit_of(repo: Repo, ref: str) -> Commit:
-    """Commit de uma revisao, com os sufixos ``~N`` e ``^N`` do git."""
+    """Commit de uma revisao, com os sufixos ``~N`` e ``^N`` do git.
+
+    Parameters
+    ----------
+    repo : Repo
+        O repositório.
+    ref : str
+        A revisão.
+
+    Returns
+    -------
+    Commit
+        O commit da revisão.
+    """
     cut = re.search(r"[~^]", ref)
     commit = parse_commit(repo, ref if cut is None else ref[: cut.start()])
     steps = "" if cut is None else ref[cut.start() :]
@@ -79,7 +118,18 @@ def commit_of(repo: Repo, ref: str) -> Commit:
 
 
 def snapshot(ref: str) -> Snapshot | None:
-    """Arvore do commit de uma revisao, ou None se nao existir."""
+    """Arvore do commit de uma revisao, ou None se nao existir.
+
+    Parameters
+    ----------
+    ref : str
+        A revisão.
+
+    Returns
+    -------
+    Snapshot or None
+        A árvore do commit.
+    """
     try:
         repo = Repo.discover(".")
         tree = repo.object_store[commit_of(repo, ref).tree]
@@ -89,7 +139,18 @@ def snapshot(ref: str) -> Snapshot | None:
 
 
 def glob_regex(pattern: str) -> re.Pattern[str]:
-    """Traduz um glob com ``**`` (qualquer profundidade) e ``*``."""
+    """Traduz um glob com ``**`` (qualquer profundidade) e ``*``.
+
+    Parameters
+    ----------
+    pattern : str
+        O glob.
+
+    Returns
+    -------
+    re.Pattern[str]
+        A expressão equivalente.
+    """
     out, i = "", 0
     while i < len(pattern):
         if pattern.startswith("**/", i):
@@ -108,7 +169,20 @@ def glob_regex(pattern: str) -> re.Pattern[str]:
 
 
 def changed(base: Snapshot, head: Snapshot) -> list[tuple[str, bool]]:
-    """Caminhos que o HEAD muda na base, e se sao ponteiros."""
+    """Caminhos que o HEAD muda na base, e se sao ponteiros.
+
+    Parameters
+    ----------
+    base : Snapshot
+        A ponta da base.
+    head : Snapshot
+        O HEAD.
+
+    Returns
+    -------
+    list[tuple[str, bool]]
+        Caminho e se é só ponteiro.
+    """
     pointers: dict[bytes, bool] = {}
     for change in tree_changes(
         base.repo.object_store, base.tree.id, head.tree.id
@@ -116,21 +190,44 @@ def changed(base: Snapshot, head: Snapshot) -> list[tuple[str, bool]]:
         for entry in (change.old, change.new):
             if entry is not None:
                 is_pointer = entry.mode == GITLINK
-                pointers[entry.path] = pointers.get(entry.path, False) or (
-                    is_pointer
+                # ponteiro so quando toda entrada do caminho e gitlink
+                pointers[entry.path] = (
+                    pointers.get(entry.path, True) and is_pointer
                 )
     return [(path.decode(), pointers[path]) for path in sorted(pointers)]
 
 
 def version_of(text: str) -> tuple[str, str]:
-    """Nome e versao do projeto em um pyproject.toml."""
+    """Nome e versao do projeto em um pyproject.toml.
+
+    Parameters
+    ----------
+    text : str
+        Conteúdo do pyproject.toml.
+
+    Returns
+    -------
+    tuple[str, str]
+        Nome e versão.
+    """
     project = tomllib.loads(text)["project"]
     return str(project["name"]), str(project["version"])
 
 
 def triple(version: str) -> tuple[int, int, int]:
-    """Os tres numeros da versao x.y.z."""
-    found = VERSION.match(version)
+    """Os tres numeros da versao x.y.z.
+
+    Parameters
+    ----------
+    version : str
+        A versão.
+
+    Returns
+    -------
+    tuple[int, int, int]
+        Os três números.
+    """
+    found = VERSION.fullmatch(version)
     if not found:
         sys.exit(f"::error::The version '{version}' is not x.y.z.")
     major, minor, patch = found.groups()
@@ -138,7 +235,20 @@ def triple(version: str) -> tuple[int, int, int]:
 
 
 def lock_version(lock: str, name: str) -> str | None:
-    """Versao do proprio projeto dentro do uv.lock."""
+    """Versao do proprio projeto dentro do uv.lock.
+
+    Parameters
+    ----------
+    lock : str
+        Conteúdo do uv.lock.
+    name : str
+        Nome do projeto.
+
+    Returns
+    -------
+    str or None
+        A versão no lock.
+    """
     norm = re.sub(r"[-_.]+", "-", name).lower()
     packages: list[dict[str, object]] = tomllib.loads(lock).get("package", [])
     for package in packages:
@@ -152,7 +262,22 @@ def lock_version(lock: str, name: str) -> str | None:
 def required_paths(
     base: Snapshot, head: Snapshot, exempt_globs: str
 ) -> list[str]:
-    """Caminhos alterados que nao sao ponteiro nem glob isento."""
+    """Caminhos alterados que nao sao ponteiro nem glob isento.
+
+    Parameters
+    ----------
+    base : Snapshot
+        A ponta da base.
+    head : Snapshot
+        O HEAD.
+    exempt_globs : str
+        Um glob por linha.
+
+    Returns
+    -------
+    list[str]
+        Os caminhos que pedem bump.
+    """
     exempt = [
         glob_regex(p.strip()) for p in exempt_globs.splitlines() if p.strip()
     ]
@@ -164,7 +289,22 @@ def required_paths(
 
 
 def bump_errors(base_ref: str, base_toml: str, head: Snapshot) -> list[str]:
-    """Erros de versao do HEAD em relacao a base; vazio quando subiu."""
+    """Erros de versao do HEAD em relacao a base; vazio quando subiu.
+
+    Parameters
+    ----------
+    base_ref : str
+        Nome da base.
+    base_toml : str
+        pyproject.toml da base.
+    head : Snapshot
+        O HEAD.
+
+    Returns
+    -------
+    list[str]
+        As mensagens de erro.
+    """
     head_toml = head.show("pyproject.toml")
     if head_toml is None:
         sys.exit("::error::pyproject.toml was removed.")
@@ -188,7 +328,13 @@ def bump_errors(base_ref: str, base_toml: str, head: Snapshot) -> list[str]:
 
 
 def main() -> int:
-    """Aplica a regra e devolve o codigo de saida."""
+    """Aplica a regra e devolve o codigo de saida.
+
+    Returns
+    -------
+    int
+        O código de saída.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--exempt", default="")
