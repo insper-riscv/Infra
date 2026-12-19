@@ -1,7 +1,7 @@
 """Teste do ``stamp.json`` de ``scripts/libs-build-stamp.sh``."""
 
+import asyncio
 import json
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +18,27 @@ write_stamp
 """
 
 
+async def _bash(script: str, *args: str) -> int:
+    """Roda um trecho de bash e devolve o status.
+
+    Parameters
+    ----------
+    script : str
+        O trecho.
+    *args : str
+        Os argumentos dele.
+
+    Returns
+    -------
+    int
+        O status de saída.
+    """
+    proc = await asyncio.create_subprocess_exec(
+        "/bin/bash", "-c", script, "bash", *args
+    )
+    return await proc.wait()
+
+
 class StampTest(unittest.TestCase):
     """O JSON continua válido com caminhos que pedem escape."""
 
@@ -32,11 +53,8 @@ class StampTest(unittest.TestCase):
             gcc = prefix / "gcc-gcc"
             gcc.write_text("#!/bin/bash\necho 16.1.0\n")
             gcc.chmod(0o755)
-            subprocess.run(
-                ["bash", "-c", SCRIPT, "bash", str(STAMP), str(prefix)],
-                check=True,
-                capture_output=True,
-            )
+            status = asyncio.run(_bash(SCRIPT, str(STAMP), str(prefix)))
+            self.assertEqual(status, 0)
             stamp = json.loads((prefix / "stamp.json").read_text())
         self.assertEqual(
             stamp["sources"]["/src/gcc"], f"{prefix}/libs-src/gcc"
