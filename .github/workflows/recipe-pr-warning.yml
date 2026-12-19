@@ -88,7 +88,7 @@ jobs:
           $marker
           **This pull request changes the recipe of an image, and merging it rebuilds nothing.**
 
-          Images are built when a version changes (a new release, a new commit of a green upstream CI), not when a Dockerfile or a workflow changes. After the merge, run these workflows by hand (Actions, *Run workflow*) with the confirmation value and \`force\` on, to publish the image with the new recipe:
+          Images are built when a version changes (a new release, a new commit of a green upstream CI), not when a Dockerfile or a workflow changes. After the merge, run these workflows by hand (Actions, *Run workflow*) with \`force\` on, to publish the image with the new recipe:
 
           | Workflow | Changed file |
           | :--- | :--- |
