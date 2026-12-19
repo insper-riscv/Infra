@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Gera o "suporte" da libgcc: os cabeçalhos e o libgcc.mvars que o make do GCC
 # cria antes de construir a libgcc, para scripts/libs-build.sh construir a
 # libgcc de uma variante sem construir o compilador. Roda no build da imagem,
@@ -28,17 +28,19 @@ copy_support() {
   local build="$1" dest="$2"
   mkdir -p "$dest"
   find "$build" -maxdepth 1 -type f \
-    \( -name '*.h' -o -name '*.mvars' -o -name '*.def' \) -exec cp {} "$dest/" \;
+    \( -name '*.h' -o -name '*.mvars' -o -name '*.def' \) \
+    -exec cp {} "$dest/" \;
   cp -RL "$build/include" "$dest/include"
   [[ -s "$dest/libgcc.mvars" && -s "$dest/tm.h" ]]
 }
 
 main() {
-  [[ "$#" -ge 2 && "$#" -le 3 && ! -e "$2" ]] || {
+  { (($# >= 2 && $# <= 3)) && [[ ! -e "$2" ]]; } || {
     echo "usage: $0 <gcc-source> <new-dest> [<jobs>]" >&2
     exit 2
   }
-  local source="$1" dest="$2" jobs="${3:-$(nproc)}"
+  local source dest jobs="${3:-$(nproc)}"
+  source="$(realpath -m "$1")" dest="$(realpath -m "$2")"
   work="$(mktemp -d /tmp/gcc-support.XXXXXX)"
   trap 'rm -rf "$work"' EXIT
   write_wrappers

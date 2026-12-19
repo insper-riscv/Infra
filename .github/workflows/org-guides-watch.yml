@@ -5,8 +5,7 @@ name: Org guides watch
 # minutes it compares the tip of that main (a public repository, read without a token) with the
 # org-guides.commit label of ci-vhdl:latest and of ci-flutter:latest and, when one differs, dispatches CI
 # images (from the VHDL level, which is where the guides are copied) or Flutter image with the GITHUB_TOKEN
-# of this repository. Both accept that dispatch without the confirmation secret (see their step "Authorize
-# manual run"). It does nothing for a workflow that is queued or running, nor for three hours after a failed
+# of this repository. It does nothing for a workflow that is queued or running, nor for three hours after a failed
 # run of it (the nightly run tries again), so a change that does not build is not retried forever.
 on:
   schedule:
@@ -95,5 +94,5 @@ jobs:
             gh workflow run "$workflow" --ref main "$@"
             echo "::notice::Dispatched $workflow for guides ${COMMIT:0:7}."
           }
-          if [ "$VHDL" = "true" ]; then dispatch ci-images.yml -f confirm=org-guides-watch -f from_level=vhdl; fi
-          if [ "$FLUTTER" = "true" ]; then dispatch flutter-image.yml -f confirm=org-guides-watch; fi
+          if [ "$VHDL" = "true" ]; then dispatch ci-images.yml -f from_level=vhdl; fi
+          if [ "$FLUTTER" = "true" ]; then dispatch flutter-image.yml; fi

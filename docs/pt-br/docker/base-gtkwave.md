@@ -29,7 +29,6 @@ O workflow segue a branch `lts` (`BRANCH`) e constrói só se o commit da ponta 
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit a construir; vazio, a ponta da branch `lts` |
 | `force` | reconstrói e republica mesmo que a imagem desse commit já exista |
 

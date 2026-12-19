@@ -15,7 +15,7 @@
 | `rust-gdb` e `rust-lldb` | os scripts que vêm com o `rustc`, com os pretty-printers do Rust em `lib/rustlib/etc` do toolchain; o `rust-gdb` roda o GDB nomeado por `RUST_GDB` e o `rust-lldb`, o `lldb` do `PATH` | `/opt/rust/cargo/bin` |
 | `/opt/rust/.tag` | quatro linhas, uma para a versão do `rustc`, uma para a do `cargo-audit`, uma para a do `cargo-deny` e uma para a do `cargo-binutils` | `/opt/rust` |
 
-O `RUSTUP_HOME` é legível por qualquer usuário e o `CARGO_HOME` é gravável por qualquer usuário, para o `cargo` guardar nele o índice e as dependências que baixa. A imagem não tem sistema de arquivos além de `/opt/rust`, então quem a copia define `RUSTUP_HOME=/opt/rust/rustup`, `CARGO_HOME=/opt/rust/cargo` e põe `/opt/rust/cargo/bin` no `PATH`.
+O `RUSTUP_HOME` é legível por qualquer usuário O `CARGO_HOME` também é gravável, para o `cargo` guardar nele o índice e as dependências que baixa, menos o `bin`, que só o `root` altera. A imagem não tem sistema de arquivos além de `/opt/rust`, então quem a copia define `RUSTUP_HOME=/opt/rust/rustup`, `CARGO_HOME=/opt/rust/cargo` e põe `/opt/rust/cargo/bin` no `PATH`.
 
 ### 1.1. Depuração
 
@@ -56,7 +56,6 @@ O run agendado resolve a release estável mais recente do Rust (o `channel-rust-
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `rust` | a versão do Rust (`X.Y.Z`); vazio, a estável mais recente |
 | `cargo_audit`, `cargo_deny` e `cargo_binutils` | a versão de cada ferramenta (`X.Y.Z`); vazio, a release mais recente |
 | `force` | reconstrói e republica mesmo que a imagem dessas versões já exista |

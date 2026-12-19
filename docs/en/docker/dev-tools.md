@@ -1,6 +1,6 @@
 # dev_tools
 
-`ghcr.io/<organization>/dev_tools` is the development environment for a Dev Container, and the last level of the images. It is [`ci-act4`](ci-act4.md) (and so the VHDL, assembly and ELF levels) plus what one needs to work inside it, and the user `dev`. The overview of the images is in [README.md](README.md). It is built from `docker/dev-tools/Dockerfile` by the `CI images` workflow and published for `linux/amd64` and `linux/arm64`.
+`ghcr.io/<organization>/dev_tools` is the development environment for a Dev Container, and the last level of the images. It is [`ci-act4`](ci-act4.md) (and so the VHDL and ELF levels) plus what one needs to work inside it, and the user `dev`. The overview of the images is in [README.md](README.md). It is built from `docker/dev-tools/Dockerfile` by the `CI images` workflow and published for `linux/amd64` and `linux/arm64`.
 
 ## 1. What it adds to `ci-act4`
 
@@ -13,7 +13,7 @@
 | Tcl | `tcl` (`tclsh`), with which the tests of `riscv-tools` run the Tcl scripts of Quartus that it generates |
 | Globalization | `libicu78`, which the .NET language servers of editor extensions, such as V4P, depend on |
 
-GHDL, Yosys, the RISC-V GCC with picolibc, GDB with Python and Guile, OpenOCD (the debug server for the board through USB Blaster or FTDI and for the simulated processor through `jtag_vpi` or `remote_bitbang`), Spike, Sail, the ACT4 dependencies, `uv`, Python 3.14, cocotb 2.1.0, the static analysis tools, `shellcheck`, `shfmt`, `hadolint`, `clang` with `libclang`, `clang-format`, `clang-tidy`, Rust with the RV32 bare-metal targets, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` and `cargo-binutils`, and the contribution guides in `/opt/org-guides` come from `ci-act4`, which explains why Python is pinned to 3.14 (cocotb fixes it). The image has no `pip` command on the `PATH`; a Python project installs its other dependencies with `uv sync`, which finds that Python.
+GHDL, Yosys, the RISC-V GCC with picolibc, GDB with Python and Guile, OpenOCD (the debug server for the board through USB Blaster or FTDI and for the simulated processor through `jtag_vpi` or `remote_bitbang`), Spike, Sail, the ACT4 dependencies, `uv`, Python 3.14, cocotb 2.1.0, the static analysis tools, `shellcheck`, `shfmt`, `hadolint`, `clang` with `libclang`, `clang-format`, `clang-tidy`, Rust with the RV32 bare-metal targets, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` and `cargo-binutils`, and the contribution guides in `/opt/org-guides` come from `ci-act4`. [`ci-vhdl`](ci-vhdl.md) explains why Python is pinned to 3.14 (cocotb fixes it). The image has no `pip` command on the `PATH`; a Python project installs its other dependencies with `uv sync`, which finds that Python.
 
 ## 2. Using it
 
@@ -72,7 +72,6 @@ Before publishing, the workflow checks that the image runs as the user `dev` in 
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `from_level` | the level to rebuild from (`vhdl`, `elf`, `act4` or `devtools`): it and the ones above it are rebuilt, the ones below are reused |
 
 ## 5. Building locally

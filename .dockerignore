@@ -18,5 +18,6 @@
 !scripts/gdb-sources.gdb
 !docker/base/glibc/smoke.sh
 !docker/base/glibc/programs.sh
+!docker/base/glibc/smoke-lib.sh
 !scripts/gcc-support.sh
 !scripts/libs-build-libgcc.sh

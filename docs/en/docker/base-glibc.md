@@ -8,7 +8,7 @@
 | :--- | :--- |
 | Binutils and GCC | `riscv64-unknown-linux-gnu-*` (`gcc`, `g++`, `as`, `ld`, `readelf` and the rest), with C and C++ |
 | glibc | built by the GCC of the same prefix, once for each variant (section 2), installed into the sysroot `/opt/riscv-foundation/riscv-linux/sysroot` |
-| Kernel headers | those of the highest mainline release `vX.Y` of the Linux kernel (today `v7.3`), not the `linux-headers` of `riscv-gnu-toolchain`, installed for RISC-V into the sysroot, under `usr/include` (section 2.1) |
+| Kernel headers | those of the highest mainline release `vX.Y` of the Linux kernel, not the `linux-headers` of `riscv-gnu-toolchain`, installed for RISC-V into the sysroot, under `usr/include` (section 2.1) |
 | `libstdc++`, `libsupc++` and `libgcc` | from the same GCC, linked to glibc, static and shared, plus the C++ headers in `riscv64-unknown-linux-gnu/include/c++/<GCC version>` |
 
 The file `/opt/riscv-foundation/riscv-linux/.glibc.tag` has three lines. The first is the `riscv-gnu-toolchain` commit, the second the commit of the kernel tag, and the third has the GCC, glibc and kernel headers versions and the number of variants (`gcc 16.1.0, glibc 2.44, linux-headers 7.3, 4 variants`).
@@ -28,15 +28,15 @@ There is a single multilib compiler, with the triplet `riscv64-unknown-linux-gnu
 
 The set is that of `riscv-gnu-toolchain` itself. The Linux GCC does not accept `--with-multilib-generator` (only the ELF one does), so other variants cannot be chosen without changing the source. The RV32 glibc has only the `ilp32` and `ilp32d` ABIs (the `LIBC_SLIBDIR_RTLDDIR` entries of `sysdeps/unix/sysv/linux/riscv/configure.ac` list only those two), and the RV64 one only `lp64` and `lp64d`. The compiler default is `rv64gc` with `lp64d`.
 
-The glibc version, `2.44`, comes from `version.h` of the `glibc` submodule. The minimum kernel of each width is the `arch_minimum_kernel` of the glibc `configure.ac`, which glibc records in the `ABI-tag` note of `libc.so.6` (5.4.0 on RV32 and 4.15.0 on RV64). The build uses `--enable-kernel=3.0.0`, below those minimums, so the architecture one applies, with newer headers too.
+The glibc version comes from `version.h` of the `glibc` submodule. The minimum kernel of each width is the `arch_minimum_kernel` of the glibc `configure.ac`, which glibc records in the `ABI-tag` note of `libc.so.6` (5.4.0 on RV32 and 4.15.0 on RV64). The build uses `--enable-kernel=3.0.0`, below those minimums, so the architecture one applies, with newer headers too.
 
 ### 2.1. Kernel headers
 
-The release is the highest mainline tag `vX.Y` of Linus Torvalds's repository, without `-rc` and without stable points `X.Y.Z`, never a moving branch. The `Dockerfile` downloads `linux-X.Y.tar.xz` from cdn.kernel.org, checks its sha256 against the `sha256sums.asc` of the same directory and the commit that `git archive` records in the tarball against `KERNEL_COMMIT`, installs it with `make headers_install ARCH=riscv` and hands the result to the `configure` of `riscv-gnu-toolchain` in `--with-linux-headers-src`, which uses it instead of its `linux-headers`. A new kernel release gives another image tag, and the workflow builds it.
+The release is the highest mainline tag `vX.Y` of Linus Torvalds's repository, without `-rc` and without stable points `X.Y.Z`, never a moving branch. The `Dockerfile` downloads `linux-X.Y.tar.xz` from cdn.kernel.org, checks the PGP signature of the `sha256sums.asc` of the same directory (the key has to be `KERNEL_KEY`), its sha256 against it and the commit that `git archive` records in the tarball against `KERNEL_COMMIT`, installs it with `make headers_install ARCH=riscv` and hands the result to the `configure` of `riscv-gnu-toolchain` in `--with-linux-headers-src`, which uses it instead of its `linux-headers`. A new kernel release gives another image tag, and the workflow builds it.
 
 ## 3. Build verification
 
-The `Dockerfile` fails before publishing if the headers of the sysroot are not those of `KERNEL_TAG`, if the compiler does not list the four variants, if the glibc minimum kernel of a variant is not the one of section 2, or if a C program and a C++ program (with `std::vector`, `std::map` and an exception) do not compile and link, static and dynamic, for each one. The script is `docker/base/glibc/smoke.sh`, which writes the programs with `programs.sh` and also checks the class, the machine, the floating-point ABI and the interpreter of each ELF. No program is run, because running them depends on Linux on RV32 and RV64.
+The `Dockerfile` fails before publishing if the headers of the sysroot are not those of `KERNEL_TAG`, if the compiler does not list the four variants, if the glibc minimum kernel of a variant is not the one of section 2, or if a C program and a C++ program (with `std::vector`, `std::map` and an exception) do not compile and link, static and dynamic, for each one. The script is `docker/base/glibc/smoke.sh`, which uses the functions of `smoke-lib.sh`, writes the programs with `programs.sh` and also checks the class, the machine, the floating-point ABI and the interpreter of each ELF. No program is run, because running them depends on Linux on RV32 and RV64.
 
 ## 4. Size and time
 
@@ -62,17 +62,27 @@ A static C++ program with a container and an exception is about 2 MB on RV64.
 | Item | Value |
 | :--- | :--- |
 | Recipe | `docker/base/glibc/Dockerfile` |
+| Workflow | `Glibc image` |
 | Image | `base-glibc` |
 | Tags | `<riscv-gnu-toolchain commit>-<kernel commit>` and `latest` |
 | Labels | `riscv-gnu-toolchain.commit`, `kernel.tag`, `kernel.commit`, `glibc.gcc`, `glibc.version` and `glibc.linux-headers`, besides the `org.opencontainers.image.*` described in [README.md](README.md) |
+| Schedule | every day, 03:20 UTC, and when `GCC image` succeeds on `main` |
 | Platforms | `linux/amd64` and `linux/arm64`, each built on its native runner, because the result includes the compiler, which is a host program |
 
-## 6. Building locally
+## 6. Manual run
+
+| Field | Meaning |
+| :--- | :--- |
+| `commit` | the `riscv-gnu-toolchain` commit; empty, the one of the latest `base-gcc` |
+| `kernel_tag` | the kernel tag `vX.Y`; empty, the highest one |
+| `force` | rebuild and republish even if the image for those commits exists |
+
+## 7. Building locally
 
 ```bash
 docker build -f docker/base/glibc/Dockerfile -t base-glibc \
   --build-arg RISCV_GNU_TOOLCHAIN_COMMIT="$(docker image inspect base-gcc --format '{{index .Config.Labels "riscv-gnu-toolchain.commit"}}')" \
-  --build-arg KERNEL_TAG=v7.3 .
+  --build-arg KERNEL_TAG="$(git ls-remote --tags --refs https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+$' | sort -V | tail -n 1)" .
 ```
 
 | Argument | Default | Meaning |
@@ -84,7 +94,7 @@ docker build -f docker/base/glibc/Dockerfile -t base-glibc \
 | `PREFIX` | `/opt/riscv-foundation/riscv-linux` | the install prefix, which the sysroot records |
 | `GCC_VERSION`, `GLIBC_VERSION` and `LINUX_HEADERS_VERSION` | empty | when given, the build fails if the version it builds differs, and they go into the labels |
 
-## 7. Usage
+## 8. Usage
 
 ```bash
 export PATH=/opt/riscv-foundation/riscv-linux/bin:$PATH

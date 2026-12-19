@@ -15,7 +15,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: recipe-pr-warning-${{ github.event.pull_request.number }}
@@ -25,6 +24,9 @@ jobs:
   warn:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - name: Which images the pull request affects
         env:
@@ -36,6 +38,14 @@ jobs:
           # the workflows (by the name in Actions) that a file of the pull request makes stale
           workflows_of() {
             case "$1" in
+              # the scripts the recipes copy
+              scripts/gcc-multilib.sh) echo "GCC image" ;;
+              scripts/cxx-libs.sh|scripts/gcc-min-tree.sh|scripts/gcc-support.sh) echo "Picolibc image" ;;
+              scripts/cxx-libs-*|scripts/libs-build*|scripts/libs-debug-flags.sh|scripts/libs-set.sh|scripts/libs-set-act4.txt) printf '%s\n' "Picolibc image" "CI images" ;;
+              scripts/gdb-sources.gdb) echo "CI images" ;;
+              .github/scripts/name-of.sh|.github/scripts/release-of.sh) printf '%s\n' "GHDL image" "GCC image" "Spike image" "Yosys image" "Yices image" "Bitwuzla image" "CI images" ;;
+              .github/scripts/latest-lint.sh) printf '%s\n' "Flutter image" "CI images" ;;
+              .github/scripts/sail-version.sh) printf '%s\n' "Sail image" "CI images" ;;
               # before docker/ci/*, which would also match it
               docker/ci/flutter/*|.github/workflows/flutter-image.yml) echo "Flutter image" ;;
               docker/ci/*|docker/dev-tools/*|.github/workflows/ci-images.yml) echo "CI images" ;;
@@ -53,11 +63,11 @@ jobs:
               docker/base/glibc/*|.github/workflows/glibc-image.yml) echo "Glibc image" ;;
               docker/base/sail/*|.github/workflows/sail-image.yml) echo "Sail image" ;;
               # the script that picks the latest green commit of an upstream branch
-              .github/scripts/green-commit.sh|.github/scripts/green-commit-lib.sh|.github/scripts/gcc-version-of.sh) printf '%s\n' "GCC image" "Spike image" "Sail image" "CI images" ;;
+              .github/scripts/green-commit.sh|.github/scripts/green-commit-lib.sh|.github/scripts/green-commit-report.sh|.github/scripts/gcc-version-of.sh) printf '%s\n' "GCC image" "Spike image" "Sail image" "CI images" ;;
               # the reusable workflow every image is built with
-              .github/workflows/build-image.yml)
+              .github/workflows/build-image.yml|.github/actions/host-dns/*)
                 printf '%s\n' "GHDL image" "GCC image" "Picolibc image" "Spike image" "Rust image" "Yosys image" \
-                  "Yices image" "Bitwuzla image" "GTKWave image" "Glibc image" "Sail image" "CI images" ;;
+                  "Yices image" "Bitwuzla image" "GTKWave image" "Glibc image" "Sail image" "Flutter image" "CI images" ;;
             esac
           }
 
@@ -74,7 +84,7 @@ jobs:
 
           # the comment this workflow left on an earlier push, if any
           old=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
-                  --jq ".[] | select(.body | contains(\"$marker\")) | .id" | head -n 1)
+                  --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id" | head -n 1)
 
           if [ -z "$rows" ]; then
             echo "no image recipe in this pull request"
@@ -88,7 +98,7 @@ jobs:
           $marker
           **This pull request changes the recipe of an image, and merging it rebuilds nothing.**
 
-          Images are built when a version changes (a new release, a new commit of a green upstream CI), not when a Dockerfile or a workflow changes. After the merge, run these workflows by hand (Actions, *Run workflow*) with the confirmation value and \`force\` on, to publish the image with the new recipe:
+          Images are built when a version changes (a new release, a new commit of a green upstream CI), not when a Dockerfile or a workflow changes. After the merge, run these workflows by hand (Actions, *Run workflow*) with \`force\` on, to publish the image with the new recipe:
 
           | Workflow | Changed file |
           | :--- | :--- |

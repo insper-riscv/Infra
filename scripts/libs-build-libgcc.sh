@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # O estágio da libgcc de scripts/libs-build.sh, e a configuração do GCC que ele
 # e scripts/gcc-support.sh compartilham. A libgcc é construída a partir do
 # fonte reduzido do GCC e do "suporte" que scripts/gcc-support.sh gerou na
@@ -53,7 +53,7 @@ build_libgcc() {
     echo "libs-build: the libgcc build failed for $march/$mabi" >&2
     exit 1
   fi
-  find "$build" -path "*/ondemand/$mabi/libgcc/*" -maxdepth 5 \
+  find "$build" -maxdepth 5 -path "*/ondemand/$mabi/libgcc/*" \
     \( -name libgcc.a -o -name libgcov.a -o -name 'crt*.o' \) \
     -exec cp {} "$work/gccb/" \;
   [[ -s "$work/gccb/libgcc.a" ]] || {

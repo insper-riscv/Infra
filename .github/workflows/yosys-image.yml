@@ -20,9 +20,6 @@ on:
     - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
-      confirm:
-        description: "Repo secret IMAGE_PUBLISH_SECRET's value, to confirm you're allowed to publish the image"
-        required: true
       commit:
         description: "yosys commit to build (empty: the latest release tag of the series set in SERIES)"
         required: false
@@ -33,6 +30,9 @@ on:
         description: "Rebuild and republish even if the image for those commits already exists"
         type: boolean
         default: false
+
+permissions:
+  contents: read
 
 concurrency:
   group: yosys-image
@@ -63,23 +63,6 @@ jobs:
       build: ${{ steps.pin.outputs.build }}
 
     steps:
-      - name: Authorize manual run
-        # Só vale para workflow_dispatch: o acesso de escrita ao repositório já controla
-        # quem pode disparar isto, mas num repositório compartilhado com pessoas que
-        # não devem publicar a imagem, isto acrescenta uma segunda checagem: só
-        # quem conhece separadamente o IMAGE_PUBLISH_SECRET pode rodá-lo. Um
-        # run agendado pula isto: a proteção da branch main é o portão
-        # desse caminho.
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          CONFIRM: ${{ inputs.confirm }}
-          SECRET: ${{ secrets.IMAGE_PUBLISH_SECRET }}
-        run: |
-          if [ "$CONFIRM" != "$SECRET" ]; then
-            echo "::error::confirmation does not match IMAGE_PUBLISH_SECRET, refusing to publish the image"
-            exit 1
-          fi
-
       - uses: actions/checkout@v7.0.1
 
       - uses: docker/setup-buildx-action@v4.4.1

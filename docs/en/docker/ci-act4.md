@@ -54,7 +54,6 @@ The ACT4 commit whose dependencies are installed is the latest commit of the `ac
 
 | Manual run field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `from_level` | the level to rebuild from (`vhdl`, `elf`, `act4` or `devtools`): it and the ones above it are rebuilt, the ones below are reused |
 | `act4_commit` | the `riscv/riscv-arch-test` commit; empty, the latest green commit of the `act4` branch. The run fails if the Sail of the image is not the version that commit requires |
 

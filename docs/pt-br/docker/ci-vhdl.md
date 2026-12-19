@@ -18,7 +18,7 @@
 | cocotb | 2.1.0, instalado nesse Python | `/opt/uv/python` |
 | `click` | 8.5.1, a biblioteca Python que o `sby` importa, instalada pelo `uv` | `/opt/uv/python` |
 | Ferramentas de análise estática | `ruff`, `pycodestyle`, `pydocstyle`, `pylint`, `pyright`, `pyrefly`, `deptry`, `complexipy`, `codeclone` e `semgrep`, as que o job `python-static-analysis` do workflow `ci` do Tools roda, cada uma na release mais recente da major fixada em `docker/ci/vhdl/static-analysis.txt` | `/opt/static-analysis`, executáveis em `/usr/local/bin` |
-| `riscv-tools` | a CLI do repositório Tools, instalada pelo `uv tool` a partir do commit que o workflow escolhe (`TOOLS_COMMIT`); o `.tag` dela tem duas linhas, o commit e depois a versão da release cuja tag aponta para ele com a data do commit e o commit curto (`1.63.1 2026-12-06 (d043fa2)`) | `/opt/riscv-tools`, executável em `/usr/local/bin` |
+| `riscv-tools` | a CLI do repositório Tools, instalada pelo `uv tool` a partir do commit que o workflow escolhe (`TOOLS_COMMIT`), com as dependências nas versões do `uv.lock` daquele commit; o `.tag` dela tem duas linhas, o commit e depois a versão da release cuja tag aponta para ele com a data do commit e o commit curto (`1.63.1 2026-12-06 (d043fa2)`) | `/opt/riscv-tools`, executável em `/usr/local/bin` |
 | `shellcheck`, `shfmt` e `hadolint` | os executáveis estáticos copiados das imagens oficiais `koalaman/shellcheck`, `mvdan/shfmt` e `hadolint/hadolint`, na release mais recente de cada um | `/usr/local/bin` |
 | Guias de contribuição | a pasta `contributing/` da `main` de `insper-riscv/.github`, com os guias em `pt-br/` e `en/` e as configurações de referência de cada linguagem em `referencias/<linguagem>/`; o `.tag` tem o commit e depois a data dele | `/opt/org-guides` |
 
@@ -28,7 +28,7 @@ As ferramentas de análise estática ficam num ambiente próprio e não enxergam
 
 O Python é fixado em 3.14 porque o cocotb mais recente, o 2.1.0, suporta o Python até a versão 3.14, e é por isso que os projetos exigem essa versão (`>=3.14,<3.15`). Um Python mais novo espera um cocotb que o suporte. A série está escrita só em `PYTHON_VERSION`: a conferência do `Dockerfile` a lê de lá, e o workflow `CI images` compara a versão exata que o plano leu dele. Outro minor muda `PYTHON_VERSION` e `COCOTB_VERSION`, e o GDB da `base-gcc` precisa ser reconstruído para ele.
 
-Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checkout de um workflow, os Makefiles dos projetos, os instaladores, o `tclsh` do pacote `tcl`, com que os testes do `riscv-tools` rodam os scripts Tcl do Quartus, a leitura de JSON por scripts como a agregação dos resultados formais e os certificados com que `curl` e `git` verificam servidores HTTPS), a biblioteca `libglib2.0-0t64`, que as ferramentas de linha de comando de um Quartus montado do host usam e a imagem base do Ubuntu não traz, as bibliotecas que o GHDL liga (`libgnat-14`, `libllvm21`, `zlib1g-dev`, `libedit2`) as que o Yosys liga (`libreadline8t64`, `libtcl8.6`, `libffi8`), a `libgmp10`, que o `yices-smt2` liga, e a `libstdc++6` e a `libgcc-s1`, o runtime de C++.
+Também vêm do Ubuntu `git`, `make`, `curl`, `jq` e `ca-certificates` (o checkout de um workflow, os Makefiles dos projetos, os instaladores, o `tclsh` do pacote `tcl`, com que os testes do `riscv-tools` rodam os scripts Tcl do Quartus, a leitura de JSON por scripts como a agregação dos resultados formais e os certificados com que `curl` e `git` verificam servidores HTTPS), a biblioteca `libglib2.0-0t64`, que as ferramentas de linha de comando de um Quartus montado do host usam e a imagem base do Ubuntu não traz, as bibliotecas que o GHDL liga (`libgnat-14`, `libllvm21`, `zlib1g-dev`, `libedit2`), as que o Yosys liga (`libreadline8t64`, `libtcl8.6`, `libffi8`), a `libgmp10`, que o `yices-smt2` liga, e a `libstdc++6` e a `libgcc-s1`, o runtime de C++.
 
 ### 1.1. O que se atualiza sozinho e o que é fixo
 
@@ -74,7 +74,6 @@ Antes de publicar, o workflow confere que o commit que cada componente deixou na
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `from_level` | o nível a partir do qual reconstruir (`vhdl`, `elf`, `act4` ou `devtools`): ele e os de cima são reconstruídos, os de baixo são reaproveitados |
 | `uv_version` | a versão do `uv`; vazio, a estável mais recente da série |
 | `tools_commit` | o commit do Tools (hash completo); vazio, o da release mais recente do Tools |

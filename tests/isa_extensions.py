@@ -59,7 +59,18 @@ def load() -> list[Case]:
 
 
 def parse(row: dict[str, str | list[str]]) -> Case:
-    """Monta um caso a partir de uma tabela do TOML."""
+    """Monta um caso a partir de uma tabela do TOML.
+
+    Parameters
+    ----------
+    row : dict[str, str | list[str]]
+        A tabela do caso.
+
+    Returns
+    -------
+    Case
+        O caso.
+    """
     text = {key: value for key, value in row.items() if isinstance(value, str)}
     expect = row["expect"]
     if not isinstance(expect, list):
@@ -80,7 +91,22 @@ def parse(row: dict[str, str | list[str]]) -> Case:
 async def execute(
     command: list[str], cwd: Path, env: dict[str, str]
 ) -> tuple[int | None, str, str]:
-    """Roda um programa sem shell e devolve status, saída e erros."""
+    """Roda um programa sem shell e devolve status, saída e erros.
+
+    Parameters
+    ----------
+    command : list[str]
+        Programa e argumentos.
+    cwd : Path
+        Diretório de trabalho.
+    env : dict[str, str]
+        Ambiente.
+
+    Returns
+    -------
+    tuple[int | None, str, str]
+        Status, saída e erros.
+    """
     process = await asyncio.create_subprocess_exec(
         *command,
         cwd=cwd,
@@ -93,7 +119,22 @@ async def execute(
 
 
 def run(command: list[str], cwd: Path, env: dict[str, str]) -> str:
-    """Roda um comando e devolve a saída, ou falha com o erro dele."""
+    """Roda um comando e devolve a saída, ou falha com o erro dele.
+
+    Parameters
+    ----------
+    command : list[str]
+        Programa e argumentos.
+    cwd : Path
+        Diretório de trabalho.
+    env : dict[str, str]
+        Ambiente.
+
+    Returns
+    -------
+    str
+        A saída padrão.
+    """
     status, output, errors = asyncio.run(execute(command, cwd, env))
     if status != 0:
         raise RuntimeError(f"{command[0]} failed:\n{errors}")
@@ -101,7 +142,20 @@ def run(command: list[str], cwd: Path, env: dict[str, str]) -> str:
 
 
 def missing(binary: Path, expect: list[str]) -> list[str]:
-    """Lista as instruções esperadas que o objeto não tem."""
+    """Lista as instruções esperadas que o objeto não tem.
+
+    Parameters
+    ----------
+    binary : Path
+        O objeto compilado.
+    expect : list[str]
+        Padrões de instrução.
+
+    Returns
+    -------
+    list[str]
+        Os padrões não encontrados.
+    """
     listing = run(
         [f"{TOOL}objdump", "-d", "-M", "no-aliases", str(binary)],
         binary.parent,
@@ -123,7 +177,24 @@ def missing(binary: Path, expect: list[str]) -> list[str]:
 
 
 def build_c(case: Case, work: Path, compiler: str, suffix: str) -> Path:
-    """Compila o fonte C do caso como C ou como C++."""
+    """Compila o fonte C do caso como C ou como C++.
+
+    Parameters
+    ----------
+    case : Case
+        O caso.
+    work : Path
+        Pasta de trabalho.
+    compiler : str
+        gcc ou g++.
+    suffix : str
+        Extensão do fonte.
+
+    Returns
+    -------
+    Path
+        O objeto.
+    """
     source = work / f"case{suffix}"
     source.write_text(case.c + "\n", encoding="utf-8")
     output = work / f"case{suffix}.o"
@@ -135,7 +206,20 @@ def build_c(case: Case, work: Path, compiler: str, suffix: str) -> Path:
 
 
 def build_rust(case: Case, work: Path) -> Path:
-    """Compila o fonte Rust do caso, com ``build-std`` se preciso."""
+    """Compila o fonte Rust do caso, com ``build-std`` se preciso.
+
+    Parameters
+    ----------
+    case : Case
+        O caso.
+    work : Path
+        Pasta de trabalho.
+
+    Returns
+    -------
+    Path
+        O objeto ou a rlib.
+    """
     source = work / "src" / "lib.rs"
     source.parent.mkdir(exist_ok=True)
     source.write_text("#![no_std]\n" + case.rust, encoding="utf-8")
@@ -160,7 +244,18 @@ def build_rust(case: Case, work: Path) -> Path:
 
 
 def check(case: Case) -> list[str]:
-    """Compila o caso nas três linguagens e devolve as falhas."""
+    """Compila o caso nas três linguagens e devolve as falhas.
+
+    Parameters
+    ----------
+    case : Case
+        O caso.
+
+    Returns
+    -------
+    list[str]
+        As falhas.
+    """
     failures: list[str] = []
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
@@ -181,7 +276,18 @@ def check(case: Case) -> list[str]:
 
 
 def main(names: list[str]) -> int:
-    """Roda os casos pedidos, ou todos, e devolve o status de saída."""
+    """Roda os casos pedidos, ou todos, e devolve o status de saída.
+
+    Parameters
+    ----------
+    names : list[str]
+        Casos pedidos; vazio roda todos.
+
+    Returns
+    -------
+    int
+        O status de saída.
+    """
     cases = [c for c in load() if not names or c.name in names]
     failures: list[str] = []
     for case in cases:

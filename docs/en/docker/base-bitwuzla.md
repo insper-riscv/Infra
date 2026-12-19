@@ -28,7 +28,6 @@ The workflow follows series 0 (`SERIES`) and takes the latest `0.N.P` tag. The b
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the Bitwuzla commit; empty, the one of the latest tag of the series |
 | `force` | rebuild and republish even if the image for that commit exists |
 

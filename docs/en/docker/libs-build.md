@@ -64,7 +64,12 @@ The output in `--out` has the `libgcc.a` and the GCC `crt*.o` of the variant, `l
   "mabi": "ilp32",
   "width": 32,
   "threads": "single",
-  "flags": "-Os -mcmodel=medlow -msave-restore -fno-common",
+  "flags": "-Os -g -mcmodel=medlow -msave-restore -fno-common",
+  "sources": {
+    "../../src": "/opt/riscv-foundation/riscv32-elf/libs-src/picolibc",
+    "/gcc-src/gcc": "/opt/riscv-foundation/riscv32-elf/libs-src/gcc",
+    "/src/gcc": "/opt/riscv-foundation/riscv32-elf/libs-src/gcc"
+  },
   "sha256": {
     "libc.a": "1027f01a...",
     "libstdc++.a": "d6176c84..."
@@ -92,6 +97,7 @@ The libraries have debug information (`-g`), both the pre-built ones and those o
 | Recorded path | Installed source | Library |
 | :--- | :--- | :--- |
 | `/build/out/../../src` | `libs-src/picolibc` | picolibc |
+| `../../src` | `libs-src/picolibc` | picolibc |
 | `/gcc-src/gcc` | `libs-src/gcc` | `libstdc++` and `libsupc++` |
 | `/src/gcc` | `libs-src/gcc` | `libgcc` |
 
@@ -121,10 +127,12 @@ With `LIBS_SET=none`, the image does not ship the pre-compiled RV32 targets, and
 
 | Test | What it proves | Where it runs |
 | :--- | :--- | :--- |
-| `tests/test_libs_scripts.py` | the choice of the sets, the GCC source reduction and the argument validation, with a fake compiler | `uv run pytest tests`, without the image |
+| `tests/test_libs_scripts.py` | the choice of the sets and the `act4` file, the GCC source reduction and the argument validation, with a fake compiler | `uv run pytest tests`, without the image |
+| `tests/test_libs_stamp.py` | the content of `stamp.json` | `uv run pytest tests`, without the image |
 | `tests/libs-build-md5.sh` | generates up to three variants the image ships pre-built and compares the MD5 of each file with the pre-built one, without the debug sections; generates the first again and compares the two generations byte by byte | inside the `ci-elf` |
 | `tests/libs-build-link.sh` | compiles and links a C and a C++ program with a container and an exception for variants outside the pre-built set (one RV32 and one RV64), only with the generated libraries and headers | inside the `ci-elf` |
 | `tests/libs-gdb.sh` | stops in the GDB simulator inside `memcpy`, `printf`, a `libstdc++` function and a `libgcc` one and checks the source listing | inside the `ci-elf` |
+| `tests/libs-gdb-rust.sh` | builds a Rust library with `-Zbuild-std`, stops in the GDB simulator inside `core::fmt::write` and checks the source listing of `libcore` | inside the `ci-elf` |
 | `tests/libs-build-threads.sh` | generates `rv32imac` and `rv32im` with `--threads posix` and links a program with `std::thread`, `std::mutex`, `std::shared_mutex` and `std::shared_ptr`; it takes the folder of `pthread.h` and does not run the program | inside the `ci-elf` |
 | `tests/libs-set-act4.sh` | every line of `libs-set-act4.txt` is in the GCC list and pre-built | inside a `ci-elf` with the `act4` set |
 

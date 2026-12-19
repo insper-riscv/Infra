@@ -18,6 +18,8 @@ ARG RISCV_GNU_TOOLCHAIN_COMMIT
 # mais alta; o commit dela, quando dado, é conferido contra o do tarball.
 ARG KERNEL_TAG
 ARG KERNEL_COMMIT=
+# A impressão da chave do kernel.org que assina o sha256sums.asc.
+ARG KERNEL_KEY=B8868C80BA62A1FFFAF5FDA9632D3A06589DA6B1
 # O prefixo da imagem, separado do GCC bare-metal (/opt/riscv-foundation/riscv32-elf). O sysroot grava este
 # caminho, então ele não pode mudar entre o build e o uso.
 ARG PREFIX=/opt/riscv-foundation/riscv-linux
@@ -37,20 +39,26 @@ RUN printf '%s' "${KERNEL_TAG}" | grep -Eq '^v[0-9]+\.[0-9]+$' \
 
 # rsync e xz-utils são do make headers_install e do tarball do kernel.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       autoconf automake autotools-dev curl python3 \
       libmpc-dev libmpfr-dev libgmp-dev gawk build-essential bison flex texinfo \
-      gperf libtool patchutils bc zlib1g-dev libexpat1-dev git ca-certificates rsync xz-utils \
+      gperf libtool patchutils bc zlib1g-dev libexpat1-dev git ca-certificates rsync xz-utils gpg gpg-agent dirmngr \
  && rm -rf /var/lib/apt/lists/*
 
 # Os cabeçalhos do kernel da tag KERNEL_TAG, instalados para RISC-V em /kernel-headers/include. O tarball
-# vem do cdn.kernel.org e é conferido pelo sha256 do sha256sums.asc do mesmo diretório e pelo commit que o
-# git archive grava nele (o da tag). O configure do riscv-gnu-toolchain os usa no lugar dos linux-headers dele.
+# vem do cdn.kernel.org e é conferido pelo sha256 do sha256sums.asc do mesmo diretório, cuja assinatura PGP
+# tem de ser da chave KERNEL_KEY, e pelo commit que o git archive grava nele (o da tag). O configure do riscv-gnu-toolchain os usa no lugar dos linux-headers dele.
 WORKDIR /tmp
 RUN version="${KERNEL_TAG#v}" \
  && base="https://cdn.kernel.org/pub/linux/kernel/v${version%%.*}.x" \
  && curl -fsSLO "${base}/linux-${version}.tar.xz" \
- && curl -fsSL "${base}/sha256sums.asc" | grep " linux-${version}.tar.xz\$" | sha256sum -c - \
+ && curl -fsSLO "${base}/sha256sums.asc" \
+ && GNUPGHOME="$(mktemp -d)" && export GNUPGHOME \
+ && gpg --batch --auto-key-locate clear,wkd --locate-keys autosigner@kernel.org \
+ && gpg --batch --status-file gpg.status --output sha256sums --decrypt sha256sums.asc \
+ && grep -q "^\[GNUPG:\] VALIDSIG ${KERNEL_KEY} " gpg.status \
+ && grep " linux-${version}.tar.xz\$" sha256sums | sha256sum -c - \
+ && rm -rf "$GNUPGHOME" gpg.status sha256sums sha256sums.asc \
  && commit="$(git get-tar-commit-id < <(xz -dc "linux-${version}.tar.xz"))" \
  && { test -z "${KERNEL_COMMIT}" || test "${KERNEL_COMMIT}" = "${commit}"; } \
  && tar -xJf "linux-${version}.tar.xz" \
@@ -92,7 +100,7 @@ WORKDIR /
 # Falha o build, antes de publicar qualquer coisa, se o compilador não roda, não lista as quatro variantes,
 # ou se um programa C e um C++ (com contêiner e exceção) não compilam e ligam, estático e dinâmico, para
 # cada uma. Nada é executado: a execução se valida no Linux em RV32 e RV64 do Roadmap.
-COPY docker/base/glibc/smoke.sh docker/base/glibc/programs.sh /usr/local/share/glibc-smoke/
+COPY docker/base/glibc/smoke.sh docker/base/glibc/smoke-lib.sh docker/base/glibc/programs.sh /usr/local/share/glibc-smoke/
 RUN KERNEL_VERSION="${KERNEL_TAG#v}" PATH="${PREFIX}/bin:${PATH}" bash /usr/local/share/glibc-smoke/smoke.sh \
  && rm -r /usr/local/share/glibc-smoke
 

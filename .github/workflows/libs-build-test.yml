@@ -8,7 +8,7 @@ on:
     types: [completed]
     branches: [main]
   pull_request:
-    paths: [scripts/**, tests/libs-build-md5.sh, tests/libs-build-link.sh, tests/libs-gdb.sh, tests/libs-gdb-rust.sh, tests/isa_extensions.py, tests/isa_extensions.toml, docker/base/picolibc/**, docker/ci/elf/**]
+    paths: [scripts/**, tests/libs-build-md5.sh, tests/libs-build-md5-lib.sh, tests/libs-build-link.sh, tests/libs-gdb.sh, tests/libs-gdb-rust.sh, tests/isa_extensions.py, tests/isa_extensions.toml, docker/base/picolibc/**, docker/ci/elf/**, .github/workflows/libs-build-test.yml]
   workflow_dispatch:
 
 concurrency:

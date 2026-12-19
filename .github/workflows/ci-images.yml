@@ -34,9 +34,6 @@ on:
     - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
-      confirm:
-        description: "Repo secret IMAGE_PUBLISH_SECRET's value, to confirm you're allowed to publish the image"
-        required: true
       from_level:
         description: "Level to rebuild from, whatever is published: it and the ones above it are rebuilt, the ones below are reused (and built if missing)"
         required: true
@@ -60,6 +57,9 @@ on:
     workflows: ["GHDL image", "Yosys image", "Yices image", "Bitwuzla image", "GCC image", "Picolibc image", "Spike image", "Rust image", "Sail image", "Glibc image"]
     types: [completed]
     branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-images
@@ -113,25 +113,6 @@ jobs:
       org_guides: ${{ steps.lint.outputs.org_guides }}
 
     steps:
-      - name: Authorize manual run
-        # Only applies to workflow_dispatch: repo write access already gates who can trigger this,
-        # but on a repo shared with people who shouldn't publish the image, this adds a second
-        # check: only someone who separately knows IMAGE_PUBLISH_SECRET can run it. A scheduled
-        # run skips this: branch protection on main is the gate for that path instead, and a
-        # workflow_run follows a run that was already authorized. The same goes for the dispatch
-        # that the workflow Tools watch makes with the GITHUB_TOKEN of this repository (actor
-        # github-actions[bot], from main): the secret is not handed to it, because an input of
-        # a dispatch is readable in the run.
-        if: github.event_name == 'workflow_dispatch' && !(github.actor == 'github-actions[bot]' && github.ref == 'refs/heads/main')
-        env:
-          CONFIRM: ${{ inputs.confirm }}
-          SECRET: ${{ secrets.IMAGE_PUBLISH_SECRET }}
-        run: |
-          if [ "$CONFIRM" != "$SECRET" ]; then
-            echo "::error::confirmation does not match IMAGE_PUBLISH_SECRET, refusing to publish the image"
-            exit 1
-          fi
-
       - uses: actions/checkout@v7.0.1
 
       - uses: docker/setup-buildx-action@v4.4.1
@@ -181,8 +162,8 @@ jobs:
             echo "::error::not a uv version: $version"
             exit 1
           fi
-          if ! curl -fsSIL -o /dev/null "https://astral.sh/uv/$version/install.sh"; then
-            echo "::error::the installer of uv $version is not published"
+          if ! docker buildx imagetools inspect "ghcr.io/astral-sh/uv:$version" > /dev/null; then
+            echo "::error::the image of uv $version is not published"
             exit 1
           fi
           echo "uv $version"
@@ -196,7 +177,7 @@ jobs:
         # uv knows, so a new uv brings a new patch with it; cocotb and click are the versions
         # docker/ci/vhdl/Dockerfile fixes. They go in the tags and labels of the image, and not in the
         # combination that decides whether to build: a new uv is what makes a new image.
-        # The same installer the image uses puts that uv on the runner to list the Pythons.
+        # The binary of the official uv image, the one the image uses, lists the Pythons on the runner.
         id: python
         env:
           UV: ${{ steps.uv.outputs.version }}
@@ -208,8 +189,10 @@ jobs:
           for v in "$cocotb" "$click"; do
             grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$v" || { echo "::error::not a version in docker/ci/vhdl/Dockerfile: '$v'"; exit 1; }
           done
-          curl -fsSL "https://astral.sh/uv/$UV/install.sh" -o "$RUNNER_TEMP/uv-install.sh"
-          UV_UNMANAGED_INSTALL="$RUNNER_TEMP/uv-bin" sh "$RUNNER_TEMP/uv-install.sh" > /dev/null
+          mkdir -p "$RUNNER_TEMP/uv-bin"
+          container=$(docker create "ghcr.io/astral-sh/uv:$UV")
+          docker cp "$container:/uv" "$RUNNER_TEMP/uv-bin/uv"
+          docker rm "$container" > /dev/null
           python=$("$RUNNER_TEMP/uv-bin/uv" python list "$series" --only-downloads --output-format json \
                    | jq -r '[.[].version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // empty')
           if [ -z "$python" ]; then
@@ -409,7 +392,7 @@ jobs:
         run: |
           pending=0
           if [ "$EVENT" != "workflow_dispatch" ]; then
-            for workflow in ghdl-image.yml yosys-image.yml yices-image.yml bitwuzla-image.yml gcc-image.yml picolibc-image.yml spike-image.yml rust-image.yml sail-image.yml; do
+            for workflow in ghdl-image.yml yosys-image.yml yices-image.yml bitwuzla-image.yml gcc-image.yml picolibc-image.yml spike-image.yml rust-image.yml sail-image.yml glibc-image.yml; do
               for status in queued in_progress; do
                 # A workflow GitHub does not know yet makes this fail; count it as none.
                 count=$(gh run list -R "$REPO" --workflow "$workflow" --status "$status" --json databaseId --jq length 2>/dev/null || echo 0)
@@ -554,26 +537,44 @@ jobs:
         latest
         sha-${{ github.sha }}
         ${{ needs.plan-vhdl.outputs.short }}
+      check-env: |
+        EXPECT_GHDL=${{ needs.plan-vhdl.outputs.ghdl }}
+        EXPECT_YOSYS=${{ needs.plan-vhdl.outputs.yosys }}
+        EXPECT_SBY=${{ needs.plan-vhdl.outputs.sby }}
+        EXPECT_YICES=${{ needs.plan-vhdl.outputs.yices }}
+        EXPECT_BITWUZLA=${{ needs.plan-vhdl.outputs.bitwuzla }}
+        EXPECT_TOOLS=${{ needs.plan-vhdl.outputs.tools }}
+        EXPECT_PLUGIN=${{ needs.plan-vhdl.outputs.plugin }}
+        EXPECT_UV=${{ needs.plan-vhdl.outputs.uv }}
+        EXPECT_ORG_GUIDES=${{ needs.plan-vhdl.outputs.org_guides }}
+        EXPECT_SHELLCHECK=${{ needs.plan-vhdl.outputs.shellcheck }}
+        EXPECT_SHFMT=${{ needs.plan-vhdl.outputs.shfmt }}
+        EXPECT_HADOLINT=${{ needs.plan-vhdl.outputs.hadolint }}
+        EXPECT_PYTHON=${{ needs.plan-vhdl.outputs.python }}
+        EXPECT_COCOTB=${{ needs.plan-vhdl.outputs.cocotb }}
+        EXPECT_CLICK=${{ needs.plan-vhdl.outputs.click }}
+        EXPECT_STATIC_ANALYSIS=${{ needs.plan-vhdl.outputs.static_analysis }}
       check: |
         # what is inside the image is what the workflow pinned: the commit each component left in its
         # install directory against the commit the labels and tags of this image say
         expect() { if [ "$2" = "$3" ]; then echo "ok    $1 $3"; else echo "WRONG $1: expected $2, found $3"; exit 1; fi; }
-        expect ghdl     "${{ needs.plan-vhdl.outputs.ghdl }}"                 "$(head -n 1 /opt/ghdl/.tag)"
-        expect yosys    "${{ needs.plan-vhdl.outputs.yosys }}"                "$(head -n 1 /opt/yosys/.tag)"
-        expect sby      "${{ needs.plan-vhdl.outputs.sby }}"                  "$(head -n 1 /opt/yosys/.sby.tag)"
-        expect yices    "${{ needs.plan-vhdl.outputs.yices }}"                "$(head -n 1 /opt/yices/.tag)"
-        expect bitwuzla "${{ needs.plan-vhdl.outputs.bitwuzla }}"             "$(head -n 1 /opt/bitwuzla/.tag)"
-        expect tools    "${{ needs.plan-vhdl.outputs.tools }}"                "$(head -n 1 /opt/riscv-tools/.tag)"
-        expect plugin   "${{ needs.plan-vhdl.outputs.plugin }}"               "$(head -n 1 /opt/yosys/.ghdl-yosys-plugin.tag)"
-        expect uv       "${{ needs.plan-vhdl.outputs.uv }}"                   "$(uv --version | cut -d' ' -f2)"
-        expect guides   "${{ needs.plan-vhdl.outputs.org_guides }}"         "$(head -n 1 /opt/org-guides/.tag)"
-        expect shellcheck "${{ needs.plan-vhdl.outputs.shellcheck }}"       "v$(shellcheck --version | sed -n 's/^version: //p')"
-        expect shfmt    "${{ needs.plan-vhdl.outputs.shfmt }}"              "$(shfmt --version)"
-        hadolint --version | grep -F "$(printf '%s' '${{ needs.plan-vhdl.outputs.hadolint }}' | sed 's/^v//')"
-        expect python   "${{ needs.plan-vhdl.outputs.python }}"               "$(python3 -c 'import platform; print(platform.python_version())')"
-        expect cocotb   "${{ needs.plan-vhdl.outputs.cocotb }}"               "$(python3 -c 'import cocotb; print(cocotb.__version__)')"
-        expect click    "${{ needs.plan-vhdl.outputs.click }}"                "$(python3 -c 'import importlib.metadata as m; print(m.version("click"))')"
-        for pin in ${{ needs.plan-vhdl.outputs.static_analysis }}; do
+        expect ghdl     "${EXPECT_GHDL}"                 "$(head -n 1 /opt/ghdl/.tag)"
+        expect yosys    "${EXPECT_YOSYS}"                "$(head -n 1 /opt/yosys/.tag)"
+        expect sby      "${EXPECT_SBY}"                  "$(head -n 1 /opt/yosys/.sby.tag)"
+        expect yices    "${EXPECT_YICES}"                "$(head -n 1 /opt/yices/.tag)"
+        expect bitwuzla "${EXPECT_BITWUZLA}"             "$(head -n 1 /opt/bitwuzla/.tag)"
+        expect tools    "${EXPECT_TOOLS}"                "$(head -n 1 /opt/riscv-tools/.tag)"
+        expect plugin   "${EXPECT_PLUGIN}"               "$(head -n 1 /opt/yosys/.ghdl-yosys-plugin.tag)"
+        expect uv       "${EXPECT_UV}"                   "$(uv --version | cut -d' ' -f2)"
+        expect guides   "${EXPECT_ORG_GUIDES}"         "$(head -n 1 /opt/org-guides/.tag)"
+        expect shellcheck "${EXPECT_SHELLCHECK}"       "v$(shellcheck --version | sed -n 's/^version: //p')"
+        expect shfmt    "${EXPECT_SHFMT}"              "$(shfmt --version)"
+        hadolint --version | grep -F "$(printf '%s' "${EXPECT_HADOLINT}" | sed 's/^v//')"
+        expect python   "${EXPECT_PYTHON}"               "$(python3 -c 'import platform; print(platform.python_version())')"
+        expect cocotb   "${EXPECT_COCOTB}"               "$(python3 -c 'import cocotb; print(cocotb.__version__)')"
+        expect click    "${EXPECT_CLICK}"                "$(python3 -c 'import importlib.metadata as m; print(m.version("click"))')"
+        read -ra pins <<<"${EXPECT_STATIC_ANALYSIS}"
+        for pin in "${pins[@]}"; do
           name=${pin%%[\[=]*}
           expect "$name" "${pin##*==}" "$(/opt/static-analysis/bin/python -c 'import sys, importlib.metadata as m; print(m.version(sys.argv[1]))' "$name")"
         done
@@ -630,6 +631,7 @@ jobs:
         id: pins
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           label() {
             docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
@@ -812,16 +814,25 @@ jobs:
         latest
         sha-${{ github.sha }}
         ${{ needs.plan-elf.outputs.short }}
+      check-env: |
+        EXPECT_GCC=${{ needs.plan-elf.outputs.gcc }}
+        EXPECT_PICOLIBC=${{ needs.plan-elf.outputs.picolibc }}
+        EXPECT_SPIKE=${{ needs.plan-elf.outputs.spike }}
+        EXPECT_RUST=${{ needs.plan-elf.outputs.rust }}
+        EXPECT_CARGO_AUDIT=${{ needs.plan-elf.outputs.cargo_audit }}
+        EXPECT_CARGO_DENY=${{ needs.plan-elf.outputs.cargo_deny }}
+        EXPECT_CARGO_BINUTILS=${{ needs.plan-elf.outputs.cargo_binutils }}
+        EXPECT_VARIANTS=${{ needs.plan-elf.outputs.variants }}
       check: |
         expect() { if [ "$2" = "$3" ]; then echo "ok    $1 $3"; else echo "WRONG $1: expected $2, found $3"; exit 1; fi; }
-        expect gcc      "${{ needs.plan-elf.outputs.gcc }}"                  "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.tag)"
-        expect picolibc "${{ needs.plan-elf.outputs.picolibc }}"             "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc.tag)"
-        expect picolibc-rv64 "${{ needs.plan-elf.outputs.picolibc }}"         "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc-rv64.tag)"
-        expect spike    "${{ needs.plan-elf.outputs.spike }}-debug-start"    "$(head -n 1 /opt/riscv-foundation/spike/.tag)"
-        expect rust     "${{ needs.plan-elf.outputs.rust }}"                 "$(sed -n 1p /opt/rust/.tag)"
-        expect cargo-audit "${{ needs.plan-elf.outputs.cargo_audit }}"       "$(sed -n 2p /opt/rust/.tag)"
-        expect cargo-deny "${{ needs.plan-elf.outputs.cargo_deny }}"         "$(sed -n 3p /opt/rust/.tag)"
-        expect cargo-binutils "${{ needs.plan-elf.outputs.cargo_binutils }}" "$(sed -n 4p /opt/rust/.tag)"
+        expect gcc      "${EXPECT_GCC}"                  "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.tag)"
+        expect picolibc "${EXPECT_PICOLIBC}"             "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc.tag)"
+        expect picolibc-rv64 "${EXPECT_PICOLIBC}"         "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc-rv64.tag)"
+        expect spike    "${EXPECT_SPIKE}-debug-start"    "$(head -n 1 /opt/riscv-foundation/spike/.tag)"
+        expect rust     "${EXPECT_RUST}"                 "$(sed -n 1p /opt/rust/.tag)"
+        expect cargo-audit "${EXPECT_CARGO_AUDIT}"       "$(sed -n 2p /opt/rust/.tag)"
+        expect cargo-deny "${EXPECT_CARGO_DENY}"         "$(sed -n 3p /opt/rust/.tag)"
+        expect cargo-binutils "${EXPECT_CARGO_BINUTILS}" "$(sed -n 4p /opt/rust/.tag)"
         cargo fmt --version
         cargo clippy --version
         cargo audit --version
@@ -833,13 +844,16 @@ jobs:
         riscv32-unknown-elf-gcc --version | head -n 1
         riscv32-unknown-elf-gcc --specs=picolibc.specs -E -x c /dev/null -o /dev/null
         echo "library variants: $(riscv32-unknown-elf-gcc -print-multi-lib | wc -l)"
-        if [ -n "${{ needs.plan-elf.outputs.variants }}" ]; then
-          expect variants "${{ needs.plan-elf.outputs.variants }}" "$(riscv32-unknown-elf-gcc -print-multi-lib | wc -l)"
+        if [ -n "${EXPECT_VARIANTS}" ]; then
+          expect variants "${EXPECT_VARIANTS}" "$(riscv32-unknown-elf-gcc -print-multi-lib | wc -l)"
         fi
-        riscv32-unknown-elf-gcc -print-multi-lib | while read -r line; do
-          v="$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"
-          test -s "$(riscv32-unknown-elf-gcc $v -print-libgcc-file-name)" || exit 1
-        done
+        # sem gcc-trim a imagem tem a libgcc de todas as variantes (como em docker/ci/elf/Dockerfile)
+        if [ ! -e /opt/riscv-foundation/riscv32-elf/.libgcc-root-only ]; then
+          riscv32-unknown-elf-gcc -print-multi-lib | while read -r line; do
+            read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"
+            test -s "$(riscv32-unknown-elf-gcc "${v[@]}" -print-libgcc-file-name)" || exit 1
+          done
+        fi
         # a libc e a libstdc++ só existem nas variantes pré-compiladas, listadas em .libs-set (RV32) e
         # .libs-set-rv64 (vazio nos conjuntos default e act4); sem esses arquivos (picolibc antiga), confere todas
         libs=/opt/riscv-foundation/riscv32-elf
@@ -973,6 +987,7 @@ jobs:
           ACT4: ${{ steps.act4.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          . .github/scripts/name-of.sh
           . .github/scripts/sail-version.sh
           release=$(curl -fsSL "https://raw.githubusercontent.com/$ACT4_REPO/$ACT4/CHANGELOG.md" 2>/dev/null \
                     | sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' | head -n 1) || true
@@ -1066,9 +1081,11 @@ jobs:
         latest
         sha-${{ github.sha }}
         ${{ needs.plan-act4.outputs.short }}
+      check-env: |
+        EXPECT_ACT4=${{ needs.plan-act4.outputs.act4 }}
       check: |
         expect() { if [ "$2" = "$3" ]; then echo "ok    $1 $3"; else echo "WRONG $1: expected $2, found $3"; exit 1; fi; }
-        expect act4     "${{ needs.plan-act4.outputs.act4 }}"           "$(head -n 1 /opt/riscv-foundation/act4/.tag)"
+        expect act4     "${EXPECT_ACT4}"           "$(head -n 1 /opt/riscv-foundation/act4/.tag)"
         echo "act4 $(tail -n 1 /opt/riscv-foundation/act4/.tag)"
         sail_riscv_sim --version
         ! ldd /opt/riscv-foundation/sail/bin/sail_riscv_sim | grep "not found"

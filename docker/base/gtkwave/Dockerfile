@@ -20,7 +20,7 @@ RUN test -n "${GTKWAVE_COMMIT}" \
  || { echo "pass --build-arg GTKWAVE_COMMIT=<commit>"; exit 1; }
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential git ca-certificates pkg-config gperf flex \
       libgtk-3-dev libbz2-dev liblzma-dev libjudy-dev zlib1g-dev \
  && rm -rf /var/lib/apt/lists/*

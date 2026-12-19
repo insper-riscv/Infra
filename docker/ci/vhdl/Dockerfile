@@ -102,6 +102,8 @@ RUN repo=https://github.com/ghdl/ghdl-yosys-plugin \
 # Os guias de contribuição da organização: só a pasta contributing/ de insper-riscv/.github, no commit
 # dado ou na ponta da main, em /opt/org-guides. O .tag guarda o commit e depois a data dele.
 FROM toolchain AS org-guides
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG ORG_GUIDES_COMMIT
 RUN repo=https://github.com/insper-riscv/.github \
  && git init -q /guides \
@@ -170,13 +172,20 @@ RUN if [ -n "${STATIC_ANALYSIS_PINS}" ]; then echo "${STATIC_ANALYSIS_PINS}" | t
  && chmod -R a+rX /opt/static-analysis
 
 # riscv-tools, do commit do Tools dado, em ambiente próprio com o executável em
-# /usr/local/bin (o código é público, então não precisa de credenciais).
+# /usr/local/bin (o código é público, então não precisa de credenciais). As dependências ficam nas
+# versões do uv.lock daquele commit.
 ARG TOOLS_COMMIT
 ARG TOOLS_VERSION=
 # A data do commit, escrita no .tag antes do commit (vazia em build local).
 ARG TOOLS_DATE=
-RUN UV_TOOL_DIR=/opt/riscv-tools UV_TOOL_BIN_DIR=/usr/local/bin \
-    uv tool install "git+https://github.com/insper-riscv/Tools@${TOOLS_COMMIT}" \
+RUN repo=https://github.com/insper-riscv/Tools \
+ && git init -q /tmp/tools \
+ && git -C /tmp/tools fetch -q --depth 1 "$repo" "${TOOLS_COMMIT}" \
+ && git -C /tmp/tools checkout -q "FETCH_HEAD^{commit}" \
+ && uv export -q --project /tmp/tools --frozen --no-dev --no-emit-project --no-hashes -o /tmp/tools.txt \
+ && UV_TOOL_DIR=/opt/riscv-tools UV_TOOL_BIN_DIR=/usr/local/bin \
+    uv tool install --constraints /tmp/tools.txt "git+$repo@${TOOLS_COMMIT}" \
+ && rm -rf /tmp/tools /tmp/tools.txt \
  && { echo "${TOOLS_COMMIT}"; echo "${TOOLS_VERSION:-unknown} ${TOOLS_DATE:+${TOOLS_DATE} }($(echo "${TOOLS_COMMIT}" | cut -c1-7))"; } > /opt/riscv-tools/.tag \
  && chmod -R a+rX /opt/riscv-tools
 

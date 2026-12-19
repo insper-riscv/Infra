@@ -54,7 +54,6 @@ O commit do ACT4 cujas dependências são instaladas é o commit mais recente do
 
 | Campo (execução manual) | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `from_level` | o nível a partir do qual reconstruir (`vhdl`, `elf`, `act4` ou `devtools`): ele e os de cima são reconstruídos, os de baixo são reaproveitados |
 | `act4_commit` | o commit do `riscv/riscv-arch-test`; vazio, o commit verde mais recente do ramo `act4`. O run falha se o Sail da imagem não for a versão que esse commit exige |
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # O estágio da libstdc++ de scripts/libs-build.sh: constrói a libsupc++ e a
 # libstdc++ de uma variante com os wrappers e o configure de
 # scripts/cxx-libs-batch.sh. O GCC não lista a variante, então o wrapper do
@@ -9,8 +9,8 @@
 # sozinha. Usa as globais work, src, prefix, tuple, tool, march, mabi, cmodel e
 # threads.
 #
-# Os caminhos do DWARF e das strings da libstdc++ saem iguais aos da imagem pelos
-# flags de scripts/libs-debug-flags.sh.
+# Os caminhos do DWARF e das strings da libstdc++ saem iguais aos da imagem
+# pelos flags de scripts/libs-debug-flags.sh.
 declare -g work src prefix tuple tool march mabi cxx_lib cxx_inc
 
 # Prepara os wrappers e a linha sintética, e cria o diretório de construção
@@ -91,6 +91,8 @@ check_threads() {
   [[ "$LIBS_THREADS" = single ]] && return 0
   [[ -s "${LIBS_PTHREAD_INCLUDE:-}/pthread.h" ]] \
     || die "--threads posix needs LIBS_PTHREAD_INCLUDE with a pthread.h"
+  LIBS_PTHREAD_INCLUDE="$(realpath "$LIBS_PTHREAD_INCLUDE")"
+  export LIBS_PTHREAD_INCLUDE
   # O pthread.h do porte não tem rwlock: o configure não o procura, e o
   # std::shared_mutex usa a implementação da libstdc++ (mutex e condição).
   export ac_cv_type_pthread_rwlock_t=no

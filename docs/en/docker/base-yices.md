@@ -28,7 +28,6 @@ The workflow follows series 2 (`SERIES`) and takes the latest `Yices-2.N.P` or `
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the Yices commit; empty, the one of the latest tag of the series |
 | `force` | rebuild and republish even if the image for that commit exists |
 

@@ -6,7 +6,7 @@ The project's Docker images hold what the RISC-V test flow needs. There are four
 
 | Kind | Name | What it is |
 | :--- | :--- | :--- |
-| Base | `base-*` | one tool per image (GHDL, Yosys with SBY, the SMT solvers Yices and Bitwuzla, the GCC, picolibc, Spike, Rust, Sail, GTKWave) and nothing else; they exist to be copied from |
+| Base | `base-*` | one tool per image (GHDL, Yosys with SBY, the SMT solvers Yices and Bitwuzla, the GCC, the Linux GCC with glibc, picolibc, Spike, Rust, Sail, GTKWave) and nothing else; they exist to be copied from |
 | CI | `ci-*` | the images a project's CI runs in; each is the one before it plus more tools, in levels |
 | Final | `dev_tools` | the last level, for the Dev Container |
 | Standalone | `ci-flutter` | Flutter for GTK applications, with `shellcheck`, `shfmt`, `hadolint` and the contribution guides, for the PlatformApp CI, outside the chain of levels |
@@ -21,10 +21,10 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
                  ▼
             ci-vhdl            GHDL, Yosys, solvers, uv, Python, cocotb, static analysis, lint, guides, riscv-tools
                  │
-                 │      base-gcc → base-picolibc(-rv64)  base-spike  base-rust
+                 │      base-gcc → base-picolibc(-rv64), base-glibc  base-spike  base-rust
                  │              └────────┬─────────────────┴──────────┘
                  ▼                       ▼
-            ci-elf   = ci-vhdl + GCC with picolibc and libstdc++ + Spike + Rust + clang with libclang + clang-format/tidy
+            ci-elf   = ci-vhdl + GCC with picolibc and libstdc++ + Linux GCC with glibc + Spike + Rust + clang with libclang + clang-format/tidy
                  │
                  │      base-sail
                  │          │
@@ -40,7 +40,7 @@ base-ghdl    base-yosys    base-yices    base-bitwuzla    uv
 | Level | Image | For | Adds to the level before |
 | :--- | :--- | :--- | :--- |
 | 1 | [`ci-vhdl`](ci-vhdl.md) | VHDL tests (cocotb, formal proofs) | GHDL, Yosys with SBY, the Yices and Bitwuzla solvers, `uv`, Python 3.14, cocotb, static analysis tools, `shellcheck`, `shfmt`, `hadolint`, the contribution guides in `/opt/org-guides`, `riscv-tools` |
-| 2 | [`ci-elf`](ci-elf.md) | building ELFs (compiling assembly and C) and running them on Spike | the RISC-V GCC with picolibc, Spike, `clang`, `libclang`, `clang-format`, `clang-tidy`, Rust with the RV32 bare-metal targets, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` and `cargo-binutils` |
+| 2 | [`ci-elf`](ci-elf.md) | building ELFs (compiling assembly and C) and running them on Spike | the RISC-V GCC with picolibc, the Linux GCC with glibc, Spike, `clang`, `libclang`, `clang-format`, `clang-tidy`, Rust with the RV32 bare-metal targets, `rustfmt`, `clippy`, `cargo-audit`, `cargo-deny` and `cargo-binutils` |
 | 3 | [`ci-act4`](ci-act4.md) | ACT4 certification | Sail, the dependencies of one ACT4 commit |
 | 4 | [`dev_tools`](dev-tools.md) | Dev Container | GTKWave, the user `dev` |
 
@@ -117,8 +117,9 @@ Each base image has a workflow that runs every day (UTC) with no field to fill i
 | `Spike image` | every day, 03:00 | the latest upstream commit with green CI (it can wait up to 60 minutes for a running one) |
 | `Rust image` | every day, 03:00 | the latest stable release of Rust, `cargo-audit`, `cargo-deny` and `cargo-binutils` |
 | `GCC image` | every day, 03:00 | the latest commit of `riscv-gnu-toolchain` whose `Build` succeeded |
+| `Glibc image` | every day, 03:20, and when `GCC image` finishes | the `riscv-gnu-toolchain` commit of the latest `base-gcc` and the highest `vX.Y` release of the Linux kernel |
 | `Sail image` | every day, 03:00 | the latest commit of the Sail `master` whose upstream `ci.yml` passed and that declares the Sail version the latest green ACT4 commit requires |
-| `CI images` | every day, 03:00, when `GHDL image`, `Yosys image`, `Yices image`, `Bitwuzla image`, `GCC image`, `Picolibc image`, `Spike image`, `Rust image` or `Sail image` finishes, and when `Tools watch` sees a new release of Tools | the latest `uv` of series 0, Tools, the GHDL plugin, the static analysis tools, the nine bases above, GTKWave, and the image of the level below at each level |
+| `CI images` | every day, 03:00, when `GHDL image`, `Yosys image`, `Yices image`, `Bitwuzla image`, `GCC image`, `Picolibc image`, `Spike image`, `Rust image`, `Sail image` or `Glibc image` finishes, and when `Tools watch` or `Org guides watch` dispatches it | the latest `uv` of series 0, Tools, the GHDL plugin, the static analysis tools, the base images above, GTKWave, and the image of the level below at each level |
 | `Flutter image` | every day, 03:20 | the latest stable release of Flutter |
 | `Tools watch` | every 20 minutes | the latest `vX.Y.Z` release of Tools, compared with the `tools.commit` label of `ci-vhdl:latest`; if they differ, it dispatches `CI images` with `from_level` set to `vhdl`. It does not dispatch while a `CI images` run is queued or running, nor for three hours after a failed run |
 | `Org guides watch` | every 30 minutes | the tip of the `main` of `insper-riscv/.github`, compared with the `org-guides.commit` label of `ci-vhdl:latest` and of `ci-flutter:latest`; if it differs, it dispatches `CI images` with `from_level` set to `vhdl` or `Flutter image`. An image without the label is left to the nightly run, and the queue and post-failure wait rules are those of `Tools watch` |
@@ -134,7 +135,7 @@ Each level has a stage before it, and the stage says what it selected in an anno
 | Stage | Level | What it selects and reports |
 | :--- | :--- | :--- |
 | `plan-vhdl` | 1, `ci-vhdl` | the versions of uv, Python, cocotb, click, Tools and the static analysis tools and the commits of GHDL, Yosys, SBY, Yices, Bitwuzla and the GHDL plugin |
-| `plan-elf` | 2, `ci-elf` | the commits of the GCC, picolibc and Spike, the number of library variants of the GCC, and the versions of Rust and of the `cargo` tools of `base-rust` |
+| `plan-elf` | 2, `ci-elf` | the commits of the GCC, picolibc and Spike, the digest of `base-glibc`, the number of library variants of the GCC, and the versions of Rust and of the `cargo` tools of `base-rust` |
 | `plan-act4` | 3, `ci-act4` | the commit of Sail and its version, and the commit of ACT4 |
 | `plan-dev_tools` | 4, `dev_tools` | the commit of GTKWave |
 
@@ -152,15 +153,14 @@ Each architecture is built on a runner of its own (`ubuntu-26.04` for `linux/amd
 
 ### 4.1. Manual runs
 
-Every image workflow can be started in **Actions → Run workflow**. The `confirm` field is required (see section 5). The components also have `commit` (empty: the latest) and `force` (rebuild and republish even if the image for that commit exists). `CI images` has `from_level` instead of `force`: it rebuilds that level and the ones above it, whatever is published; the other fields are in the file of each image.
+Every image workflow can be started in **Actions → Run workflow**. Section 5 says who can start them. The components have `commit` (empty: the latest) and `force` (rebuild and republish even if the image for that commit exists). `CI images` has `from_level` instead of `force`: it rebuilds that level and the ones above it, whatever is published; the other fields are in the file of each image.
 
 ## 5. Publishing and security
 
 The image workflows publish to `ghcr.io/<organization>/`, with the run's own `GITHUB_TOKEN`. The visibility of each package (public or private) is set in the package's settings on GitHub, not by the workflow. All the packages must be reachable by whoever will use them, and `CI images` reads the component packages.
 
-The manual run of any of the image workflows asks for the `confirm` field, equal to the value of the `IMAGE_PUBLISH_SECRET` secret. Write access to the repository controls who triggers the workflow, and the secret controls who publishes. No `confirm` is asked of scheduled runs (their gate is the protection of `main`), of runs that follow the end of another workflow, or of the ones `Tools watch` and `Org guides watch` dispatch from `main`.
+GitHub authorizes manual runs, both publication and cleanup: only a member of the organization with write permission on the repository can start a workflow. Scheduled runs and the ones `Tools watch` and `Org guides watch` dispatch start from `main`, and its protection is the gate for that path.
 
-To set it up, in the repository: **Settings → Secrets and variables → Actions → New repository secret**, named `IMAGE_PUBLISH_SECRET`, with any phrase as the value (for example `openssl rand -hex 32`).
 
 ## 6. Cleaning old versions
 
@@ -178,8 +178,10 @@ scripts/cleanup-images.sh --delete base-gcc     # really deletes
 | Minimum age | a version younger than `MIN_AGE_MINUTES` (120 by default) is never deleted, because a publication pushes the image of each architecture without a tag and tags the manifest above them only at the end |
 | No `latest` | a package with no version tagged `latest`, or whose manifest cannot be read, is left untouched |
 | Missing manifest | a manifest that `latest` references and that is no longer in the registry is reported as a warning and does not stop the run |
+| Read error | any other error while reading a manifest (network, rate limit, authentication) leaves the package untouched |
+| Arguments | an unknown option, a name that is not a package or a `MIN_AGE_MINUTES` that is not an integer exit with status 2, deleting nothing |
 
-The workflow `Clean up old image versions` runs it by hand, with the same `confirm` field as the publications. With `delete` on it also refuses to run while any image workflow is queued or running.
+The workflow `Clean up old image versions` runs it by hand. With `delete` on it also refuses to run while any image workflow is queued or running.
 
 ---
 

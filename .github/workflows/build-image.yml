@@ -36,6 +36,10 @@ on:
         required: false
         type: string
         default: ""
+      check-env:
+        description: NAME=value lines given to the check as environment variables (never put values in the script)
+        type: string
+        default: ""
       check:
         description: "A shell script run inside each architecture's image before it is pushed (empty: none; an image built FROM scratch has no shell and checks itself while it builds)"
         required: false
@@ -49,6 +53,9 @@ on:
       digest:
         description: "Digest of the published manifest, the one the first tag points to"
         value: ${{ jobs.publish.outputs.digest }}
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -107,8 +114,11 @@ jobs:
         if: inputs.check != ''
         env:
           CHECK: ${{ inputs.check }}
+          CHECK_ENV: ${{ inputs.check-env }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          docker run --rm --platform linux/${{ matrix.arch }} ci-image:${{ matrix.arch }} \
+          printf '%s\n' "$CHECK_ENV" > "$RUNNER_TEMP/check.env"
+          docker run --rm --env-file "$RUNNER_TEMP/check.env" --platform "linux/$ARCH" "ci-image:$ARCH" \
             bash -euo pipefail -c "$CHECK"
 
       - name: When the image is built
@@ -149,7 +159,7 @@ jobs:
           IMAGE: ${{ inputs.image }}
         run: echo "value=${IMAGE##*/}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: digest-${{ steps.key.outputs.value }}-${{ matrix.arch }}
           path: /tmp/digests/*
@@ -173,7 +183,7 @@ jobs:
           IMAGE: ${{ inputs.image }}
         run: echo "value=${IMAGE##*/}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           path: /tmp/digests
           pattern: digest-${{ steps.key.outputs.value }}-*

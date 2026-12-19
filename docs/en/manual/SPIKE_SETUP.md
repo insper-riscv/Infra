@@ -84,12 +84,12 @@ sudo chmod 755 /opt/riscv-foundation
 This script and the one in section 3 run as whichever owner was chosen in
 sections 2.1/2.2:
 
-- **Workstation (section 2.1)**: as the `runner` user (or someone in its
+- On a **workstation (section 2.1)**, run as the `runner` user (or someone in its
   group):
   ```bash
   sudo -u runner bash -c '<script>'
   ```
-- **Test machine (section 2.2)**: via `sudo`:
+- On a **test machine (section 2.2)**, run via `sudo`:
   ```bash
   sudo bash -c '<script>'
   ```

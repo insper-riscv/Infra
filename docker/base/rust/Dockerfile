@@ -78,7 +78,7 @@ RUN set -eu; \
     find /tmp/rust -mindepth 1 -delete; \
     rm -rf "$CARGO_HOME/registry" "$CARGO_HOME/git" "$CARGO_HOME/.crates2.json" "$CARGO_HOME/.crates.toml"; \
     chmod -R a+rX /opt/rust/rustup; \
-    chmod -R a+rwX /opt/rust/cargo
+    chmod -R a+rX,go-w /opt/rust/cargo
 
 # Falha o build, antes de publicar qualquer coisa, se uma ferramenta não roda, se um crate no_std não
 # compila e liga para o RV32IM, ou se o rust-gdb não carrega os pretty-printers (com o gdb do Ubuntu, que
@@ -104,7 +104,8 @@ RUN set -eu; \
     grep -E 'size=3.*\{1, 2, 3\}' <<< "$out" || { echo "$out"; echo "rust-gdb did not load the pretty-printers"; exit 1; }; \
     test -x "$(rustc --print sysroot)/bin/rust-lldb"; \
     rm -rf /tmp/check "$CARGO_HOME/registry"; \
-    chmod -R a+rwX "$CARGO_HOME"
+    find "$CARGO_HOME" -mindepth 1 -maxdepth 1 ! -name bin -exec chmod -R a+rwX {} +; \
+    chmod -R a+rX,go-w "$CARGO_HOME/bin"; chmod 1777 "$CARGO_HOME"
 WORKDIR /
 
 

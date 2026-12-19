@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Constrói a libsupc++ e a libstdc++ do GCC RISC-V para as variantes de
 # biblioteca de uma largura, contra a picolibc já instalada no prefixo desse
 # GCC, e as instala sob DESTDIR. É o estágio C++ de
@@ -18,7 +18,6 @@
 #               construção ser apagada
 #   jobs        quantos lotes são construídos ao mesmo tempo (padrão 1), ou
 #               auto para um lote a cada 7 núcleos (no mínimo 1)
-#
 # Wrappers: cxx-libs-wrappers.sh; um lote: cxx-libs-batch.sh (mesma pasta).
 set -euo pipefail
 here="$(dirname "${BASH_SOURCE[0]}")"
@@ -34,21 +33,22 @@ die() {
   exit 2
 }
 
-# Lê os argumentos e define as globais: width, src, prefix, dest, batch, jobs,
-# threads, tool e cmodel (modelo de código).
+# Lê os argumentos e define width, src, prefix, dest, batch, jobs e cmodel.
 parse_args() {
-  [ "$#" -eq 5 ] || [ "$#" -eq 6 ] || die "usage: $0 <width> <gcc-source> \
+  (($# == 5 || $# == 6)) || die "usage: $0 <width> <gcc-source> \
 <prefix> <destdir> <batch-size> [<jobs>]"
-  width="$1" src="$2" prefix="$3" dest="$4" batch="$5" jobs="${6:-1}"
-  if [ "$jobs" = auto ]; then
+  width="$1" batch="$5" jobs="${6:-1}"
+  src="$(realpath -m "$2")" prefix="$(realpath -m "$3")"
+  dest="$(realpath -m "$4")" # cada lote muda de pasta
+  if [[ "$jobs" = auto ]]; then
     jobs=$(($(nproc) / 7))
-    [ "$jobs" -ge 1 ] || jobs=1
+    ((jobs >= 1)) || jobs=1
   fi
   case "$jobs" in
     '' | *[!0-9]* | 0) die "jobs must be a positive integer or auto" ;;
   esac
   threads=$(($(nproc) / jobs))
-  [ "$threads" -ge 1 ] || threads=1
+  ((threads >= 1)) || threads=1
   tool="$prefix/bin/$tuple"
   case "$width" in
     32) cmodel=medlow ;;
@@ -72,17 +72,17 @@ run_batches() {
   local failed=0 lines pid pids=()
   set -m
   for lines in "$work"/batch.*; do
-    while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do
+    while (($(jobs -rp | wc -l) >= jobs)); do
       wait -n || failed=1
-      [ "$failed" = 0 ] || break 2
+      [[ "$failed" = 0 ]] || break 2
     done
     build_batch "$lines" &
     pids+=("$!")
   done
-  while [ "$failed" = 0 ] && [ -n "$(jobs -rp)" ]; do
+  while [[ "$failed" = 0 ]] && [[ -n "$(jobs -rp)" ]]; do
     wait -n || failed=1
   done
-  [ "$failed" = 0 ] && return 0
+  [[ "$failed" = 0 ]] && return 0
   for pid in "${pids[@]}"; do kill -- "-$pid" 2>/dev/null || true; done
   wait || true
   exit 1

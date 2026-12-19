@@ -59,6 +59,8 @@ RUN git config --system --add safe.directory /opt/flutter \
 # Os guias de contribuição da organização: só a pasta contributing/ de insper-riscv/.github, no commit
 # dado ou na ponta da main, em /opt/org-guides. O .tag guarda o commit e depois a data dele.
 FROM ${BASE_IMAGE} AS org-guides
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG ORG_GUIDES_COMMIT
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git \
@@ -75,6 +77,8 @@ RUN repo=https://github.com/insper-riscv/.github \
 
 # A imagem final: o SDK, o que compila e empacota um aplicativo GTK, as ferramentas de lint e os guias.
 FROM ${BASE_IMAGE}
+# bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates curl git unzip xz-utils zip \

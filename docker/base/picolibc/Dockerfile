@@ -59,7 +59,7 @@ RUN case "${LIBS_SET}" in default|full|small|tiny|act4|none) ;; *) echo "LIBS_SE
 # libmpc3 e libmpfr6 são o que o cc1 do GCC RISC-V liga; o resto é o que a configuração
 # das bibliotecas do alvo no fonte do GCC pede ao host.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates git python3 meson ninja-build build-essential libmpc-dev libmpfr-dev libgmp-dev \
       zlib1g-dev gawk bison flex texinfo \
  && rm -rf /var/lib/apt/lists/*
