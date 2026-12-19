@@ -32,7 +32,7 @@ A versão da glibc, `2.44`, vem de `version.h` do submódulo `glibc`. O kernel m
 
 ### 2.1. Cabeçalhos do kernel
 
-O release é a tag de mainline `vX.Y` mais alta do repositório de Linus Torvalds, sem `-rc` e sem pontos estáveis `X.Y.Z`, nunca uma branch em movimento. O `Dockerfile` baixa o `linux-X.Y.tar.xz` do cdn.kernel.org, confere o sha256 contra o `sha256sums.asc` do mesmo diretório e o commit que o `git archive` grava no tarball contra `KERNEL_COMMIT`, instala com `make headers_install ARCH=riscv` e entrega o resultado ao `configure` do `riscv-gnu-toolchain` em `--with-linux-headers-src`, que o usa no lugar dos `linux-headers` dele. Um release novo do kernel dá outra tag de imagem, e o workflow o constrói.
+O release é a tag de mainline `vX.Y` mais alta do repositório de Linus Torvalds, sem `-rc` e sem pontos estáveis `X.Y.Z`, nunca uma branch em movimento. O `Dockerfile` baixa o `linux-X.Y.tar.xz` do cdn.kernel.org, confere a assinatura PGP do `sha256sums.asc` do mesmo diretório (a chave tem de ser a de `KERNEL_KEY`), o sha256 contra ele e o commit que o `git archive` grava no tarball contra `KERNEL_COMMIT`, instala com `make headers_install ARCH=riscv` e entrega o resultado ao `configure` do `riscv-gnu-toolchain` em `--with-linux-headers-src`, que o usa no lugar dos `linux-headers` dele. Um release novo do kernel dá outra tag de imagem, e o workflow o constrói.
 
 ## 3. Verificação do build
 

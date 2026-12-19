@@ -303,7 +303,9 @@ RUN set -e; \
       'pub fn f(v: &alloc::vec::Vec<u32>) -> u32 { v.iter().sum() }' > "$tmp/std/src/lib.rs"; \
     RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_DEBUG=2 RUSTFLAGS="-Ctarget-feature=+m,+c,+zba" \
       cargo build --quiet --release -Zbuild-std=core,alloc --target riscv32i-unknown-none-elf --manifest-path "$tmp/std/Cargo.toml"; \
-    rm -rf "$tmp"; chmod -R a+rwX "$CARGO_HOME"; \
+    rm -rf "$tmp"; \
+    find "$CARGO_HOME" -mindepth 1 -maxdepth 1 ! -name bin -exec chmod -R a+rwX {} +; \
+    chmod -R a+rX,go-w "$CARGO_HOME/bin"; chmod 1777 "$CARGO_HOME"; \
     echo "rust-gdb  $(rust-gdb --version | head -n 1)"
 
 # Falha o build se o GDB, num ambiente vazio (env -i), não roda Python, roda um Python de outra série
