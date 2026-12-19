@@ -10,8 +10,8 @@
 | `.github/workflows/` | The workflows of section 2 |
 | `.github/scripts/` | The scripts of section 3 |
 | `.github/actions/` | The composite actions of section 4 |
-| `scripts/` | The list of GCC variants, the pre-built set of the libraries, the build of the C++ libraries, the `libs-build` that generates a variant on demand and the cleanup of old versions of the packages |
-| `tests/` | The tests of the `version-bump` action, of `.dockerignore` (`test_dockerignore.py`), of the package cleanup and of the on-demand library scripts, and `isa_extensions.py`, which checks the Phase 1 extensions in `ci-elf` |
+| `scripts/` | The list of GCC variants, the pre-built set of the libraries, the build of the C++ libraries, the `libs-build` that generates a variant on demand with the reduced GCC tree it needs, the source paths of GDB and the cleanup of old versions of the packages |
+| `tests/` | The tests of the `version-bump` action, of `.dockerignore` (`test_dockerignore.py`), of the package cleanup and of the on-demand library scripts, the `libs-*.sh` shell tests, which generate, link and debug the libraries inside `ci-elf`, and `isa_extensions.py`, which checks the Phase 1 extensions in it |
 | `pyproject.toml` and `uv.lock` | The environment of the tests and of the Python tools of the guides (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` and `ruff`) |
 | `docs/` | The documents, in `en/` and `pt-br/` |
 
@@ -19,7 +19,7 @@
 
 | Group | Workflows |
 | :--- | :--- |
-| Images | One per base image, `Flutter image`, `CI images` for the levels `ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools` and the shared build |
+| Images | One per tool of the base images, `Flutter image`, `CI images` for the levels `ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools` and the shared build |
 | Updates | `Tools watch`, `Org guides watch` and the warning about changed recipes |
 | Verification | `lint`, the check of the tree, `Libs build test` and the self-test of the `version-bump` action |
 | Maintenance | The cleanup of old versions |
