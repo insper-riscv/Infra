@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Funções de scripts/cleanup-images.sh que leem o registro e as versões de um
 # pacote: o que o `latest` alcança, o que ele mantém e o que sobra para apagar.
 # Biblioteca: é lida com `source` por aquele script e não roda sozinha.
@@ -11,7 +11,7 @@
 # incompleta. Argumentos: a imagem e a profundidade.
 children() {
   local image="$1" depth="${2:-0}" raw digests sub child digest
-  [[ "$depth" -lt 4 ]] || {
+  ((depth < 4)) || {
     echo "manifest tree too deep: $image" >&2
     return 1
   }

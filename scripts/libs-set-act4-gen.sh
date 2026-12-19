@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Regenera o conteúdo de scripts/libs-set-act4.txt: os diretórios de variante
 # do GCC que os testes do ACT4 (e os perfis completos de integração) usam.
 # Ferramenta de manutenção, que não roda no CI. Para cada `# MARCH:` dos
@@ -18,7 +18,9 @@ set -euo pipefail
 
 tool="${LIBS_TOOL:-/opt/riscv-foundation/riscv32-elf/bin/riscv32-unknown-elf}"
 # Extensões que o processador implementa; um MARCH com outra fica de fora.
-readonly EXT='zicsr|zifencei|zicclsm|zicntr|zihpm|zmmul|zba|zbb|zbs|zbc|zbkb|zbkc|zbkx|zca|zcb|zcmop|zcmp|zimop|zicond'
+EXT='zicsr|zifencei|zicclsm|zicntr|zihpm|zmmul|zba|zbb|zbs|zbc'
+EXT+='|zbkb|zbkc|zbkx|zca|zcb|zcmop|zcmp|zimop|zicond'
+readonly EXT
 readonly MARCH_RE="^rv32[ie]m?c?(_($EXT))*$"
 
 # Imprime os -march dos cabeçalhos `# MARCH:` das pastas rv32i e rv32e que
@@ -38,7 +40,7 @@ variant_dir() {
 
 main() {
   local tests="${1:-}" march
-  [[ "$#" -ge 1 && -d "$tests/rv32i" ]] || {
+  { (($# >= 1)) && [[ -d "$tests/rv32i" ]]; } || {
     echo "usage: $0 <act4-tests> [<march>...]" >&2
     exit 2
   }

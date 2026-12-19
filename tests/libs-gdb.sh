@@ -1,8 +1,8 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Teste da depuração na imagem ci-elf: gera as bibliotecas de uma variante,
-# compila um programa C++, para no simulador dentro de memcpy e printf (picolibc),
-# de funções da libstdc++ e da libsupc++ e de uma da libgcc e confere que o GDB lista o
-# código fonte de cada uma.
+# compila um programa C++, para no simulador dentro de memcpy e printf
+# (picolibc), de funções da libstdc++ e da libsupc++ e de uma da libgcc e
+# confere que o GDB lista o código fonte de cada uma.
 #
 #   tests/libs-gdb.sh [<march>:<mabi>]
 #
@@ -16,7 +16,9 @@ prefix="${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}"
 read -ra libs_build <<<"${LIBS_BUILD:-libs-build}"
 tool="$prefix/bin/riscv32-unknown-elf"
 # Onde o picolibc.ld põe a flash e a RAM, que o simulador só tem se pedir.
-readonly SIM_MEMORY="--memory-region 0x10000000,0x1000000 --memory-region 0x20000000,0x1000000"
+SIM_MEMORY="--memory-region 0x10000000,0x1000000"
+SIM_MEMORY+=" --memory-region 0x20000000,0x1000000"
+readonly SIM_MEMORY
 work=""
 # As funções em que o programa para: picolibc, libstdc++ e libgcc.
 readonly FUNCTIONS=(memcpy _M_replace __cxa_throw __udivdi3 printf)
@@ -66,8 +68,9 @@ check_listings() {
     grep -qE "No such file|Source file is more recent" <<<"$out" \
       && fail "no source for $fn: $out"
     grep -qE "^[0-9]+[[:space:]]" <<<"$out" || fail "no listing for $fn: $out"
-    echo "ok    stopped in $fn and listed $(sed -n 's/.* at \(.*\)/\1/p' <<<"$out" \
-      | head -n 1)"
+    echo "ok    stopped in $fn and listed $(
+      sed -n 's/.* at \(.*\)/\1/p' <<<"$out" | head -n 1
+    )"
   done
 }
 

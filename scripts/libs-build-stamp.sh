@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # A saída de scripts/libs-build.sh: copia os arquivos da picolibc e da
 # libstdc++ para --out e escreve o stamp.json, com a chave de cache do Tools
 # (march, mabi, width, picolibc_commit, gcc_commit) e o sha256 de cada .a.

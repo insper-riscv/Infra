@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # A construção de um lote de variantes de scripts/cxx-libs.sh. O GCC da
 # base-gcc é instalado sem o fonte nem a árvore de construção, então as
 # bibliotecas do alvo são configuradas a partir do fonte gcc do mesmo commit do
@@ -66,7 +66,7 @@ configure_and_make() {
 # lote e o arquivo com as linhas dele.
 drop_default_variant() {
   local dir="$1" lines="$2"
-  if [ "$width" = 64 ] || ! grep -q '^\.;' "$lines"; then
+  if [[ "$width" = 64 ]] || ! grep -q '^\.;' "$lines"; then
     find "$dir/inst$prefix/$tuple/lib" -maxdepth 1 -type f \
       \( -name 'libstdc++*' -o -name 'libsupc++*' \) -delete
     find "$dir/inst$prefix/$tuple"/include/c++/*/"$tuple" \

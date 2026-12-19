@@ -100,7 +100,7 @@ WORKDIR /
 # Falha o build, antes de publicar qualquer coisa, se o compilador não roda, não lista as quatro variantes,
 # ou se um programa C e um C++ (com contêiner e exceção) não compilam e ligam, estático e dinâmico, para
 # cada uma. Nada é executado: a execução se valida no Linux em RV32 e RV64 do Roadmap.
-COPY docker/base/glibc/smoke.sh docker/base/glibc/programs.sh /usr/local/share/glibc-smoke/
+COPY docker/base/glibc/smoke.sh docker/base/glibc/smoke-lib.sh docker/base/glibc/programs.sh /usr/local/share/glibc-smoke/
 RUN KERNEL_VERSION="${KERNEL_TAG#v}" PATH="${PREFIX}/bin:${PATH}" bash /usr/local/share/glibc-smoke/smoke.sh \
  && rm -r /usr/local/share/glibc-smoke
 

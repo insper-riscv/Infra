@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # O estágio da libgcc de scripts/libs-build.sh, e a configuração do GCC que ele
 # e scripts/gcc-support.sh compartilham. A libgcc é construída a partir do
 # fonte reduzido do GCC e do "suporte" que scripts/gcc-support.sh gerou na

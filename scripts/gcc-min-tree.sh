@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Reduz o fonte do GCC ao mínimo de que a libstdc++ precisa para ser construída
 # contra o compilador instalado (cerca de 260 MB no lugar do fonte inteiro), e
 # confere que o fonte é da mesma versão desse compilador. É o que a imagem
@@ -12,13 +12,13 @@
 #   gcc-version  a saída de gcc -dumpfullversion do compilador instalado;
 #                quando dada, tem de ser igual ao gcc/BASE-VER do fonte
 #
-# O que fica: as pastas de MIN_DIRS (sem o testsuite da libstdc++, de
-# que sobram só os Makefile.in), os .h e .def de gcc/, os arquivos da raiz (configure, scripts do
-# libtool e do autoconf), os arquivos de MIN_FILES e o config-lang.in de cada
-# linguagem, que o configure da raiz lê. Se o GCC passar a pedir outro arquivo,
-# o configure ou o make da libstdc++ falha por arquivo que falta, e
-# scripts/libs-build.sh diz que a árvore reduzida é a causa e que este script é
-# que se atualiza.
+# O que fica: as pastas de MIN_DIRS (sem o testsuite da libstdc++, de que
+# sobram só os Makefile.in), os .h e .def de gcc/, os arquivos da raiz
+# (configure, scripts do libtool e do autoconf), os arquivos de MIN_FILES e o
+# config-lang.in de cada linguagem, que o configure da raiz lê. Se o GCC passar
+# a pedir outro arquivo, o configure ou o make da libstdc++ falha por arquivo
+# que falta, e scripts/libs-build.sh diz que a árvore reduzida é a causa e que
+# este script é que se atualiza.
 set -euo pipefail
 
 readonly MIN_DIRS=(libstdc++-v3 libgcc config include libiberty libbacktrace)
@@ -76,7 +76,7 @@ copy_tree() {
 }
 
 main() {
-  [[ "$#" -ge 2 && "$#" -le 3 ]] \
+  (($# >= 2 && $# <= 3)) \
     || die "usage: $0 <gcc-source> <dest> [<gcc-version>]"
   check_source "$@"
   copy_tree "$1" "$2"

@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Imprime as linhas do -print-multi-lib do GCC instalado (<diretório>;<flags>)
 # que pertencem ao conjunto pré-compilado de uma largura. É o que
 # docker/base/picolibc/Dockerfile constrói (a picolibc e a libstdc++) e o que
@@ -11,8 +11,9 @@
 #
 #   width        32 ou 64 (para 32, a raiz do diretório de bibliotecas e toda
 #                variante rv32; para 64, toda variante rv64)
-#   set          default (só a raiz, rv32i/ilp32, o que a imagem sempre traz), act4 (as variantes de RV32 de libs-set-act4.txt e nenhuma de
-#                RV64), full (toda variante da largura), small (sem
+#   set          default (só a raiz, rv32i/ilp32, o que a imagem sempre
+#                traz), act4 (as variantes de RV32 de libs-set-act4.txt e
+#                nenhuma de RV64), full (toda variante da largura), small (sem
 #                A e sem B) ou tiny (small, só a base I e só o ABI natural de
 #                cada float), none (nada: todas saem do libs-build) ou headers
 #                (só a raiz, de onde a receita tira os cabeçalhos do conjunto
@@ -26,7 +27,9 @@ ACT4_FILE="$(dirname "${BASH_SOURCE[0]}")/libs-set-act4.txt"
 readonly ACT4_FILE
 # Letras do -march (a base, as extensões de uma letra) e o ABI de um diretório
 # do GCC, como rv32imafdc_zicsr_zca/ilp32d, que o filtro lê.
-readonly DIR_RE='^(\.|rv(32|64)([ie])(m?)(a?)(f?)(d?)(c?)[a-z0-9_]*/([a-z0-9]+))$'
+DIR_RE='^(\.|rv(32|64)([ie])(m?)(a?)(f?)(d?)(c?)'
+DIR_RE+='[a-z0-9_]*/([a-z0-9]+))$'
+readonly DIR_RE
 
 # Imprime a mensagem no stderr e termina com status 2 (uso errado).
 die() {
@@ -65,7 +68,7 @@ in_set() {
 main() {
   local width="${1:-}" set="${2:-}" tool pick line
   tool="${3:-/opt/riscv-foundation/riscv32-elf/bin/riscv32-unknown-elf}"
-  [[ "$#" -ge 2 ]] || die "usage: $0 <width> <set> [<tool-prefix>]"
+  (($# >= 2)) || die "usage: $0 <width> <set> [<tool-prefix>]"
   case "$width" in
     32) pick='^(\.|rv32)' ;;
     64) pick='^rv64' ;;
@@ -73,9 +76,10 @@ main() {
   esac
   [[ "$set" =~ ^(default|full|small|tiny|act4|none|headers)$ ]] \
     || die "set must be default, full, small, tiny, act4, none or headers"
-  "$tool-gcc" -print-multi-lib | { grep -E "$pick" || true; } | while read -r line; do
-    if in_set "${line%%;*}" "$set"; then echo "$line"; fi
-  done
+  "$tool-gcc" -print-multi-lib | { grep -E "$pick" || true; } \
+    | while read -r line; do
+      if in_set "${line%%;*}" "$set"; then echo "$line"; fi
+    done
 }
 
 main "$@"

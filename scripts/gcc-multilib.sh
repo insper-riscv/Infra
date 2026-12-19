@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Imprime a lista das variantes de biblioteca RISC-V no formato da opção do
 # GCC --with-multilib-generator: <march>-<mabi>--, separadas por ponto e
 # vírgula. O GCC de docker/base/gcc é construído com esta lista, e a picolibc
@@ -33,11 +33,11 @@ die() {
 }
 
 parse_args() {
-  while [ "$#" -gt 0 ]; do
+  while (($# > 0)); do
     case "$1" in
       --count) count=true ;;
       --width)
-        [ "$#" -ge 2 ] || die "--width needs 32 or 64"
+        (($# >= 2)) || die "--width needs 32 or 64"
         [[ "$2" =~ ^(32|64)$ ]] || die "--width needs 32 or 64, not '$2'"
         widths="$2"
         shift
@@ -51,9 +51,9 @@ parse_args() {
 # Imprime os ABIs de uma base e de um float (vazio, f ou fd); nada para E com D.
 abis_of() {
   local width="$1" base="$2" fp="$3" p=lp64
-  [ "$width" = 32 ] && p=ilp32
-  if [ "$base" = e ]; then
-    [ "$fp" != fd ] && echo "${p}e"
+  [[ "$width" = 32 ]] && p=ilp32
+  if [[ "$base" = e ]]; then
+    [[ "$fp" != fd ]] && echo "${p}e"
     return 0
   fi
   case "$fp" in
@@ -71,10 +71,10 @@ add_width() {
     for mul in "" _zmmul m; do
       m=""
       z=""
-      [ "$mul" = m ] && m="m"
-      [ "$mul" = _zmmul ] && z="_zmmul"
+      [[ "$mul" = m ]] && m="m"
+      [[ "$mul" = _zmmul ]] && z="_zmmul"
       for fp in "" f fd; do
-        [ "$base" = e ] && [ "$fp" = fd ] && continue
+        [[ "$base" = e ]] && [[ "$fp" = fd ]] && continue
         abis=$(abis_of "$width" "$base" "$fp")
         for ext in {,a}:{,c}:{,_zba_zbb_zbs}; do
           IFS=: read -r a c b <<<"$ext"
@@ -90,7 +90,7 @@ main() {
   local width
   parse_args "$@"
   for width in $widths; do add_width "$width"; done
-  if [ "$count" = true ]; then
+  if [[ "$count" = true ]]; then
     echo "${#variants[@]}"
   else
     (IFS=';' && echo "${variants[*]}")

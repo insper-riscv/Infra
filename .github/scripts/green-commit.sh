@@ -1,33 +1,38 @@
-#!/usr/bin/env bash
-# Prints the commit of an upstream repository to build: the latest commit of its branch on which the
-# upstream workflows we depend on succeeded. The projects that use it (Spike, the RISC-V GCC, Sail and
-# ACT4) have no recent release and their branch moves every day, so the image takes a commit their own CI vouches
-# for.
+#!/bin/bash
+# Imprime o commit de um upstream a construir: o mais recente do ramo em que os
+# workflows de que dependemos passaram. Os projetos que o usam (Spike, o GCC
+# RISC-V, Sail e ACT4) não têm release recente e o ramo anda todo dia, então a
+# imagem pega um commit que o CI deles garante.
 #
-# For each recent commit, newest first, every workflow in REQUIRED_WORKFLOWS is looked up on that
-# commit (the runs of the events in UPSTREAM_EVENTS, push by default; a repository that merges
-# through a merge queue has its CI on merge_group):
+# Para cada commit recente, do mais novo ao mais antigo, todo workflow de
+# REQUIRED_WORKFLOWS é consultado naquele commit (as execuções dos eventos de
+# UPSTREAM_EVENTS, push por padrão; um repositório que usa fila de merge tem o
+# CI em merge_group):
 #
-#   green    all succeeded                     -> this is the commit
-#   failed   one of them failed                -> skip it, look at the previous commit
-#   pending  one is queued or running          -> a newer commit may still turn green: wait
-#   none     one never ran, for a commit older -> skip it (nothing vouches for it)
-#            than SETTLE_MINUTES
+#   green    todos passaram                    -> é este o commit
+#   failed   um deles falhou                   -> pula e olha o anterior
+#   pending  um está na fila ou rodando        -> um mais novo ainda pode
+#                                                 passar: espera
+#   none     um nunca rodou, num commit mais   -> pula (nada o garante)
+#            velho que SETTLE_MINUTES
 #
-# With ACCEPT_COMMAND set, a commit is looked at only when that command, run with the commit appended
-# as its last argument, accepts it (exit 0); a commit it rejects (exit 1) is skipped without looking
-# up its workflows (state "rejected"), and any other exit stops the script with an error. The Sail
-# image uses it to take only a commit that declares the Sail version ACT4 requires.
+# Com ACCEPT_COMMAND, um commit só é olhado quando o comando, chamado com o
+# commit como último argumento, o aceita (saída 0); um commit rejeitado (saída
+# 1) é pulado sem consultar os workflows (estado "rejected"), e outra saída
+# encerra o script com erro. A imagem do Sail o usa para pegar só um commit que
+# declara a versão do Sail que o ACT4 exige.
 #
-# While a commit newer than the one found is pending, the script waits (polling every
-# POLL_SECONDS) for up to WAIT_MINUTES, then settles for the newest green one it has. The commit is
-# the only thing written to stdout; the reasoning goes to stderr (and to the step summary).
+# Enquanto um commit mais novo que o achado está pendente, o script espera (a
+# cada POLL_SECONDS) por até WAIT_MINUTES, e então fica com o mais novo que
+# passou. O commit é a única coisa escrita no stdout; o raciocínio vai para o
+# stderr (e para o resumo do passo).
 #
-# Environment: GH_TOKEN (the gh CLI), UPSTREAM_REPO (owner/name) and REQUIRED_WORKFLOWS (the file
-# names, separated by spaces), which are required, and optionally UPSTREAM_BRANCH (master),
-# UPSTREAM_EVENTS (push; the events, separated by spaces, whose runs count),
-# WAIT_MINUTES (60), POLL_SECONDS (60), SETTLE_MINUTES (10), DEPTH (30, at most 100) and
-# ACCEPT_COMMAND (none; split on spaces, so its words must not contain any).
+# Ambiente: GH_TOKEN (o gh), UPSTREAM_REPO (dono/nome) e REQUIRED_WORKFLOWS (os
+# nomes dos arquivos, separados por espaço), obrigatórios, e, opcionais,
+# UPSTREAM_BRANCH (master), UPSTREAM_EVENTS (push; os eventos, separados por
+# espaço, cujas execuções contam), WAIT_MINUTES (60), POLL_SECONDS (60),
+# SETTLE_MINUTES (10), DEPTH (30, no máximo 100) e ACCEPT_COMMAND (nenhum; é
+# dividido nos espaços, então as palavras não podem ter espaço).
 set -euo pipefail
 
 repo="${UPSTREAM_REPO:?UPSTREAM_REPO is required}"
@@ -39,60 +44,41 @@ poll_seconds="${POLL_SECONDS:-60}"
 settle_minutes="${SETTLE_MINUTES:-10}"
 depth="${DEPTH:-30}"
 accept="${ACCEPT_COMMAND:-}"
+chosen="" waiting="" report=""
 
-# log, accepts and state_of are in green-commit-lib.sh.
+# log, accepts e state_of estão em green-commit-lib.sh, e scan_commits,
+# report_choice e publish_summary em green-commit-report.sh.
 # shellcheck source=.github/scripts/green-commit-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/green-commit-lib.sh"
+# shellcheck source=.github/scripts/green-commit-report.sh
+source "$(dirname "${BASH_SOURCE[0]}")/green-commit-report.sh"
 
-deadline=$(($(date +%s) + wait_minutes * 60))
-while true; do
-  commits=$(gh api "repos/$repo/commits?sha=$branch&per_page=$depth" \
-    --jq '.[] | "\(.sha) \(.commit.committer.date)"')
-  chosen=""
-  waiting=""
-  report=""
-  while read -r sha date; do
-    [[ -n "$sha" ]] || continue
-    age=$(($(date +%s) - $(date -d "$date" +%s)))
-    if accepts "$sha"; then st=$(state_of "$sha" "$age"); else st=rejected; fi
-    report+="${sha:0:7} ${date:0:16} $st"$'\n'
-    if [ "$st" = green ]; then
-      chosen="$sha"; break
+main() {
+  local deadline commits
+  deadline=$(($(date +%s) + wait_minutes * 60))
+  while true; do
+    commits=$(gh api "repos/$repo/commits?sha=$branch&per_page=$depth" \
+      --jq '.[] | "\(.sha) \(.commit.committer.date)"')
+    scan_commits "$commits"
+    if [[ -n "$waiting" ]] && (($(date +%s) < deadline)); then
+      log "commit $waiting is still running its workflows; checking again" \
+        "in ${poll_seconds}s"
+      sleep "$poll_seconds"
+      continue
     fi
-    if [ "$st" = pending ]; then waiting="${sha:0:7}"; fi
-  done <<<"$commits"
+    break
+  done
 
-  if [ -n "$waiting" ] && [ "$(date +%s)" -lt "$deadline" ]; then
-    log "commit $waiting is still running its workflows; checking again in ${poll_seconds}s"
-    sleep "$poll_seconds"
-    continue
+  if [[ -z "$chosen" ]]; then
+    log "no commit among the last $depth of $repo@$branch has all of:" \
+      "$workflows${accept:+ (looking only at the commits accepted by: $accept)}"
+    log "$report"
+    exit 1
   fi
-  break
-done
 
-if [ -z "$chosen" ]; then
-  log "no commit among the last $depth of $repo@$branch has all of: $workflows${accept:+ (looking only at the commits accepted by: $accept)}"
-  log "$report"
-  exit 1
-fi
+  report_choice
+  if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then publish_summary; fi
+  echo "$chosen"
+}
 
-log "workflows required: $workflows"
-if [ -n "$accept" ]; then log "commits accepted by: $accept"; fi
-log "$report"
-log "chosen: ${chosen:0:7}${waiting:+ (the newer commit $waiting did not finish in ${wait_minutes} minutes)}"
-if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-  {
-    echo "### Commit of $repo"
-    echo "Required upstream workflows: \`$workflows\`"
-    if [ -n "$accept" ]; then
-      echo
-      echo "Only the commits accepted by \`$accept\` (the others are \`rejected\`)"
-    fi
-    echo
-    echo '```'
-    echo "$report"
-    echo '```'
-    echo "Chosen: \`$chosen\`"
-  } >>"$GITHUB_STEP_SUMMARY"
-fi
-echo "$chosen"
+main "$@"

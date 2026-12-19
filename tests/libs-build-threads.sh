@@ -1,8 +1,9 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Teste do libs-build --threads posix na imagem ci-elf: gera as bibliotecas de
 # rv32imac e rv32im e liga um programa com std::thread, std::mutex,
-# std::shared_mutex e std::shared_ptr. As funções do pthread ficam sem definição (são do porte do
-# FreeRTOS), então o teste prova a compilação e a ligação, não a execução.
+# std::shared_mutex e std::shared_ptr. As funções do pthread ficam sem
+# definição (são do porte do FreeRTOS), então o teste prova a compilação e a
+# ligação, não a execução.
 #
 #   tests/libs-build-threads.sh <pthread-include>
 #
@@ -17,7 +18,9 @@ prefix="${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}"
 read -ra libs_build <<<"${LIBS_BUILD:-libs-build}"
 tool="$prefix/bin/riscv32-unknown-elf"
 # Os símbolos que o programa pode deixar sem definição: o porte os dá.
-readonly PORT_SYMBOLS='^(pthread_|sched_|usleep|nanosleep|clock_gettime|__atomic_)'
+PORT_SYMBOLS='^(pthread_|sched_|usleep|nanosleep|clock_gettime'
+PORT_SYMBOLS+='|__atomic_)'
+readonly PORT_SYMBOLS
 work=""
 
 # Imprime a mensagem no stderr e termina com status 1.
@@ -28,7 +31,8 @@ fail() {
 
 # Escreve o programa de várias tarefas.
 write_program() {
-  printf '%s\n' '#include <memory>' '#include <mutex>' '#include <shared_mutex>' '#include <thread>' \
+  printf '%s\n' '#include <memory>' '#include <mutex>' \
+    '#include <shared_mutex>' '#include <thread>' \
     'extern "C" int getentropy(void *, unsigned long) { return -1; }' \
     'static std::mutex lock;' 'static std::shared_mutex shared;' \
     'int main() {' '  auto total = std::make_shared<int>(0);' \
@@ -62,15 +66,15 @@ check_variant() {
   if [[ "$march" == *a* ]] && grep -q '^__atomic_' <<<"$name"; then
     fail "$march: atomics with the A extension call __atomic_*"
   fi
-  echo "ok    $march: links std::thread, mutexes and shared_ptr; the port gives" \
-    "$(tr '\n' ' ' <<<"$name")"
+  echo "ok    $march: links std::thread, mutexes and shared_ptr;" \
+    "the port gives" "$(tr '\n' ' ' <<<"$name")"
 }
 
 main() {
-  [[ "$#" -eq 1 && -s "$1/pthread.h" ]] || {
+  if (($# != 1)) || [[ ! -s "$1/pthread.h" ]]; then
     echo "usage: $0 <pthread-include>" >&2
     exit 2
-  }
+  fi
   work="$(mktemp -d /tmp/libs-build-threads.XXXXXX)"
   trap 'rm -rf "$work"' EXIT
   write_program

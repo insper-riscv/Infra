@@ -1,9 +1,9 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Teste do libs-build na imagem ci-elf: gera variantes que a imagem traz
 # pré-compiladas e compara o MD5 de cada arquivo com o da biblioteca
-# pré-compilada; depois gera a primeira de novo e
-# compara as duas gerações entre si, byte a byte (o stamp.json inclusive). Sem
-# libs-src/gcc-support na imagem, a libgcc não é gerada nem comparada.
+# pré-compilada; depois gera a primeira de novo e compara as duas gerações
+# entre si, byte a byte (o stamp.json inclusive). Sem libs-src/gcc-support na
+# imagem, a libgcc não é gerada nem comparada.
 #
 #   tests/libs-build-md5.sh [<variante>...]
 #
@@ -16,9 +16,13 @@ set -euo pipefail
 
 prefix="${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}"
 read -ra libs_build <<<"${LIBS_BUILD:-libs-build}"
-readonly support="${LIBS_SRC:-$prefix/libs-src}/gcc-support"
+readonly SUPPORT="${LIBS_SRC:-$prefix/libs-src}/gcc-support"
 readonly FILES=(libc.a libm.a libstdc++.a libstdc++exp.a libsupc++.a)
 work=""
+# digest, compare_prebuilt e specs_sum estão em libs-build-md5-lib.sh.
+# shellcheck source=tests/libs-build-md5-lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/libs-build-md5-lib.sh"
+
 # Imprime a mensagem no stderr e termina com status 1.
 fail() { echo "FAIL: $1" >&2 && exit 1; }
 
@@ -37,38 +41,8 @@ generate() {
     --width "$(sed -E 's/^rv([0-9]+).*/\1/' <<<"$march")" --out "$out"
 }
 
-# MD5 de um arquivo, das .a e .o sem as seções de depuração (os caminhos da
-# construção mudam entre as duas).
-digest() {
-  [[ "$1" != *.[ao] ]] || set -- "$work/strip" "$1"
-  [[ "$#" = 1 ]] || "$prefix/bin/riscv32-unknown-elf-objcopy" -D -g "$2" "$1"
-  if [[ "${2:-}" == *.a ]]; then "$prefix/bin/riscv32-unknown-elf-ar" p "$1"; else cat "$1"; fi | md5sum
-}
-same_md5() { [[ "$(digest "$1")" = "$(digest "$2")" ]]; }
-
-# Compara o MD5 dos arquivos de $2 com os da variante pré-compilada $1.
-compare_prebuilt() {
-  local dir="$1" out="$2" lib path files f
-  lib="$prefix/riscv32-unknown-elf/lib"
-  files=("$lib/picolibc.ld" "$lib/$dir"/crt0*.o)
-  for f in "${FILES[@]}"; do files+=("$lib/$dir/$f"); done
-  [[ ! -d "$support" ]] || files+=("$prefix"/lib/gcc/riscv32-unknown-elf/*/"$dir"/{libgcc.a,crt*.o})
-  for path in "${files[@]}"; do
-    [[ -e "$path" ]] || continue
-    same_md5 "$path" "$out/${path##*/}" \
-      || fail "${path##*/} of $dir differs from the pre-built"
-  done
-  same_md5 "$lib"/../include/c++/*/riscv32-unknown-elf/"$dir"/bits/c++config.h \
-    "$out/include/bits/c++config.h" || fail "c++config.h of $dir differs"
-  echo "ok    $dir: md5 equal to the pre-built (${#files[@]} files)"
-}
-
-# O MD5 dos .specs do GCC da imagem, que a geração não pode mexer.
-specs_sum() { md5sum "$prefix"/lib/gcc/riscv32-unknown-elf/*/*.specs; }
-
-# As variantes a testar sem argumento: até três das que a imagem traz
-# pré-compiladas (.libs-set); numa imagem sem esse arquivo, que traz todas,
-# três variantes fixas.
+# Sem argumento: até três das pré-compiladas (.libs-set) ou, numa imagem sem
+# esse arquivo, que traz todas, três variantes fixas.
 default_variants() {
   if [[ -s "$prefix/.libs-set" ]]; then
     cat "$prefix/.libs-set" "$prefix/.libs-set-rv64" | head -n 3 | cut -d';' -f1
@@ -79,7 +53,7 @@ default_variants() {
 
 main() {
   local dirs=("$@") dir specs_before out
-  [[ "${#dirs[@]}" -gt 0 ]] || mapfile -t dirs < <(default_variants)
+  ((${#dirs[@]} > 0)) || mapfile -t dirs < <(default_variants)
   work="$(mktemp -d /tmp/libs-build-test.XXXXXX)"
   specs_before="$(specs_sum)"
   trap 'rm -rf "$work"' EXIT
@@ -92,7 +66,8 @@ main() {
   diff -r "$work/v${dirs[0]//[\/.]/_}" "$work/again" \
     || fail "two runs of ${dirs[0]} differ"
   echo "ok    ${dirs[0]}: two runs are identical"
-  [[ "$(specs_sum)" = "$specs_before" ]] || fail "libs-build changed the image specs"
+  [[ "$(specs_sum)" = "$specs_before" ]] \
+    || fail "libs-build changed the image specs"
   echo "ok    the specs of the image are untouched"
 }
 
