@@ -34,6 +34,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: yosys-image
   cancel-in-progress: false

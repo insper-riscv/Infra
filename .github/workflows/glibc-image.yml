@@ -35,6 +35,9 @@ on:
     types: [completed]
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: glibc-image
   cancel-in-progress: false

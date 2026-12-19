@@ -38,6 +38,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: sail-image
   cancel-in-progress: false

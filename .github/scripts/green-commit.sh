@@ -52,6 +52,7 @@ while true; do
   waiting=""
   report=""
   while read -r sha date; do
+    [[ -n "$sha" ]] || continue
     age=$(($(date +%s) - $(date -d "$date" +%s)))
     if accepts "$sha"; then st=$(state_of "$sha" "$age"); else st=rejected; fi
     report+="${sha:0:7} ${date:0:16} $st"$'\n'
