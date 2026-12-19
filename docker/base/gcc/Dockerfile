@@ -46,7 +46,7 @@ RUN test -n "${PYTHON_VERSION}" \
 # libncurses-dev é só do GDB (a biblioteca de terminal da linha de comando e da interface de texto), e
 # guile-<série>-dev e pkg-config também (o Guile embutido, que o configure do GDB acha pelo pkg-config).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       autoconf automake autotools-dev curl python3 \
       libmpc-dev libmpfr-dev libgmp-dev gawk build-essential bison flex texinfo \
       gperf libtool patchutils bc zlib1g-dev libexpat1-dev git ca-certificates \
@@ -178,7 +178,7 @@ RUN test -n "${OPENOCD_COMMIT}" \
 
 # As bibliotecas dos adaptadores (libusb, libftdi1, hidapi e libjaylink) e o interpretador Tcl (jimtcl).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential autoconf automake libtool pkg-config texinfo git ca-certificates \
       libusb-1.0-0-dev libftdi1-dev libhidapi-dev libjaylink-dev libjim-dev \
  && rm -rf /var/lib/apt/lists/*

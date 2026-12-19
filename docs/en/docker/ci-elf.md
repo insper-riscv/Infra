@@ -20,7 +20,7 @@
 | `libmpc3` and `libmpfr6` | the libraries `cc1` of the RISC-V GCC links against, from Ubuntu | `/usr/lib` |
 | `clang-format` and `clang-tidy` | those of the LLVM Ubuntu 26.04 packages, to check C and C++ code | `/usr/bin` |
 | `clang` and `libclang` | of the same LLVM: `clang` compiles the C of the `-sys` crates for the host and for RV32, and `libclang` is the library `bindgen` loads to generate the bindings | `/usr/bin`, `/usr/lib` |
-| Rust | the directory of [`base-rust`](base-rust.md): the stable toolchain with `rustfmt`, `clippy`, `rust-src`, `llvm-tools` and the RV32 bare-metal targets, `cargo-audit`, `cargo-deny`, `cargo-binutils` and the `rust-gdb` and `rust-lldb` scripts. `CARGO_HOME` is writable by any user, for the index and the dependencies `cargo` downloads | `/opt/rust` (`RUSTUP_HOME` at `/opt/rust/rustup`, `CARGO_HOME` at `/opt/rust/cargo`) |
+| Rust | the directory of [`base-rust`](base-rust.md): the stable toolchain with `rustfmt`, `clippy`, `rust-src`, `llvm-tools` and the RV32 bare-metal targets, `cargo-audit`, `cargo-deny`, `cargo-binutils` and the `rust-gdb` and `rust-lldb` scripts. `CARGO_HOME` is writable by any user, for the index and the dependencies `cargo` downloads, except for `bin` | `/opt/rust` (`RUSTUP_HOME` at `/opt/rust/rustup`, `CARGO_HOME` at `/opt/rust/cargo`) |
 
 The GCC, GDB, OpenOCD, picolibc, Spike and Rust are already on the `PATH`, and `RUST_GDB=riscv32-unknown-elf-gdb` makes `rust-gdb` open the RISC-V GDB of `base-gcc` with the Rust pretty-printers (they need a GDB with Python). The executables of the RISC-V GCC are named `riscv32-unknown-elf-*`, so they do not clash with the host `gcc` that comes from `ci-vhdl`.
 

@@ -15,7 +15,7 @@
 | `rust-gdb` and `rust-lldb` | the scripts that ship with `rustc`, with the Rust pretty-printers in `lib/rustlib/etc` of the toolchain; `rust-gdb` runs the GDB named by `RUST_GDB` and `rust-lldb` the `lldb` on the `PATH` | `/opt/rust/cargo/bin` |
 | `/opt/rust/.tag` | four lines, one for the `rustc` version, one for the `cargo-audit` version, one for the `cargo-deny` version and one for the `cargo-binutils` version | `/opt/rust` |
 
-`RUSTUP_HOME` is readable by any user and `CARGO_HOME` is writable by any user, so `cargo` can keep the index and the dependencies it downloads there. The image has no file system besides `/opt/rust`, so whoever copies it sets `RUSTUP_HOME=/opt/rust/rustup` and `CARGO_HOME=/opt/rust/cargo` and puts `/opt/rust/cargo/bin` on the `PATH`.
+`RUSTUP_HOME` is readable by any user `CARGO_HOME` is writable too, so `cargo` can keep the index and the dependencies it downloads there, except for `bin`, which only `root` changes. The image has no file system besides `/opt/rust`, so whoever copies it sets `RUSTUP_HOME=/opt/rust/rustup` and `CARGO_HOME=/opt/rust/cargo` and puts `/opt/rust/cargo/bin` on the `PATH`.
 
 ### 1.1. Debugging
 
