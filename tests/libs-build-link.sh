@@ -2,7 +2,8 @@
 # Teste do libs-build na imagem ci-elf: para variantes fora do conjunto
 # pré-compilado, gera as bibliotecas e compila e liga um programa C e um C++
 # (contêiner e exceção) só com elas, com os flags que o Tools passa:
-# -isystem <out>/include, -B <out>/ e -L <out>.
+# -isystem <out>/include, -B <out>/ e -L <out>. Numa imagem sem
+# libs-src/gcc-support a libgcc é a do GCC instalado, e não a de <out>.
 #
 #   tests/libs-build-link.sh [<march>:<mabi>...]
 #
@@ -28,7 +29,8 @@ fail() {
 # cabeçalhos de $1, e confere no .map que a libc (e a libstdc++) são as de $1.
 link_program() {
   local out="$1" src="$2" march="$3" mabi="$4" cc="$tool-gcc"
-  local libs=(libc.a libsemihost.a libgcc.a)
+  local libs=(libc.a libsemihost.a)
+  [[ ! -d "${LIBS_SRC:-$prefix/libs-src}/gcc-support" ]] || libs+=(libgcc.a)
   local specs=picolibc.specs lib script=()
   if [[ "$src" == *.cc ]]; then
     # O picolibc.ld descarta o .eh_frame, então C++ pede o picolibcpp.ld.

@@ -2,7 +2,9 @@
 # Teste do libs-build na imagem ci-elf: gera variantes que a imagem traz
 # pré-compiladas e compara o MD5 de cada arquivo com o da biblioteca
 # pré-compilada; depois gera a primeira de novo e
-# compara as duas gerações entre si, byte a byte (o stamp.json inclusive).
+# compara as duas gerações entre si, byte a byte (o stamp.json inclusive). Numa
+# imagem sem libs-src/gcc-support o libs-build não gera a libgcc, e ela não é
+# comparada.
 #
 #   tests/libs-build-md5.sh [<variante>...]
 #
@@ -15,6 +17,7 @@ set -euo pipefail
 
 prefix="${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}"
 read -ra libs_build <<<"${LIBS_BUILD:-libs-build}"
+readonly support="${LIBS_SRC:-$prefix/libs-src}/gcc-support"
 readonly FILES=(libc.a libm.a libstdc++.a libstdc++exp.a libsupc++.a)
 work=""
 # Imprime a mensagem no stderr e termina com status 1.
@@ -53,7 +56,8 @@ compare_prebuilt() {
   lib="$prefix/riscv32-unknown-elf/lib"
   files=("$lib/picolibc.ld" "$lib/$dir"/crt0*.o)
   for f in "${FILES[@]}"; do files+=("$lib/$dir/$f"); done
-  files+=("$prefix"/lib/gcc/riscv32-unknown-elf/*/"$dir"/{libgcc.a,crt*.o})
+  [[ ! -d "$support" ]] \
+    || files+=("$prefix"/lib/gcc/riscv32-unknown-elf/*/"$dir"/{libgcc.a,crt*.o})
   for path in "${files[@]}"; do
     [[ -e "$path" ]] || continue
     same_md5 "$path" "$out/${path##*/}" \
