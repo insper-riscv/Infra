@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Os wrappers de compilador e de ferramentas que scripts/cxx-libs.sh entrega ao
 # configure e ao make do GCC. Biblioteca: é lida com `source` por aquele script
 # e não roda sozinha. Usa as globais work (diretório temporário), tool (prefixo
@@ -20,7 +20,7 @@ write_compiler_wrappers() {
 for arg in "\$@"; do
   case "\$arg" in
     -print-multi-lib|--print-multi-lib)
-      if [ -n "\${CXX_SYNTH_LINE:-}" ]; then
+      if [[ -n "\${CXX_SYNTH_LINE:-}" ]]; then
         echo "\$CXX_SYNTH_LINE"
       else
         $tool-$lang "\$@" | grep -Fx -f "\$CXX_BATCH_LINES"
@@ -31,14 +31,16 @@ done
 # LIBS_GCC_B é a libgcc gerada por scripts/libs-build.sh, na frente da do GCC.
 # Com LIBS_THREADS=posix (libs-build --threads posix) o GCC, construído sem
 # threads, se diz posix (o configure da libstdc++ lê o -v) e acha o pthread.h.
-if [ "\${LIBS_THREADS:-single}" = posix ]; then
+if [[ "\${LIBS_THREADS:-single}" = posix ]]; then
   for arg in "\$@"; do
-    if [ "\$arg" = -v ]; then
-      $tool-$lang "\$@" 2>&1 | sed "s/^Thread model: single/Thread model: posix/" >&2
+    if [[ "\$arg" = -v ]]; then
+      $tool-$lang "\$@" 2>&1 \
+      | sed "s/^Thread model: single/Thread model: posix/" >&2
       exit "\${PIPESTATUS[0]}"
     fi
   done
-  exec $tool-$lang \${LIBS_GCC_B:+"-B\$LIBS_GCC_B/"} -isystem "\$LIBS_PTHREAD_INCLUDE" \\
+  exec $tool-$lang \${LIBS_GCC_B:+"-B\$LIBS_GCC_B/"} \\
+    -isystem "\$LIBS_PTHREAD_INCLUDE" \\
     \${LIBS_GTHR_DIR:+-isystem "\$LIBS_GTHR_DIR"} \\
     -D_GLIBCXX_GTHREAD_USE_WEAK=0 "\$@"
 fi
@@ -56,11 +58,12 @@ WRAP
 write_archive_wrappers() {
   cat >"$work/wrap/wrap-ar" <<WRAP
 #!/bin/bash
-# o libtool chama: ar --plugin <plugin lto> cru <arquivo> <objetos>; o D vai nas letras de operação.
+# o libtool chama: ar --plugin <plugin lto> cru <arquivo> <objetos>; o D vai
+# nas letras de operação.
 args=()
 done=0
 for arg in "\$@"; do
-  if [ "\$done" = 0 ] && [[ "\$arg" =~ ^-?[a-zA-Z]+\$ ]] && [[ "\$arg" != -[Vh] ]]; then
+  if [[ "\$done" = 0 && "\$arg" =~ ^-?[a-zA-Z]+\$ && "\$arg" != -[Vh] ]]; then
     arg="\${arg}D"; done=1
   fi
   args+=("\$arg")

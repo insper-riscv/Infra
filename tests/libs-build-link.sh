@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Teste do libs-build na imagem ci-elf: para variantes fora do conjunto
 # pré-compilado, gera as bibliotecas e compila e liga um programa C e um C++
 # (contêiner e exceção) só com elas, com os flags que o Tools passa:
@@ -50,7 +50,7 @@ link_program() {
 
 main() {
   local variants=("$@") v march mabi out
-  [[ "${#variants[@]}" -gt 0 ]] \
+  ((${#variants[@]} > 0)) \
     || variants=(rv32imc_zmmul_zca:ilp32 rv64imc_zmmul_zca:lp64)
   work="$(mktemp -d /tmp/libs-build-link.XXXXXX)"
   trap 'rm -rf "$work"' EXIT

@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Gera, para uma variante, a libc e a libm da picolibc, a libstdc++, a
 # libsupc++ e a libgcc do GCC, os crt, o picolibc.ld e os cabeçalhos de C++
 # (em <out>/include), no formato que o Tools espera. Roda dentro da ci-elf, a
@@ -48,9 +48,9 @@ die() {
 
 # Lê os argumentos nas globais march, mabi, width, out e check.
 parse_args() {
-  while [[ "$#" -gt 0 ]]; do
+  while (($# > 0)); do
     [[ "$1" = --check ]] && check=true && shift && continue
-    [[ "$#" -ge 2 ]] || die "usage: libs-build --march M --mabi A --width W"
+    (($# >= 2)) || die "usage: libs-build --march M --mabi A --width W"
     case "$1" in
       --march) march="$2" ;;
       --mabi) mabi="$2" ;;

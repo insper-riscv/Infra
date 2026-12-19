@@ -1,6 +1,6 @@
-#!/usr/bin/env bash
-# Escreve hello.c e hello.cpp, os programas que o smoke.sh compila e liga, na pasta dada: um programa C que
-# usa a libm e um C++ com contêiner e exceção.
+#!/bin/bash
+# Escreve hello.c e hello.cpp, os programas que o smoke.sh compila e liga, na
+# pasta dada: um programa C que usa a libm e um C++ com contêiner e exceção.
 #
 #   docker/base/glibc/programs.sh <pasta>
 set -euo pipefail

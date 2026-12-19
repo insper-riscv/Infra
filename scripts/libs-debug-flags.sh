@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Os flags de depuração da libstdc++: -g, com caminhos estáveis no DWARF, os
 # mesmos na construção pré-compilada e na de scripts/libs-build.sh. O fonte vira
 # /gcc-src/gcc (o GDB da ci-elf o leva ao fonte instalado), a pasta de

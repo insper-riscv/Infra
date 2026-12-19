@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # A limpeza de um pacote para scripts/cleanup-images.sh: decide o que o
 # `latest` mantém e lista ou apaga o resto. Usa as funções de
 # cleanup-images-lib.sh e as variáveis ORG e DELETE.
@@ -17,7 +17,7 @@ clean_package() {
   # --paginate imprime um array JSON por página; junta-os
   versions=$(jq -s 'add' <<<"$versions")
   latest=$(latest_of "$versions")
-  if [ -z "$latest" ]; then
+  if [[ -z "$latest" ]]; then
     echo "  no version has the tag latest:" \
       "nothing is deleted from this package"
     return 1
@@ -31,13 +31,13 @@ clean_package() {
   kept=$(kept_count "$versions" "$keep")
   echo "  keeps $kept versions (latest = ${latest:0:19}, and what is below it)"
   doomed=$(doomed_of "$versions" "$keep")
-  if [ -z "$doomed" ]; then
+  if [[ -z "$doomed" ]]; then
     echo "  nothing to delete"
     return 0
   fi
   echo "$doomed" | awk -F'\t' \
     '{printf "  %s  %s  %s  tags=[%s]\n", ($0 ? "delete" : ""), $4, $2, $3}'
-  if [ "$DELETE" != true ]; then
+  if [[ "$DELETE" != true ]]; then
     echo "  (only listing: run with --delete to delete)"
     return 0
   fi

@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Teste da imagem ci-elf com o conjunto act4: cada variante de
 # scripts/libs-set-act4.txt existe no -print-multi-lib do GCC e a imagem a traz
 # pré-compilada (libc.a e libstdc++.a). Só vale para uma imagem construída com
@@ -29,4 +29,8 @@ check_act4_set() {
   echo "ok    libs-set-act4.txt: every variant is in the GCC list and pre-built"
 }
 
-check_act4_set
+main() {
+  check_act4_set
+}
+
+main "$@"

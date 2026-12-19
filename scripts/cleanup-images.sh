@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Apaga as versões antigas dos pacotes de contêiner, mantendo só o que a tag
 # `latest` alcança: o manifesto com a tag `latest` e todo manifesto abaixo
 # dele (a imagem de cada arquitetura e a sua atestação). Esses filhos não têm
@@ -18,15 +18,17 @@
 #   scripts/cleanup-images.sh --delete base-gcc   apaga de verdade
 set -euo pipefail
 
-ORG="${ORG:-insper-riscv}"
-MIN_AGE_MINUTES="${MIN_AGE_MINUTES:-120}"
+readonly ORG="${ORG:-insper-riscv}"
+readonly MIN_AGE_MINUTES="${MIN_AGE_MINUTES:-120}"
 [[ "$MIN_AGE_MINUTES" =~ ^[0-9]+$ ]] || {
   echo "MIN_AGE_MINUTES must be a non-negative integer" >&2
   exit 2
 }
 CUTOFF=$(date -u -d "-${MIN_AGE_MINUTES} minutes" +%Y-%m-%dT%H:%M:%SZ)
-ALL_PACKAGES=(base-ghdl base-gcc base-picolibc base-picolibc-rv64 base-glibc base-spike
-  base-rust base-yosys base-yices base-bitwuzla base-gtkwave base-sail
+readonly CUTOFF
+readonly ALL_PACKAGES=(base-ghdl base-gcc base-picolibc base-picolibc-rv64
+  base-glibc base-spike base-rust base-yosys base-yices base-bitwuzla
+  base-gtkwave base-sail
   ci-vhdl ci-elf ci-act4 dev_tools ci-flutter)
 DELETE=false
 packages=()
@@ -40,7 +42,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/cleanup-images-package.sh"
 # com status 2. Escreve em DELETE e packages e usa ALL_PACKAGES.
 parse_args() {
   local options=true name
-  while [[ $# -gt 0 ]]; do
+  while (($# > 0)); do
     if [[ "$options" == true && "$1" == -* ]]; then
       case "$1" in
         --) options=false ;;
@@ -65,7 +67,7 @@ parse_args() {
       exit 2
     }
   done
-  [[ ${#packages[@]} -gt 0 ]] || packages=("${ALL_PACKAGES[@]}")
+  ((${#packages[@]} > 0)) || packages=("${ALL_PACKAGES[@]}")
 }
 
 main() {

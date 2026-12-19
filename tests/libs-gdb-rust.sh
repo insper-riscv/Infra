@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Teste da depuração da libcore na imagem ci-elf: constrói com -Zbuild-std uma
 # biblioteca Rust que formata um número, liga-a a um programa C com a picolibc,
 # para no simulador do GDB dentro de core::fmt::write e confere que o GDB lista
@@ -12,7 +12,9 @@ set -euo pipefail
 prefix="${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}"
 tool="$prefix/bin/riscv32-unknown-elf"
 # Onde o picolibc.ld põe a flash e a RAM, que o simulador só tem se pedir.
-readonly SIM_MEMORY="--memory-region 0x10000000,0x1000000 --memory-region 0x20000000,0x1000000"
+SIM_MEMORY="--memory-region 0x10000000,0x1000000"
+SIM_MEMORY+=" --memory-region 0x20000000,0x1000000"
+readonly SIM_MEMORY
 readonly TARGET=riscv32i-unknown-none-elf
 work=""
 
@@ -45,8 +47,8 @@ main() {
   work="$(mktemp -d /tmp/libs-gdb-rust.XXXXXX)"
   trap 'rm -rf "$work"' EXIT
   write_sources
-  RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_DEBUG=2 cargo build --quiet --offline \
-    --release -Zbuild-std=core,alloc --target "$TARGET" \
+  RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_DEBUG=2 cargo build --quiet \
+    --offline --release -Zbuild-std=core,alloc --target "$TARGET" \
     --manifest-path "$work/lib/Cargo.toml"
   "$tool-gcc" -march=rv32i -mabi=ilp32 -g --specs=picolibc.specs \
     --oslib=semihost -Wl,--defsym=__flash_size=16M \
@@ -63,4 +65,4 @@ main() {
   )"
 }
 
-main
+main "$@"

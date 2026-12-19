@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # O estágio da picolibc de scripts/libs-build.sh: compila a libc e a libm de
 # uma variante com o meson, sem multilib, e deixa em $work/pico/inst os
 # arquivos que a saída leva. Biblioteca: é lida com `source` por aquele script
