@@ -36,7 +36,7 @@ O release é a tag de mainline `vX.Y` mais alta do repositório de Linus Torvald
 
 ## 3. Verificação do build
 
-O `Dockerfile` falha antes de publicar se os cabeçalhos do sysroot não são os de `KERNEL_TAG`, se o compilador não lista as quatro variantes, se o kernel mínimo da glibc de uma variante não é o da seção 2, ou se um programa C e um C++ (com `std::vector`, `std::map` e uma exceção) não compilam e ligam, estáticos e dinâmicos, para cada uma. O script é `docker/base/glibc/smoke.sh`, que escreve os programas com `programs.sh` e confere também a classe, a máquina, o ABI de ponto flutuante e o interpretador de cada ELF. Nenhum programa é executado, porque a execução depende do Linux em RV32 e RV64.
+O `Dockerfile` falha antes de publicar se os cabeçalhos do sysroot não são os de `KERNEL_TAG`, se o compilador não lista as quatro variantes, se o kernel mínimo da glibc de uma variante não é o da seção 2, ou se um programa C e um C++ (com `std::vector`, `std::map` e uma exceção) não compilam e ligam, estáticos e dinâmicos, para cada uma. O script é `docker/base/glibc/smoke.sh`, que usa as funções de `smoke-lib.sh`, escreve os programas com `programs.sh` e confere também a classe, a máquina, o ABI de ponto flutuante e o interpretador de cada ELF. Nenhum programa é executado, porque a execução depende do Linux em RV32 e RV64.
 
 ## 4. Tamanho e tempo
 
