@@ -25,6 +25,18 @@ ARG NINJA_VERSION=1.13.2
 # O conjunto pré-compilado das imagens da picolibc (ver docker/base/picolibc). Com none, o Rust também fica
 # sem os alvos pré-compilados e constrói o core e o alloc com -Zbuild-std.
 ARG LIBS_SET=default
+# As fontes das ferramentas de depuração e de trace, fixadas por commit: a suíte de depuração do riscv-tests
+# e o riscv-test-env que ela inclui, o modelo de referência da E-Trace em Python (riscv-trace-spec), o
+# riscv-etrace em Rust (v0.11.0) e o código de referência da N-Trace em C (tg-nexus-trace).
+ARG RISCV_TESTS_COMMIT=d11abcf43810c3f3abcb3e033d4b7de165cd07e7
+ARG RISCV_TEST_ENV_COMMIT=6de71edb142be36319e380ce782c3d1830c65d68
+ARG TRACE_SPEC_COMMIT=5819b7d844ab81ffcba265a046367cffe17c70a1
+ARG RISCV_ETRACE_COMMIT=4f75c57eb1bafca8c059fdb2b89ad93083efd939
+ARG NEXUS_TRACE_COMMIT=28f6ef9be6a41625f34d401695349cdb04e11e5f
+# Os módulos Python que a suíte de depuração importa.
+ARG PEXPECT_VERSION=4.9.0
+ARG PTYPROCESS_VERSION=0.7.0
+ARG PYYAML_VERSION=6.0.5
 
 FROM ${GCC_IMAGE} AS gcc
 FROM ${PICOLIBC_IMAGE} AS picolibc
@@ -45,6 +57,62 @@ RUN mkdir -p /opt/riscv-foundation/riscv-linux
 FROM ${GLIBC_IMAGE} AS glibc
 FROM ${RUST_IMAGE} AS rust
 
+# A suíte de depuração e os segundos decodificadores de trace: em /opt/riscv-tests e /opt/riscv-trace. O
+# etrace-decode é o exemplo "simple" do riscv-etrace, construído com o Cargo.lock deste repositório; o nexrv
+# é o NexRv da referência, conferido aqui codificando e decodificando o exemplo que vem com ele.
+FROM ${VHDL_IMAGE} AS debug-trace
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG RISCV_TESTS_COMMIT
+ARG RISCV_TEST_ENV_COMMIT
+ARG TRACE_SPEC_COMMIT
+ARG RISCV_ETRACE_COMMIT
+ARG NEXUS_TRACE_COMMIT
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates gcc git libc6-dev \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=rust /opt/rust /opt/rust
+COPY docker/ci/elf/riscv-etrace/Cargo.lock /tmp/etrace.lock
+RUN set -e; \
+    fetch() { \
+      git init --quiet "$3"; \
+      git -C "$3" fetch --quiet --depth 1 "https://github.com/$1" "$2"; \
+      git -C "$3" checkout --quiet FETCH_HEAD; \
+    }; \
+    fetch riscv-software-src/riscv-tests "${RISCV_TESTS_COMMIT}" /src/tests; \
+    fetch riscv/riscv-test-env "${RISCV_TEST_ENV_COMMIT}" /src/env; \
+    fetch riscv-non-isa/riscv-trace-spec "${TRACE_SPEC_COMMIT}" /src/spec; \
+    fetch FZI-Forschungszentrum-Informatik/riscv-etrace "${RISCV_ETRACE_COMMIT}" /src/etrace; \
+    fetch riscv-non-isa/tg-nexus-trace "${NEXUS_TRACE_COMMIT}" /src/nexus; \
+    tests=/opt/riscv-tests; trace=/opt/riscv-trace; \
+    mkdir -p "$tests" "$trace/bin" "$trace/etrace-model" "$trace/toolchain/bin" "$trace/licenses"; \
+    cp -a /src/tests/debug /src/tests/LICENSE "$tests/"; \
+    cp -a /src/env "$tests/env"; rm -rf "$tests/env/.git"; \
+    cp -a /src/spec/referenceFlow/scripts/. "$trace/etrace-model/"; \
+    cp -a /src/spec/referenceFlow/LICENSES "$trace/licenses/etrace-model"; \
+    cp /src/etrace/LICENSE "$trace/licenses/riscv-etrace"; \
+    cp /src/nexus/LICENSE "$trace/licenses/tg-nexus-trace"; \
+    cp /tmp/etrace.lock /src/etrace/Cargo.lock; \
+    PATH="/opt/rust/cargo/bin:$PATH" RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/tmp/cargo cargo build --quiet --locked --release \
+      --manifest-path /src/etrace/Cargo.toml --example simple --features alloc,elf,serde; \
+    install -s -m 0755 /src/etrace/target/release/examples/simple "$trace/bin/etrace-decode"; \
+    c=/src/nexus/refcode/c; \
+    gcc -O2 "$c"/*.c -o "$trace/bin/nexrv"; \
+    example="$c/examples/t1/output"; \
+    "$trace/bin/nexrv" -enco "$example/test-PCSEQ.txt" -nex /tmp/nexus.bin > /dev/null; \
+    "$trace/bin/nexrv" -deco /tmp/nexus.bin -pcinfo "$example/test-PCINFO.txt" -pcout /tmp/pc.txt > /dev/null; \
+    "$trace/bin/nexrv" -diff -pcseq "$example/test-PCSEQ.txt" -pcout /tmp/pc.txt; \
+    ln -s /opt/riscv-foundation/riscv32-elf/bin/riscv32-unknown-elf-objdump \
+      "$trace/toolchain/bin/riscv64-unknown-elf-objdump"; \
+    printf '%s\n' '#!/bin/sh' \
+      '# O modelo procura o objdump com o nome de 64 bits dentro de RISCV_TOOLCHAIN.' \
+      "RISCV_TOOLCHAIN=$trace/toolchain exec python3 $trace/etrace-model/decoder_model.py \"\$@\"" \
+      > "$trace/bin/etrace-model"; \
+    chmod 0755 "$trace/bin/etrace-model"; \
+    printf '%s\n' '#!/bin/sh' \
+      '# O semihosting.c da suíte usa NULL sem incluir o stddef.h, que a newlib traz e a picolibc não.' \
+      'exec riscv32-unknown-elf-gcc "-DNULL=((void*)0)" "$@"' > "$tests/gcc"; \
+    chmod 0755 "$tests/gcc"
+
 # O Rust sem os alvos pré-compilados quando LIBS_SET=none, e só com o riscv32i (o padrão) quando
 # LIBS_SET=default; o rust-src é o que o build-std usa para o resto.
 # Removê-los numa camada posterior não encolheria a imagem, então a cópia é filtrada aqui.
@@ -62,6 +130,25 @@ RUN mkdir -p /opt && cp -a /tmp/rust /opt/rust && rm -rf /tmp/rust \
         | xargs -r /opt/rust/cargo/bin/rustup target remove; \
     fi
 
+
+# A libgcc e os crt do GCC: com LIBS_SET default ou none fica só a da raiz (rv32i/ilp32); as outras 383
+# variantes (cerca de 2 GB) saem do libs-build. Removê-las numa camada posterior não encolheria a imagem.
+FROM ${VHDL_IMAGE} AS gcc-trim
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG LIBS_SET
+COPY --from=gcc /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
+# Só sai quando a picolibc traz o que o libs-build usa para gerá-las de novo (libs-src/gcc-support); uma
+# imagem de picolibc anterior a isso fica com as 384, senão nenhuma outra variante ligaria.
+RUN --mount=type=bind,from=picolibc,source=/opt/riscv-foundation/riscv32-elf,target=/p32 \
+    if [ -d /p32/libs-src/gcc-support ] && { [ "${LIBS_SET}" = default ] || [ "${LIBS_SET}" = none ]; }; then \
+      prefix=/opt/riscv-foundation/riscv32-elf; gcc=$prefix/bin/riscv32-unknown-elf-gcc; \
+      lib=$(dirname "$($gcc -print-libgcc-file-name)"); \
+      $gcc -print-multi-lib | cut -d';' -f1 | grep -vx . | while read -r dir; do \
+        rm -f "$lib/$dir/libgcc.a" "$lib/$dir/libgcov.a" "$lib/$dir"/crt*.o; \
+      done; \
+      test -s "$lib/libgcc.a"; touch "$prefix/.libgcc-root-only"; \
+    fi
+
 FROM ${VHDL_IMAGE}
 # As versões do Rust, do cargo-audit, do cargo-deny e do cargo-binutils da base-rust copiada, que o workflow
 # CI images lê dos rótulos dela (X.Y.Z) e passa para os rótulos desta imagem. Vazias num build local, que
@@ -76,9 +163,11 @@ ARG LIBS_SET
 # usuário do contêiner, para o cargo guardar nele o índice e as dependências que baixa. O rust-gdb roda o
 # GDB RISC-V (RUST_GDB) com os pretty-printers do Rust.
 ENV RUSTUP_HOME=/opt/rust/rustup \
+    RISCV_TESTS_DEBUG_GCC=/opt/riscv-tests/gcc \
+    RISCV_TESTS_DEBUG_GDB=riscv32-unknown-elf-gdb \
     CARGO_HOME=/opt/rust/cargo \
     RUST_GDB=riscv32-unknown-elf-gdb \
-    PATH=/opt/riscv-foundation/riscv32-elf/bin:/opt/riscv-foundation/riscv-linux/bin:/opt/riscv-foundation/spike/bin:/opt/rust/cargo/bin:$PATH
+    PATH=/opt/riscv-foundation/riscv32-elf/bin:/opt/riscv-foundation/riscv-linux/bin:/opt/riscv-foundation/spike/bin:/opt/riscv-trace/bin:/opt/rust/cargo/bin:$PATH
 
 # bash com pipefail: um comando que falha no meio de um pipe falha o RUN.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -92,13 +181,14 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # clang-tidy já depende do clang e da libclang versionados; o pacote clang só acrescenta o comando clang.
 # A última linha é o que o libs-build pede ao host: o compilador do build e as bibliotecas que o configure
 # das bibliotecas do alvo no fonte do GCC procura (as mesmas da receita da base-picolibc), e o meson procura
-# um compilador C do host até num build cruzado.
+# um compilador C do host até num build cruzado. O device-tree-compiler é o dtc que o Spike chama.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       libmpc3 libmpfr6 guile-3.0-libs \
       libusb-1.0-0 libftdi1-2 libhidapi-hidraw0 libjaylink0 \
       clang-format clang-tidy clang \
       build-essential libmpc-dev libmpfr-dev libgmp-dev zlib1g-dev gawk bison flex texinfo \
+      device-tree-compiler netcat-openbsd \
  && rm -rf /var/lib/apt/lists/*
 
 # O meson e o ninja do libs-build, num ambiente à parte (o uv já vem da ci-vhdl) com só os dois comandos
@@ -113,7 +203,7 @@ RUN uv venv --quiet /opt/libs-build \
  && ln -s /opt/libs-build/bin/meson /usr/local/bin/meson \
  && ln -s /opt/libs-build/bin/ninja /usr/local/bin/ninja
 COPY --chmod=755 scripts/libs-build.sh /usr/local/bin/libs-build
-COPY scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh scripts/libs-build-stamp.sh \
+COPY scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh scripts/libs-build-stamp.sh scripts/libs-build-libgcc.sh \
      scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-debug-flags.sh scripts/libs-set.sh scripts/libs-set-act4.txt \
      /usr/local/bin/
 
@@ -123,7 +213,7 @@ LABEL rust.version="${RUST_TOOLCHAIN}" \
       cargo-deny.version="${CARGO_DENY_VERSION}" \
       cargo-binutils.version="${CARGO_BINUTILS_VERSION}"
 
-COPY --from=gcc /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
+COPY --from=gcc-trim /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
 # As duas imagens da picolibc instalam no mesmo prefixo: os diretórios de biblioteca delas não se sobrepõem, e
 # todo arquivo que as duas têm (os cabeçalhos, as specs, os scripts de ligação, os cabeçalhos de C++) deve ser
 # igual, senão o copiado por último substituiria o outro.
@@ -138,6 +228,15 @@ COPY --from=picolibc /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/ris
 COPY --from=picolibc-rv64 /opt/riscv-foundation/riscv32-elf /opt/riscv-foundation/riscv32-elf
 COPY --from=spike-strip /opt/riscv-foundation/spike /opt/riscv-foundation/spike
 COPY --from=glibc /opt/riscv-foundation/riscv-linux /opt/riscv-foundation/riscv-linux
+
+# A suíte de depuração do riscv-tests, com o pexpect e o PyYAML no python3 da imagem, e os decodificadores.
+COPY --from=debug-trace /opt/riscv-tests /opt/riscv-tests
+COPY --from=debug-trace /opt/riscv-trace /opt/riscv-trace
+ARG PEXPECT_VERSION
+ARG PTYPROCESS_VERSION
+ARG PYYAML_VERSION
+RUN uv pip install --quiet --break-system-packages --python "$(command -v python3)" \
+      "pexpect==${PEXPECT_VERSION}" "ptyprocess==${PTYPROCESS_VERSION}" "pyyaml==${PYYAML_VERSION}"
 
 # Todo GDB desta imagem acha os fontes das bibliotecas (libs-src): o pacote gdb.function do diretório de
 # dados é importado na partida, e o módulo carrega os substitute-path.
@@ -154,11 +253,13 @@ RUN set -e; \
     test -s "$(riscv32-unknown-elf-gcc -print-libgcc-file-name)"; \
     echo "picolibc  $(tail -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc.tag)"; \
     echo "picolibc  $(tail -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc-rv64.tag) (64 bits)"; \
-    riscv32-unknown-elf-gcc -print-multi-lib | while read -r line; do \
-      read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
-      test -s "$(riscv32-unknown-elf-gcc "${v[@]}" -print-libgcc-file-name)" || exit 1; \
-    done; \
     prefix=/opt/riscv-foundation/riscv32-elf; \
+    if [ ! -e "$prefix/.libgcc-root-only" ]; then \
+      riscv32-unknown-elf-gcc -print-multi-lib | while read -r line; do \
+        read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"; \
+        test -s "$(riscv32-unknown-elf-gcc "${v[@]}" -print-libgcc-file-name)" || exit 1; \
+      done; \
+    fi; \
     cat "$prefix/.libs-set" "$prefix/.libs-set-rv64" > /tmp/libs-set 2>/dev/null \
       || riscv32-unknown-elf-gcc -print-multi-lib > /tmp/libs-set; \
     while read -r line; do \
@@ -233,5 +334,18 @@ RUN set -e; \
     done; \
     grep -qw riscv <<< "$(openocd -c 'target types' -c shutdown 2>&1)" || { echo "OpenOCD has no riscv target"; exit 1; }; \
     echo "openocd   $version (commit $(head -n 1 /opt/riscv-foundation/riscv32-elf/.openocd.tag))"
+
+# Falha o build se os decodificadores não rodam ou se o OpenOCD e o GDB não depuram o spike-debug com a
+# suíte do riscv-tests (um subconjunto rápido), numa cópia, porque ela escreve no diretório atual. Uma
+# base-spike anterior ao spike-debug pula a suíte.
+WORKDIR /tmp/riscv-tests/debug
+RUN set -e; \
+    etrace-decode --help > /dev/null; etrace-model --help > /dev/null; \
+    if [ -x /opt/riscv-foundation/spike/bin/spike-debug ]; then \
+      cp -a /opt/riscv-tests/. /tmp/riscv-tests/; \
+      ./gdbserver.py targets/RISC-V/spike32.py --sim_cmd spike-debug --print-failures \
+          CheckMisa DebugBreakpoint Hwbp1 MemTest32 Registers Semihosting StepTest; \
+    else echo "debug     no spike-debug in base-spike: the riscv-tests debug suite was not run"; fi; \
+    rm -rf /tmp/riscv-tests
 
 WORKDIR /workspace

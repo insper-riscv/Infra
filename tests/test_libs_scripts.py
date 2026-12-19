@@ -70,6 +70,8 @@ GCC_FILES = [
     "gcc/cp/parser.cc",
     "contrib/relpath.sh",
     "contrib/other.sh",
+    "gcc/config/riscv/riscv.h",
+    "gcc/testsuite/t.h",
     "libstdc++-v3/src/a.cc",
     "libstdc++-v3/testsuite/Makefile.in",
     "libstdc++-v3/testsuite/t.cc",
@@ -283,6 +285,7 @@ class MinTreeTest(TmpTestCase):
             if p.is_file()
         }
         wanted = {
+            "gcc/config/riscv/riscv.h",
             "libstdc++-v3/src/a.cc",
             "libstdc++-v3/testsuite/Makefile.in",
             "gcc/ada/gcc-interface/config-lang.in",
@@ -290,6 +293,7 @@ class MinTreeTest(TmpTestCase):
             "configure",
         }
         dropped = {
+            "gcc/testsuite/t.h",
             "libstdc++-v3/testsuite/t.cc",
             "gcc/cp/parser.cc",
             "contrib/other.sh",
@@ -331,6 +335,30 @@ class LibsBuildArgumentsTest(TmpTestCase):
             ("--march", "rv32imc;ls", "--mabi", "ilp32", "--width", "32"),
             ("--march", "rv32imc", "--mabi", "lp64", "--width", "32"),
             ("--march", "rv32imc", "--mabi", "ilp32", "--width", "32"),
+            (
+                "--march",
+                "rv32imc",
+                "--mabi",
+                "ilp32",
+                "--width",
+                "32",
+                "--out",
+                "o",
+                "--threads",
+                "win32",
+            ),
+            (
+                "--march",
+                "rv32imc",
+                "--mabi",
+                "ilp32",
+                "--width",
+                "32",
+                "--out",
+                "o",
+                "--threads",
+                "posix",
+            ),
             ("--march", "rv32imc", "--bogus"),
         )
         for args in bad:

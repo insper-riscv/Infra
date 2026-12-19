@@ -15,6 +15,7 @@ libs-build --check
 | `--mabi` | `ilp32`, `ilp32f`, `ilp32d`, `ilp32e`, `lp64`, `lp64f`, `lp64d` ou `lp64e`; tem de ser da largura de `--march` |
 | `--width` | `32` ou `64` |
 | `--out` | a pasta da saída, criada se faltar |
+| `--threads` | `single` (padrão) ou `posix`, o modelo de threads da `libstdc++`; `posix` pede `LIBS_PTHREAD_INCLUDE`, a pasta do `pthread.h`, e o programa é compilado com ela e com `-D_GLIBCXX_GTHREAD_USE_WEAK=0`. O `pthread.h` não precisa ter rwlock: o `std::shared_mutex` usa mutex e condição |
 | `--check` | configura a `libstdc++` contra a árvore reduzida do GCC e não grava nada; prova que a árvore serve ao GCC instalado |
 
 O comando termina com status diferente de zero em qualquer falha, e a causa vai para o `stderr`. O status 2 é de argumento fora das listas permitidas, antes de qualquer compilação.
@@ -25,6 +26,7 @@ O comando termina com status diferente de zero em qualquer falha, e a causa vai 
 | `LIBS_SRC` | `<prefixo>/libs-src` | a pasta com `gcc` e `picolibc` (seção 2) |
 | `LIBS_JOBS` | `nproc` | processos paralelos do `ninja` e do `make` |
 | `LIBS_KEEP_WORK` | vazia | quando definida, a pasta temporária não é apagada, para depurar |
+| `LIBS_PTHREAD_INCLUDE` | vazia | a pasta do `pthread.h`, obrigatória com `--threads posix` |
 
 ## 2. O que a imagem traz para gerar
 
@@ -32,8 +34,9 @@ Os fontes ficam em `/opt/riscv-foundation/riscv32-elf/libs-src`, deixados pela [
 
 | Pasta | Conteúdo | Tamanho |
 | :--- | :--- | ---: |
-| `libs-src/gcc` | o fonte do GCC reduzido ao que a `libstdc++` precisa: `libstdc++-v3` (sem o `testsuite`), `libgcc`, `config`, `include`, `libiberty`, `libbacktrace`, os arquivos da raiz, `gcc/configure`, `gcc/configure.tgt`, `gcc/BASE-VER`, `contrib/relpath.sh` e o `config-lang.in` de cada linguagem | 88 MB |
+| `libs-src/gcc` | o fonte do GCC reduzido ao que a `libstdc++` precisa: `libstdc++-v3` (sem o `testsuite`), `libgcc`, `config`, `include`, `libiberty`, `libbacktrace`, os arquivos da raiz, `gcc/configure`, `gcc/configure.tgt`, `gcc/BASE-VER`, `contrib/relpath.sh`, os `.h` e `.def` de `gcc/` e o `config-lang.in` de cada linguagem | 120 MB |
 | `libs-src/picolibc` | o fonte da picolibc no commit da imagem, já com o patch da RV64E e sem o `.git` | 68 MB |
+| `libs-src/gcc-support` | os cabeçalhos e o `libgcc.mvars` que o `make` do GCC cria antes da `libgcc`, gerados no build da imagem por `scripts/gcc-support.sh` | 18 MB |
 
 A redução é de `scripts/gcc-min-tree.sh`, que confere antes que o `gcc/BASE-VER` é a versão do GCC instalado. Se o GCC passar a pedir outro arquivo, o `configure` ou o `make` da `libstdc++` falha com a falta dele, e o `libs-build` diz que a árvore reduzida é a causa. O build da `base-picolibc` roda `libs-build --check` antes de publicar, então essa falha aparece na construção da imagem.
 
@@ -42,12 +45,13 @@ A `ci-elf` acrescenta o que a geração pede ao host: `build-essential`, `libmpc
 ## 3. O que o comando faz
 
 1. Valida os argumentos contra as listas permitidas.
-2. Compila a picolibc da variante com o `meson`, sem multilib, num diretório temporário.
-3. Compila a `libsupc++` e a `libstdc++` com os mesmos wrappers e o mesmo `configure` da construção pré-compilada, em que o wrapper do compilador responde ao `-print-multi-lib` com uma única linha sintética no lugar de filtrar a lista real do GCC, que não tem a variante.
-4. Acha, pelo `-print-multi-directory` do GCC para o par `-march` e `-mabi`, o diretório "mais próximo" em que o GCC instalou a `libstdc++`, e copia de lá os arquivos para `--out`.
-5. Escreve o `stamp.json`.
+2. Constrói a `libgcc` da variante com o `libgcc` do fonte reduzido e o suporte, e a põe na frente da do GCC para os passos seguintes (cerca de 15 s).
+3. Compila a picolibc da variante com o `meson`, sem multilib, num diretório temporário.
+4. Compila a `libsupc++` e a `libstdc++` com os mesmos wrappers e o mesmo `configure` da construção pré-compilada, em que o wrapper do compilador responde ao `-print-multi-lib` com uma única linha sintética no lugar de filtrar a lista real do GCC, que não tem a variante.
+5. Acha, pelo `-print-multi-directory` do GCC para o par `-march` e `-mabi`, o diretório "mais próximo" em que o GCC instalou a `libstdc++`, e copia de lá os arquivos para `--out`.
+6. Escreve o `stamp.json`.
 
-A saída em `--out` tem `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o`, o `picolibc.ld` e a pasta `include`, com os cabeçalhos de C++ da variante (`bits/c++config.h` e os demais). Para compilar e ligar com ela, o compilador recebe `-isystem <out>/include`, `-B <out>/` (os `crt0`) e `-L <out>` (as bibliotecas), além do `--specs=picolibc.specs` da imagem (`picolibcpp.specs` e o linker script `picolibcpp.ld` para C++).
+A saída em `--out` tem a `libgcc.a` e os `crt*.o` do GCC da variante, `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o`, o `picolibc.ld` e a pasta `include`, com os cabeçalhos de C++ da variante (`bits/c++config.h` e os demais). Para compilar e ligar com ela, o compilador recebe `-isystem <out>/include`, `-B <out>/` (os `crt0`) e `-L <out>` (as bibliotecas), além do `--specs=picolibc.specs` da imagem (`picolibcpp.specs` e o linker script `picolibcpp.ld` para C++).
 
 ### 3.1. O `stamp.json`
 
@@ -59,6 +63,7 @@ A saída em `--out` tem `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libst
   "march": "rv32imc_zmmul_zca",
   "mabi": "ilp32",
   "width": 32,
+  "threads": "single",
   "flags": "-Os -mcmodel=medlow -msave-restore -fno-common",
   "sha256": {
     "libc.a": "1027f01a...",
@@ -120,6 +125,7 @@ Com `LIBS_SET=none`, a imagem não traz os alvos pré-compilados do RV32, e todo
 | `tests/libs-build-md5.sh` | gera até três variantes que a imagem traz pré-compiladas e compara o MD5 de cada arquivo com o da pré-compilada, sem as seções de depuração; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
 | `tests/libs-build-link.sh` | compila e liga um programa C e um C++ com contêiner e exceção para variantes fora do conjunto pré-compilado (uma de RV32 e uma de RV64), só com as bibliotecas e os cabeçalhos gerados | dentro da `ci-elf` |
 | `tests/libs-gdb.sh` | para no simulador do GDB dentro de `memcpy`, `printf`, uma função da `libstdc++` e uma da `libgcc` e confere a listagem do fonte | dentro da `ci-elf` |
+| `tests/libs-build-threads.sh` | gera `rv32imac` e `rv32im` com `--threads posix` e liga um programa com `std::thread`, `std::mutex`, `std::shared_mutex` e `std::shared_ptr`; recebe a pasta do `pthread.h` e não executa o programa | dentro da `ci-elf` |
 | `tests/libs-set-act4.sh` | cada linha de `libs-set-act4.txt` está na lista do GCC e pré-compilada | dentro de uma `ci-elf` com o conjunto `act4` |
 
 ```bash
@@ -133,9 +139,8 @@ Cada variante leva cerca de 2 minutos com 28 núcleos (medido). Com `LIBS_BUILD=
 
 | # | Limitação | Consequência |
 | ---: | :--- | :--- |
-| 1 | A `libgcc` não é gerada; o GCC usa a da variante mais próxima da lista | Uma variante fora da lista usa a `libgcc` de outra, que só difere nas extensões que ela não tem |
-| 2 | O GCC só usa a biblioteca e os cabeçalhos gerados com as opções da seção 3 | Sem elas, o GCC procura a variante pré-compilada mais próxima, e uma variante que a imagem não traz não compila C++ nem liga C |
-| 3 | O `picolibc.specs` não é gerado, porque o build sem multilib não o produz | O `--specs=picolibc.specs` é o da imagem |
+| 1 | O GCC só usa a biblioteca e os cabeçalhos gerados com as opções da seção 3 | Sem elas, o GCC procura a variante pré-compilada mais próxima, e uma variante que a imagem não traz não compila C++ nem liga C |
+| 2 | O `picolibc.specs` não é gerado, porque o build sem multilib não o produz | O `--specs=picolibc.specs` é o da imagem |
 
 ---
 

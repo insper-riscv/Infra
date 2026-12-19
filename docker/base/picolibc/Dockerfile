@@ -154,7 +154,9 @@ WORKDIR /
 # de publicar, se o GCC passou a pedir um arquivo que ela não tem.
 COPY scripts/cxx-libs.sh scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-debug-flags.sh scripts/libs-set.sh scripts/libs-set-act4.txt \
      scripts/gcc-min-tree.sh scripts/libs-build.sh scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh \
-     scripts/libs-build-stamp.sh /usr/local/bin/
+     scripts/libs-build-stamp.sh scripts/libs-build-libgcc.sh scripts/gcc-support.sh /usr/local/bin/
+# O patch da libgcc da base-gcc, que o fonte clonado aqui também precisa: a libgcc sob demanda sai dele.
+COPY docker/base/gcc/patches/riscv-rv64e-save-restore.patch /tmp/riscv-rv64e-save-restore.patch
 RUN set -e; \
     prefix=/opt/riscv-foundation/riscv32-elf; \
     if [ "$(bash /usr/local/bin/libs-set.sh "${WIDTH}" "$(if [ "${LIBS_SET}" = none ]; then echo headers; else echo "${LIBS_SET}"; fi)" | wc -l)" -gt 0 ]; then \
@@ -167,7 +169,9 @@ RUN set -e; \
     LIBS_SET="$(if [ "${LIBS_SET}" = none ]; then echo headers; else echo "${LIBS_SET}"; fi)" bash /usr/local/bin/cxx-libs.sh "${WIDTH}" /gcc-src/gcc "$prefix" /out "${CXX_BATCH}" "${CXX_JOBS}"; \
     if [ "${WIDTH}" = 32 ]; then \
       mkdir -p /out$prefix/libs-src/picolibc; \
+      git -C /gcc-src/gcc apply /tmp/riscv-rv64e-save-restore.patch; \
       bash /usr/local/bin/gcc-min-tree.sh /gcc-src/gcc /out$prefix/libs-src/gcc "$(riscv32-unknown-elf-gcc -dumpfullversion)"; \
+      bash /usr/local/bin/gcc-support.sh /gcc-src/gcc /out$prefix/libs-src/gcc-support > /tmp/gcc-support.log 2>&1 || { tail -n 40 /tmp/gcc-support.log; exit 1; }; \
       tar -C /src --exclude=.git -cf - . | tar -C /out$prefix/libs-src/picolibc -xf -; \
       LIBS_SRC=/out$prefix/libs-src bash /usr/local/bin/libs-build.sh --check; \
     fi; \

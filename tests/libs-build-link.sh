@@ -2,7 +2,8 @@
 # Teste do libs-build na imagem ci-elf: para variantes fora do conjunto
 # pré-compilado, gera as bibliotecas e compila e liga um programa C e um C++
 # (contêiner e exceção) só com elas, com os flags que o Tools passa:
-# -isystem <out>/include, -B <out>/ e -L <out>.
+# -isystem <out>/include, -B <out>/ e -L <out>. Numa imagem sem
+# libs-src/gcc-support a libgcc é a do GCC instalado, e não a de <out>.
 #
 #   tests/libs-build-link.sh [<march>:<mabi>...]
 #
@@ -29,6 +30,7 @@ fail() {
 link_program() {
   local out="$1" src="$2" march="$3" mabi="$4" cc="$tool-gcc"
   local libs=(libc.a libsemihost.a)
+  [[ ! -d "${LIBS_SRC:-$prefix/libs-src}/gcc-support" ]] || libs+=(libgcc.a)
   local specs=picolibc.specs lib script=()
   if [[ "$src" == *.cc ]]; then
     # O picolibc.ld descarta o .eh_frame, então C++ pede o picolibcpp.ld.
@@ -52,7 +54,9 @@ main() {
     || variants=(rv32imc_zmmul_zca:ilp32 rv64imc_zmmul_zca:lp64)
   work="$(mktemp -d /tmp/libs-build-link.XXXXXX)"
   trap 'rm -rf "$work"' EXIT
-  printf 'int main(void) { return 0; }\n' >"$work/m.c"
+  # O popcount de 64 bits chama a libgcc nas variantes sem Zbb.
+  printf '%s\n' 'volatile long long n = 1;' \
+    'int main(void) { return __builtin_popcountll(n) != 1; }' >"$work/m.c"
   printf '%s\n' '#include <string>' '#include <vector>' \
     'extern "C" int getentropy(void *, unsigned long) { return -1; }' \
     'int main() { std::vector<std::string> v{"a"};' \

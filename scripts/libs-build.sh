@@ -1,27 +1,23 @@
 #!/usr/bin/env bash
-# Gera, para uma variante, a libc e a libm da picolibc e a libstdc++ e a
-# libsupc++ do GCC, com os crt0, o picolibc.ld e os cabeçalhos de C++ da
-# variante (em <out>/include), no formato que o Tools
-# espera. Roda dentro da ci-elf, a partir do fonte reduzido do GCC e do fonte
-# da picolibc que a imagem leva em <prefixo>/libs-src (veja
-# docs/pt-br/docker/libs-build.md). A saída é idêntica à pré-compilada da
-# imagem para a mesma variante.
+# Gera, para uma variante, a libc e a libm da picolibc, a libstdc++, a
+# libsupc++ e a libgcc do GCC, os crt, o picolibc.ld e os cabeçalhos de C++
+# (em <out>/include), no formato que o Tools espera. Roda dentro da ci-elf, a
+# partir de <prefixo>/libs-src; a saída é idêntica à da imagem. Veja
+# docs/pt-br/docker/libs-build.md.
 #
 #   libs-build --march <string> --mabi <abi> --width 32|64 --out <dir>
 #   libs-build --check
-#
 #   --march   o -march da variante (rv32imc_zmmul_zca, por exemplo)
 #   --mabi    o -mabi (ilp32, ilp32f, ilp32d, ilp32e, lp64, lp64f, lp64d, lp64e)
 #   --width   32 ou 64; tem de ser o de --march e de --mabi
 #   --out     a pasta onde a saída é gravada (criada se faltar)
-#   --check   só configura a libstdc++ para provar que a árvore reduzida
-#             serve ao GCC instalado, e não grava nada
+#   --threads single (padrão) ou posix, o modelo de threads da libstdc++; posix
+#             pede LIBS_PTHREAD_INCLUDE, a pasta do pthread.h
+#   --check   só confere que a árvore reduzida configura a libstdc++
 #
-# Variáveis: LIBS_PREFIX (o prefixo do GCC, padrão
-# /opt/riscv-foundation/riscv32-elf), LIBS_SRC (o fonte, padrão
-# <prefixo>/libs-src), LIBS_JOBS (processos paralelos, padrão nproc) e
-# LIBS_KEEP_WORK (não apaga a pasta temporária, para depurar).
-# Termina com status diferente de zero em qualquer falha, com a causa no stderr.
+# Variáveis: LIBS_PREFIX (prefixo do GCC), LIBS_SRC (fontes), LIBS_JOBS
+# (processos) e LIBS_KEEP_WORK (não apaga a pasta temporária). Toda falha
+# termina com status diferente de zero, com a causa no stderr.
 set -euo pipefail
 here="$(dirname "${BASH_SOURCE[0]}")"
 # shellcheck source=scripts/cxx-libs-wrappers.sh
@@ -32,6 +28,8 @@ source "$here/cxx-libs-batch.sh"
 source "$here/libs-build-picolibc.sh"
 # shellcheck source=scripts/libs-build-cxx.sh
 source "$here/libs-build-cxx.sh"
+# shellcheck source=scripts/libs-build-libgcc.sh
+source "$here/libs-build-libgcc.sh"
 # shellcheck source=scripts/libs-build-stamp.sh
 source "$here/libs-build-stamp.sh"
 
@@ -58,6 +56,7 @@ parse_args() {
       --mabi) mabi="$2" ;;
       --width) width="$2" ;;
       --out) out="$2" ;;
+      --threads) export LIBS_THREADS="$2" ;;
       *) die "unknown option $1" ;;
     esac
     shift 2
@@ -73,6 +72,7 @@ validate_args() {
   [[ "$mabi" == *"$width" || "$mabi" == *"$width"[fde] ]] \
     || die "--mabi $mabi does not match --width $width"
   [[ "$check" = true || -n "$out" ]] || die "--out is required"
+  check_threads
   [[ -d "$libs_src/gcc" && -d "$libs_src/picolibc" ]] \
     || die "no reduced GCC tree or picolibc source in $libs_src"
   cmodel=medlow
@@ -90,6 +90,7 @@ main() {
     check_cxx_source
   else
     mkdir -p "$out"
+    LIBS_THREADS=single build_libgcc
     build_picolibc
     build_cxx
     write_stamp

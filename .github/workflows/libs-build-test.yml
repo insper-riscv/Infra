@@ -8,7 +8,7 @@ on:
     types: [completed]
     branches: [main]
   pull_request:
-    paths: [scripts/**, tests/libs-build-md5.sh, tests/libs-build-link.sh, tests/libs-gdb.sh, tests/libs-gdb-rust.sh, docker/base/picolibc/**, docker/ci/elf/**]
+    paths: [scripts/**, tests/libs-build-md5.sh, tests/libs-build-link.sh, tests/libs-gdb.sh, tests/libs-gdb-rust.sh, tests/isa_extensions.py, tests/isa_extensions.toml, docker/base/picolibc/**, docker/ci/elf/**]
   workflow_dispatch:
 
 concurrency:
@@ -60,3 +60,6 @@ jobs:
       - name: Stop in the libcore in the GDB simulator and list the source
         if: steps.image.outputs.ready == 'true' && hashFiles('tests/libs-gdb-rust.sh') != ''
         run: bash tests/libs-gdb-rust.sh
+
+      - name: Compile every phase 1 extension in C, C++ and Rust
+        run: uv run --no-project tests/isa_extensions.py

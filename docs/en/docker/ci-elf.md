@@ -6,20 +6,44 @@
 
 | Component | Detail | Path |
 | :--- | :--- | :--- |
-| RISC-V GCC | `riscv32-unknown-elf` target, with the 384 library variants (192 of RV32 and 192 of RV64) of [`base-gcc`](base-gcc.md) | `/opt/riscv-foundation/riscv32-elf` |
+| RISC-V GCC | `riscv32-unknown-elf` target, with the 384 library variants (192 of RV32 and 192 of RV64) of [`base-gcc`](base-gcc.md); with `LIBS_SET` `default` or `none`, the `libgcc` and the `crt`s stay only in the `rv32i/ilp32` variant, and the others come from [`libs-build`](libs-build.md) | `/opt/riscv-foundation/riscv32-elf` |
 | GDB | the `riscv32-unknown-elf-gdb` of `base-gcc`, with Python and Guile embedded; the Python is the one `ci-vhdl` installs with `uv`, linked through the directory of the series (section 1.3.1 of [base-gcc.md](base-gcc.md)) | `/opt/riscv-foundation/riscv32-elf/bin` |
 | OpenOCD | the `openocd` of `base-gcc`, with the RISC-V target and the adapters of section 1.4 of [base-gcc.md](base-gcc.md) | `/opt/riscv-foundation/riscv32-elf/bin` and `share/openocd` |
 | `guile-3.0-libs` | the runtime of the Guile GDB embeds (`libguile` and its Scheme modules), of the series `base-gcc` built it with | `/usr/lib` and `/usr/share/guile` |
 | picolibc and libstdc++ | the C and C++ libraries of that GCC, from `base-picolibc` (the 32-bit variants) and `base-picolibc-rv64` (the 64-bit variants), compiled with it, for the variants of the pre-built set of the two images (`.libs-set` and `.libs-set-rv64`, section 2.5 of [base-picolibc.md](base-picolibc.md)). The library directories of the two images do not overlap, and the files both have (headers, specs and linker scripts) are identical | `/opt/riscv-foundation/riscv32-elf` |
 | `libs-build` | the command that generates the other variants on demand ([libs-build.md](libs-build.md)), with the reduced GCC tree and the picolibc source that `base-picolibc` leaves in `libs-src` | `/usr/local/bin/libs-build` and `/opt/riscv-foundation/riscv32-elf/libs-src` |
 | `libs-build` host packages | `build-essential`, `libmpc-dev`, `libmpfr-dev`, `libgmp-dev`, `zlib1g-dev`, `gawk`, `bison`, `flex` and `texinfo`, and `meson` and `ninja` in a separate `uv` install, with both commands in `/usr/local/bin` | `/usr`, `/opt/libs-build` |
-| Spike | with its debug module at `0x70000000` | `/opt/riscv-foundation/spike` |
+| Spike | `spike` with its debug module at `0x70000000` and, when [`base-spike`](base-spike.md) brings it, `spike-debug` with it at `0x0`, to debug with OpenOCD | `/opt/riscv-foundation/spike` |
+| Debug test suite | the `debug` folder of `riscv-tests` and `riscv-test-env`, with `pexpect`, `ptyprocess` and `PyYAML` in the `python3` of the image, and `netcat-openbsd` (section 1.1) | `/opt/riscv-tests` |
+| Trace decoders | `etrace-model`, `etrace-decode` and `nexrv`, independent of the project decoders (section 1.2) | `/opt/riscv-trace`, with `bin` on the `PATH` |
+| `device-tree-compiler` | the `dtc` that Spike calls to build the device tree | `/usr/bin` |
 | `libmpc3` and `libmpfr6` | the libraries `cc1` of the RISC-V GCC links against, from Ubuntu | `/usr/lib` |
 | `clang-format` and `clang-tidy` | those of the LLVM Ubuntu 26.04 packages, to check C and C++ code | `/usr/bin` |
 | `clang` and `libclang` | of the same LLVM: `clang` compiles the C of the `-sys` crates for the host and for RV32, and `libclang` is the library `bindgen` loads to generate the bindings | `/usr/bin`, `/usr/lib` |
 | Rust | the directory of [`base-rust`](base-rust.md): the stable toolchain with `rustfmt`, `clippy`, `rust-src`, `llvm-tools` and the RV32 bare-metal targets, `cargo-audit`, `cargo-deny`, `cargo-binutils` and the `rust-gdb` and `rust-lldb` scripts. `CARGO_HOME` is writable by any user, for the index and the dependencies `cargo` downloads | `/opt/rust` (`RUSTUP_HOME` at `/opt/rust/rustup`, `CARGO_HOME` at `/opt/rust/cargo`) |
 
 The GCC, GDB, OpenOCD, picolibc, Spike and Rust are already on the `PATH`, and `RUST_GDB=riscv32-unknown-elf-gdb` makes `rust-gdb` open the RISC-V GDB of `base-gcc` with the Rust pretty-printers (they need a GDB with Python). The executables of the RISC-V GCC are named `riscv32-unknown-elf-*`, so they do not clash with the host `gcc` that comes from `ci-vhdl`.
+
+### 1.1. Debug test suite
+
+The suite compiles programs, starts Spike and OpenOCD and debugs with GDB. It needs `spike-debug`, because the debug module ROM of Spike only works at address `0x0`, and it writes to the current folder, so it runs from a copy.
+
+```bash
+cp -a /opt/riscv-tests /tmp/riscv-tests && cd /tmp/riscv-tests/debug
+./gdbserver.py targets/RISC-V/spike32.py --sim_cmd spike-debug
+```
+
+On the `spike32` target, two tests do not pass: `FreeRtosTest`, in which OpenOCD refuses the target in the FreeRTOS compatibility list, and `UnavailableHaltedTest`, which times out reading the exposed CSRs. `gdbserver.py` compiles with `/opt/riscv-tests/gcc`, which defines `NULL` for the semihosting program, and debugs with `riscv32-unknown-elf-gdb`; both variables already come in the environment of the image.
+
+### 1.2. Trace decoders
+
+Each one checks the project decoder against a second implementation.
+
+| Command | Origin | Covers | Does not cover |
+| :--- | :--- | :--- | :--- |
+| `etrace-model` | Python reference model of the `E-Trace` specification (BSD-2-Clause) | the base instruction algorithm; `data_decoder_model.py`, next to it, decodes the data trace | implicit return, branch prediction and jump target cache |
+| `etrace-decode` | the `simple` example of the FZI `riscv-etrace` (Apache-2.0), in Rust, with packets in the SMI format | full and delta address, sequentially inferable jump, implicit return and support packet | branch prediction, jump target cache and data trace |
+| `nexrv` | C reference code of `N-Trace` (permissive IAR license in the source headers) | encoding, decoding, conversion and comparison of `N-Trace` | |
 
 ## 2. Publication
 
@@ -76,7 +100,10 @@ docker run --rm ci-elf rustup target list --installed
 docker run --rm ci-elf clang-tidy --version
 docker run --rm ci-elf riscv32-unknown-elf-gdb -batch -ex "python import sys; print(sys.version)" -ex "guile (display (version)) (newline) (force-output)"
 docker run --rm ci-elf openocd --version
+docker run --rm -v "$PWD:/infra:ro" ci-elf uv run --no-project /infra/tests/isa_extensions.py
 ```
+
+The last command compiles, for each extension of phase 1, a program in C, C++ and Rust and checks in the disassembly that the instruction was generated. The cases are in `tests/isa_extensions.toml`, and where the compiler does not generate the instruction the case uses inline `asm` and says why. The `Libs build test` workflow runs the same command.
 
 The second command prints one line for each library variant of [`base-gcc`](base-gcc.md), and `cat /opt/riscv-foundation/riscv32-elf/.libs-set` those the image ships pre-built for 32 bits.
 
