@@ -9,6 +9,7 @@
 !scripts/libs-set.sh
 !scripts/gcc-min-tree.sh
 !scripts/libs-build.sh
+!docker/ci/elf/riscv-etrace/Cargo.lock
 !scripts/libs-build-picolibc.sh
 !scripts/libs-build-cxx.sh
 !scripts/libs-build-stamp.sh

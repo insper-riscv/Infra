@@ -13,13 +13,37 @@
 | picolibc e libstdc++ | as bibliotecas C e C++ desse GCC, vindas da `base-picolibc` (variantes de 32 bits) e da `base-picolibc-rv64` (variantes de 64 bits), compiladas com ele, para as variantes do conjunto pré-compilado das duas imagens (`.libs-set` e `.libs-set-rv64`, seção 2.5 de [base-picolibc.md](base-picolibc.md)). Os diretórios de biblioteca das duas imagens não se sobrepõem, e os arquivos que as duas têm (cabeçalhos, specs e scripts de ligação) são idênticos | `/opt/riscv-foundation/riscv32-elf` |
 | `libs-build` | o comando que gera as outras variantes sob demanda ([libs-build.md](libs-build.md)), com a árvore reduzida do GCC e o fonte da picolibc que a `base-picolibc` deixa em `libs-src` | `/usr/local/bin/libs-build` e `/opt/riscv-foundation/riscv32-elf/libs-src` |
 | Pacotes de host do `libs-build` | `build-essential`, `libmpc-dev`, `libmpfr-dev`, `libgmp-dev`, `zlib1g-dev`, `gawk`, `bison`, `flex` e `texinfo`, e o `meson` e o `ninja` numa instalação à parte do `uv`, com os dois comandos em `/usr/local/bin` | `/usr`, `/opt/libs-build` |
-| Spike | com o módulo de depuração em `0x70000000` | `/opt/riscv-foundation/spike` |
+| Spike | o `spike` com o módulo de depuração em `0x70000000` e, quando a [`base-spike`](base-spike.md) o traz, o `spike-debug` com ele em `0x0`, para depurar com o OpenOCD | `/opt/riscv-foundation/spike` |
+| Suíte de depuração | a pasta `debug` do `riscv-tests` e o `riscv-test-env`, com `pexpect`, `ptyprocess` e `PyYAML` no `python3` da imagem, e o `netcat-openbsd` (seção 1.1) | `/opt/riscv-tests` |
+| Decodificadores de trace | o `etrace-model`, o `etrace-decode` e o `nexrv`, independentes dos decodificadores do projeto (seção 1.2) | `/opt/riscv-trace`, com `bin` no `PATH` |
+| `device-tree-compiler` | o `dtc`, que o Spike chama para montar a device tree | `/usr/bin` |
 | `libmpc3` e `libmpfr6` | as bibliotecas que o `cc1` do GCC RISC-V liga, do Ubuntu | `/usr/lib` |
 | `clang-format` e `clang-tidy` | os do LLVM que o Ubuntu 26.04 empacota, para conferir código C e C++ | `/usr/bin` |
 | `clang` e `libclang` | do mesmo LLVM: o `clang` compila o C dos crates `-sys` para o host e para o RV32, e a `libclang` é a biblioteca que o `bindgen` carrega para gerar as ligações | `/usr/bin`, `/usr/lib` |
 | Rust | o diretório da [`base-rust`](base-rust.md): o toolchain estável com `rustfmt`, `clippy`, `rust-src`, `llvm-tools` e os alvos bare-metal RV32, o `cargo-audit`, o `cargo-deny`, o `cargo-binutils` e os scripts `rust-gdb` e `rust-lldb`. O `CARGO_HOME` é gravável por qualquer usuário, para o índice e as dependências que o `cargo` baixa | `/opt/rust` (`RUSTUP_HOME` em `/opt/rust/rustup`, `CARGO_HOME` em `/opt/rust/cargo`) |
 
 O GCC, o GDB, o OpenOCD, a picolibc, o Spike e o Rust já estão no `PATH`, e `RUST_GDB=riscv32-unknown-elf-gdb` faz o `rust-gdb` abrir o GDB RISC-V da `base-gcc` com os pretty-printers do Rust (eles exigem um GDB com Python). Os executáveis do GCC RISC-V têm os nomes `riscv32-unknown-elf-*`, então não conflitam com o `gcc` do host que vem da `ci-vhdl`.
+
+### 1.1. Suíte de depuração
+
+A suíte compila programas, sobe o Spike e o OpenOCD e depura com o GDB. Ela precisa do `spike-debug`, porque a ROM do módulo de depuração do Spike só funciona no endereço `0x0`, e escreve no diretório atual, então roda numa cópia.
+
+```bash
+cp -a /opt/riscv-tests /tmp/riscv-tests && cd /tmp/riscv-tests/debug
+./gdbserver.py targets/RISC-V/spike32.py --sim_cmd spike-debug
+```
+
+No alvo `spike32`, dois testes não passam: `FreeRtosTest`, em que o OpenOCD recusa o alvo na lista de compatibilidade do FreeRTOS, e `UnavailableHaltedTest`, que estoura o tempo ao ler os CSRs expostos. O `gdbserver.py` compila com `/opt/riscv-tests/gcc`, que define `NULL` para o programa de *semihosting*, e depura com o `riscv32-unknown-elf-gdb`; as duas variáveis já vêm no ambiente da imagem.
+
+### 1.2. Decodificadores de trace
+
+Cada um confere o decodificador do projeto contra uma segunda implementação.
+
+| Comando | Origem | Cobre | Não cobre |
+| :--- | :--- | :--- | :--- |
+| `etrace-model` | modelo de referência em Python da especificação `E-Trace` (BSD-2-Clause) | algoritmo base de instruções; o `data_decoder_model.py`, ao lado, decodifica o trace de dados | retorno implícito, preditor de desvios e cache de destinos |
+| `etrace-decode` | exemplo `simple` do `riscv-etrace` do FZI (Apache-2.0), em Rust, com pacotes no formato SMI | endereço completo e diferencial, salto inferível em sequência, retorno implícito e pacote de apoio | preditor de desvios, cache de destinos e trace de dados |
+| `nexrv` | código de referência em C da `N-Trace` (licença permissiva da IAR no cabeçalho dos fontes) | codificação, decodificação, conversão e comparação da `N-Trace` | |
 
 ## 2. Publicação
 
@@ -76,7 +100,10 @@ docker run --rm ci-elf rustup target list --installed
 docker run --rm ci-elf clang-tidy --version
 docker run --rm ci-elf riscv32-unknown-elf-gdb -batch -ex "python import sys; print(sys.version)" -ex "guile (display (version)) (newline) (force-output)"
 docker run --rm ci-elf openocd --version
+docker run --rm -v "$PWD:/infra:ro" ci-elf uv run --no-project /infra/tests/isa_extensions.py
 ```
+
+O último comando compila, para cada extensão da fase 1, um programa em C, C++ e Rust e confere no desmontado que a instrução foi gerada. Os casos estão em `tests/isa_extensions.toml`, e onde o compilador não gera a instrução o caso usa `asm` embutido e diz o motivo.
 
 O segundo comando imprime uma linha para cada variante de biblioteca da [`base-gcc`](base-gcc.md), e `cat /opt/riscv-foundation/riscv32-elf/.libs-set` as que a imagem traz pré-compiladas de 32 bits.
 
