@@ -57,7 +57,7 @@ To update, run the script of section 2 again.
 
 ## 3. Verify
 
-The ACT4 commit requires an exact Sail version, the `REQUIRED_SAIL_VERSION` in `framework/src/act/config.py` of that commit, and `sail_riscv_sim --version` must print it.
+The ACT4 commit requires an exact Sail version, the `REQUIRED_SAIL_VERSION` in `framework/src/act/config.py` of that commit, and `sail_riscv_sim --version` must print it. If the installed one differs, run the script of [SAIL_SETUP.md](SAIL_SETUP.md) with `VERSION` set to the required one; if there is no release of that version, build the `riscv/sail-riscv` commit that declares it, as [base-sail](../docker/base-sail.md) does.
 
 ```bash
 sail_riscv_sim --version

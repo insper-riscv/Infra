@@ -2,11 +2,11 @@
 
 🌐 [Português](../../pt-br/manual/README.md) · [English](../../en/manual/README.md)
 
-Passo a passo para instalar as ferramentas da infraestrutura direto numa máquina, sem Docker. Cada guia compila ou instala uma ferramenta no diretório que as imagens Docker usam para ela, e o guia do Yosys instala os solvers Yices e Bitwuzla em `/opt/yosys`.
+Passo a passo para instalar as ferramentas da infraestrutura direto numa máquina, sem Docker. Cada guia compila ou instala uma ferramenta no diretório que as imagens Docker usam para ela, e o guia do Yosys instala os solvers Yices e Bitwuzla em `/opt/yosys`; nas imagens eles ficam em `/opt/yices` e `/opt/bitwuzla`.
 
 | Guia | Instala | Diretório |
 | :--- | :--- | :--- |
-| [GCC_SETUP.md](GCC_SETUP.md) | O GCC RISC-V, o binutils, o GDB e a picolibc, para as variantes das imagens | `/opt/riscv-foundation/riscv32-elf` |
+| [GCC_SETUP.md](GCC_SETUP.md) | O GCC RISC-V para as variantes das imagens, o binutils, o GDB, a picolibc e a `libstdc++` de `rv32i/ilp32` e o `libs-build`, que gera as das demais variantes | `/opt/riscv-foundation/riscv32-elf` |
 | [SPIKE_SETUP.md](SPIKE_SETUP.md) | O simulador de referência RISC-V | `/opt/riscv-foundation/spike` |
 | [GHDL_SETUP.md](GHDL_SETUP.md) | O GHDL com o backend LLVM | `/opt/ghdl` |
 | [YOSYS_SETUP.md](YOSYS_SETUP.md) | O Yosys, o SBY e os solvers Yices e Bitwuzla | `/opt/yosys` |

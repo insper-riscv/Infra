@@ -189,7 +189,7 @@ sudo -u runner HOME=/opt/runners bash -lc "
 | Runner | Labels | How many per machine |
 | :--- | :--- | :--- |
 | `compute` | `self-hosted,<host>,formal,build,cert,quartus` | 1 |
-| `sim` | `self-hosted,<host>,sim,quartus` | 2 |
+| `sim` | `self-hosted,<host>,sim,quartus` (and `cert`, section 9) | 2 |
 | Board | `self-hosted,<host>,<board>,quartus` | 1 per board |
 
 The `quartus` label goes on every runner of a machine that has Quartus installed, and is left out on machines without it. An already registered runner gains or loses a label through the API:
@@ -298,6 +298,8 @@ The `compute` runner carries the three labels `formal`, `build` and `cert`. Sinc
 
 A machine runs two compute jobs at the same time with a second `compute` runner, named `<host>-compute-2`, registered as in section 5.
 
+A `sim` runner of a machine with spare memory can also carry the `cert` label, to run more certification jobs at the same time. Without the guarantee of one job per machine, the number of `sim` runners with that label is limited by the memory each job uses.
+
 ## 10. Workflows
 
 `runs-on` picks the class by label.
@@ -316,10 +318,10 @@ board:
   runs-on: [self-hosted, DE2-115]
 
 specific-machine:
-  runs-on: [self-hosted, DE2-115, D-20003264-LINUX]
+  runs-on: [self-hosted, DE2-115, D-20003263-LINUX]
 ```
 
-In Infra, the images are built on hosted runners (`ubuntu-26.04` and `ubuntu-26.04-arm`), except the picolibc ones, which use `[self-hosted, build]`, or `ubuntu-26.04` with the variable `RUNNERS_BUILD` set to `hosted`. With two boards of the same kind on different machines, such as the `DE2-115`, the label of the machine pins the job to one of them. A workflow that changes `runs-on` changes `.github/`.
+In Infra, the images are built on hosted runners (`ubuntu-26.04` and `ubuntu-26.04-arm`), except the picolibc ones, which use `[self-hosted, build]`, or `ubuntu-26.04` with the variable `RUNNERS_BUILD` set to `hosted`. With two boards of the same kind on different machines, such as the `DE2-115`, the label of the machine pins the job to one of them. The `formal`, `sim` and `cert` jobs of the hardware repositories go to the hosted runner when the variable `RUNNERS_FORMAL`, `RUNNERS_SIM` or `RUNNERS_CERT` is `hosted`, and always on a pull request from a fork. The board jobs that the Tests repository starts use `[self-hosted, quartus, <board>]`. A workflow that changes `runs-on` changes `.github/`.
 
 ## 11. Security
 
@@ -329,13 +331,12 @@ In Infra, the images are built on hosted runners (`ubuntu-26.04` and `ubuntu-26.
 - The `_work` of a persistent runner is not cleaned between jobs. The workflow that uses the runner must clean what it creates.
 - The `docker` group of the `runner` user is equivalent to root on the machine (section 3), so only trusted repositories join the group.
 
-### 11.1. Secret to confirm manual runs (optional)
+### 11.1. Secret to confirm manual runs
 
-Configured per repository on GitHub, it is a second gate for runs started by hand with `workflow_dispatch`, useful if more people get write access to the repo without being meant to trigger physical hardware.
+The workflows of the Tests repository that run on a self-hosted runner and are started by hand (`workflow_dispatch`) require a second gate besides write access: the `confirm` input must equal the repository secret `FPGA_RUN_SECRET`. Without the secret configured, the manual run fails.
 
 - Repo → **Settings → Secrets and variables → Actions → New repository secret**.
 - Name `FPGA_RUN_SECRET`, with any phrase as the value (for example `openssl rand -hex 32`).
-- The workflow compares an input `confirm` against this secret before any step that touches the board.
 
 ## 12. Updating, removing and moving
 
@@ -364,7 +365,7 @@ On the new machine:
 4. Start the service with section 6, with the `jtagd` drop-in.
 5. Run the checklist of section 13 for that board.
 
-A `runs-on` that lists the label of the machine, such as `[self-hosted, DE2-115, D-20003264-LINUX]`, no longer finds a runner after the move. The ones that list only the board, such as `[self-hosted, DE0-Nano]`, stay correct.
+A `runs-on` that lists the label of the machine, such as `[self-hosted, DE2-115, D-20003263-LINUX]`, no longer finds a runner after the move. The ones that list only the board, such as `[self-hosted, DE0-Nano]`, stay correct.
 
 ## 13. Final checklist
 
@@ -379,7 +380,7 @@ A `runs-on` that lists the label of the machine, such as `[self-hosted, DE2-115,
 - [ ] A test job per label runs and prints the name of the runner
 - [ ] Docker works as `runner`: `sudo -u runner docker run --rm ghcr.io/insper-riscv/ci-elf:latest riscv32-unknown-elf-gcc --version`
 - [ ] Quartus runs in the container, with the options of section 8: `quartus_pgm --version` prints the version
-- [ ] The manual confirmation secret is configured, if applicable
+- [ ] The secret `FPGA_RUN_SECRET` is configured in the Tests repository
 
 ---
 
