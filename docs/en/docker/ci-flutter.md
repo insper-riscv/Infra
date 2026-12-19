@@ -31,7 +31,6 @@ The workflow builds when the latest stable release has no image yet, or when the
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the secret `IMAGE_PUBLISH_SECRET` |
 | `force` | rebuilds and republishes even if the image of the version exists |
 
 ## 4. Using it

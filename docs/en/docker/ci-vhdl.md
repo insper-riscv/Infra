@@ -74,7 +74,6 @@ Before publishing, the workflow checks that the commit each component left in th
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `from_level` | the level to rebuild from (`vhdl`, `elf`, `act4` or `devtools`): it and the ones above it are rebuilt, the ones below are reused |
 | `uv_version` | the `uv` version; empty, the latest stable one of the series |
 | `tools_commit` | the Tools commit (full hash); empty, the commit of the latest Tools release |

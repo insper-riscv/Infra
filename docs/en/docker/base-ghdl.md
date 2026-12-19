@@ -28,7 +28,6 @@ The workflow takes the commit of the latest release of the `6.x.y` series of GHD
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the commit to build; empty, the one of the latest `6.x.y` release |
 | `force` | rebuild and republish even if the image for that commit exists |
 

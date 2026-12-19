@@ -16,9 +16,6 @@ on:
     - cron: "20 3 * * *"
   workflow_dispatch:
     inputs:
-      confirm:
-        description: "Repo secret IMAGE_PUBLISH_SECRET's value, to confirm you're allowed to publish the image"
-        required: true
       force:
         description: "Rebuild and republish even if the image of that version already exists"
         type: boolean
@@ -44,20 +41,6 @@ jobs:
       packages: write
 
     steps:
-      - name: Authorize manual run
-        # The dispatch that the workflow Org guides watch makes with the GITHUB_TOKEN of this repository
-        # (actor github-actions[bot], from main) is not handed the secret, because an input of a dispatch is
-        # readable in the run; branch protection on main is the gate for it, as for a scheduled run.
-        if: github.event_name == 'workflow_dispatch' && !(github.actor == 'github-actions[bot]' && github.ref == 'refs/heads/main')
-        env:
-          CONFIRM: ${{ inputs.confirm }}
-          SECRET: ${{ secrets.IMAGE_PUBLISH_SECRET }}
-        run: |
-          if [ "$CONFIRM" != "$SECRET" ]; then
-            echo "::error::confirmation does not match IMAGE_PUBLISH_SECRET, refusing to publish the image"
-            exit 1
-          fi
-
       - uses: actions/checkout@v7.0.1
 
       - uses: docker/setup-buildx-action@v4.4.1

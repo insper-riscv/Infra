@@ -27,7 +27,6 @@ Spike has no release to follow (the last, `v1.1.0`, is from 2021). The scheduled
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the `riscv-isa-sim` commit; empty, the latest one with green CI |
 | `ignore_ci` | with no `commit`, take the head of the default branch whatever its CI says |
 | `force` | rebuild and republish even if the image for that commit exists |

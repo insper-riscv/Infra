@@ -28,7 +28,6 @@ O workflow segue a série 0 (`SERIES`) e usa a tag `0.N.P` mais recente. O build
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit do Bitwuzla; vazio, o da tag mais recente da série |
 | `force` | reconstrói e republica mesmo que a imagem desse commit já exista |
 

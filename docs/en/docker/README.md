@@ -152,15 +152,14 @@ Each architecture is built on a runner of its own (`ubuntu-26.04` for `linux/amd
 
 ### 4.1. Manual runs
 
-Every image workflow can be started in **Actions → Run workflow**. The `confirm` field is required (see section 5). The components also have `commit` (empty: the latest) and `force` (rebuild and republish even if the image for that commit exists). `CI images` has `from_level` instead of `force`: it rebuilds that level and the ones above it, whatever is published; the other fields are in the file of each image.
+Every image workflow can be started in **Actions → Run workflow**. Section 5 says who can start them. The components have `commit` (empty: the latest) and `force` (rebuild and republish even if the image for that commit exists). `CI images` has `from_level` instead of `force`: it rebuilds that level and the ones above it, whatever is published; the other fields are in the file of each image.
 
 ## 5. Publishing and security
 
 The image workflows publish to `ghcr.io/<organization>/`, with the run's own `GITHUB_TOKEN`. The visibility of each package (public or private) is set in the package's settings on GitHub, not by the workflow. All the packages must be reachable by whoever will use them, and `CI images` reads the component packages.
 
-The manual run of any of the image workflows asks for the `confirm` field, equal to the value of the `IMAGE_PUBLISH_SECRET` secret. Write access to the repository controls who triggers the workflow, and the secret controls who publishes. No `confirm` is asked of scheduled runs (their gate is the protection of `main`), of runs that follow the end of another workflow, or of the ones `Tools watch` and `Org guides watch` dispatch from `main`.
+GitHub authorizes manual runs, both publication and cleanup: only a member of the organization with write permission on the repository can start a workflow. Scheduled runs and the ones `Tools watch` and `Org guides watch` dispatch start from `main`, and its protection is the gate for that path.
 
-To set it up, in the repository: **Settings → Secrets and variables → Actions → New repository secret**, named `IMAGE_PUBLISH_SECRET`, with any phrase as the value (for example `openssl rand -hex 32`).
 
 ## 6. Cleaning old versions
 
@@ -179,7 +178,7 @@ scripts/cleanup-images.sh --delete base-gcc     # really deletes
 | No `latest` | a package with no version tagged `latest`, or whose manifest cannot be read, is left untouched |
 | Missing manifest | a manifest that `latest` references and that is no longer in the registry is reported as a warning and does not stop the run |
 
-The workflow `Clean up old image versions` runs it by hand, with the same `confirm` field as the publications. With `delete` on it also refuses to run while any image workflow is queued or running.
+The workflow `Clean up old image versions` runs it by hand. With `delete` on it also refuses to run while any image workflow is queued or running.
 
 ---
 

@@ -4,8 +4,7 @@ name: Tools watch
 # need the new Tools do not wait for the nightly run of CI images. Every 20 minutes it compares the latest
 # stable release (vX.Y.Z) of Tools with the tools.commit label of ci-vhdl:latest and, when they differ,
 # dispatches CI images (from the VHDL level, which is where Tools is installed) with the GITHUB_TOKEN of
-# this repository. CI images accepts that dispatch without the confirmation secret (see its step
-# "Authorize manual run"). It does nothing while an image run is queued or running, nor for three hours
+# this repository. It does nothing while an image run is queued or running, nor for three hours
 # after a failed run (the nightly run tries again), so a release that does not build is not retried forever.
 on:
   schedule:
@@ -82,5 +81,5 @@ jobs:
             echo "::warning::a run of CI images failed in the last $((BACKOFF / 3600)) hours; not trying $TAG again before that."
             exit 0
           fi
-          gh workflow run ci-images.yml --ref main -f confirm=tools-watch -f from_level=vhdl
+          gh workflow run ci-images.yml --ref main -f from_level=vhdl
           echo "::notice::Dispatched CI images for Tools $TAG."

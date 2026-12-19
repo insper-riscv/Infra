@@ -74,7 +74,6 @@ Antes de publicar, o workflow confere que o commit que cada componente deixou na
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `from_level` | o nível a partir do qual reconstruir (`vhdl`, `elf`, `act4` ou `devtools`): ele e os de cima são reconstruídos, os de baixo são reaproveitados |
 | `uv_version` | a versão do `uv`; vazio, a estável mais recente da série |
 | `tools_commit` | o commit do Tools (hash completo); vazio, o da release mais recente do Tools |

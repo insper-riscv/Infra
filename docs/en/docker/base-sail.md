@@ -36,7 +36,6 @@ Before choosing, the `pin` job runs the self-tests of the choice scripts. The on
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the commit to build (full hash), which must declare the Sail version ACT4 requires, or the run fails without publishing; empty, the one chosen as in section 2 |
 | `force` | rebuild and republish even if the image for that commit exists; without it, an existing image only gets the `latest` tag |
 

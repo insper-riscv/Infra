@@ -152,15 +152,14 @@ A `base-picolibc` e a `base-picolibc-rv64` são a exceção. A picolibc e a libs
 
 ### 4.1. Execução manual
 
-Todo workflow de imagem pode ser disparado em **Actions → Run workflow**. O campo `confirm` é obrigatório (ver a seção 5). Os componentes têm ainda `commit` (vazio: o mais recente) e `force` (reconstrói e republica mesmo que a imagem daquele commit já exista). O `CI images` tem `from_level` no lugar de `force`: reconstrói esse nível e os de cima, seja o que estiver publicado; os demais campos estão no arquivo de cada imagem.
+Todo workflow de imagem pode ser disparado em **Actions → Run workflow**. Quem pode disparar está na seção 5. Os componentes têm `commit` (vazio: o mais recente) e `force` (reconstrói e republica mesmo que a imagem daquele commit já exista). O `CI images` tem `from_level` no lugar de `force`: reconstrói esse nível e os de cima, seja o que estiver publicado; os demais campos estão no arquivo de cada imagem.
 
 ## 5. Publicação e segurança
 
 Os workflows de imagem publicam em `ghcr.io/<organização>/`, com o `GITHUB_TOKEN` do próprio run. A visibilidade de cada pacote (público ou privado) é definida nas configurações do pacote no GitHub, e não pelo workflow. Todos os pacotes precisam ficar acessíveis a quem vai usá-los, e o `CI images` lê os pacotes dos componentes.
 
-A execução manual de qualquer um dos workflows de imagem pede o campo `confirm`, igual ao valor do secret `IMAGE_PUBLISH_SECRET`. O acesso de escrita ao repositório controla quem dispara o workflow, e o secret, quem publica. Não pedem `confirm` os runs agendados (o portão deles é a proteção da `main`), os que seguem o fim de outro workflow e os que o `Tools watch` e o `Org guides watch` disparam a partir da `main`.
+A execução manual, de publicação ou de limpeza, é autorizada pelo GitHub: só dispara um workflow quem é membro da organização e tem permissão de escrita no repositório. Os runs agendados e os que o `Tools watch` e o `Org guides watch` disparam partem da `main`, e a proteção dela é o portão desse caminho.
 
-Para configurar, no repositório: **Settings → Secrets and variables → Actions → New repository secret**, com o nome `IMAGE_PUBLISH_SECRET` e como valor qualquer frase (por exemplo `openssl rand -hex 32`).
 
 ## 6. Limpando versões antigas
 
@@ -179,7 +178,7 @@ scripts/cleanup-images.sh --delete base-gcc     # apaga de verdade
 | Sem `latest` | um pacote sem versão com a tag `latest`, ou cujo manifesto não pode ser lido, não é tocado |
 | Manifesto ausente | um manifesto que o `latest` referencia e que não está mais no registro vira um aviso e não interrompe a execução |
 
-O workflow `Clean up old image versions` o roda à mão, com o mesmo campo `confirm` das publicações. Com `delete` ligado, ele também se recusa a rodar enquanto algum workflow de imagem estiver na fila ou em execução.
+O workflow `Clean up old image versions` o roda à mão. Com `delete` ligado, ele também se recusa a rodar enquanto algum workflow de imagem estiver na fila ou em execução.
 
 ---
 

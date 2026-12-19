@@ -107,7 +107,6 @@ O GCC não tem release a seguir, então o run agendado usa o commit mais recente
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit do `riscv-gnu-toolchain`; vazio, o mais recente cujo `Build` do upstream passou |
 | `openocd_commit` | o commit do OpenOCD; vazio, a ponta da branch `master` |
 | `ignore_ci` | sem `commit`, usa a ponta da branch padrão, qualquer que seja o resultado do CI dela |

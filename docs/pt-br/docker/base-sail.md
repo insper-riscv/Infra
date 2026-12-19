@@ -36,7 +36,6 @@ Antes de escolher, o job `pin` roda os autotestes dos scripts de escolha. O de `
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit a construir (hash completo), que precisa declarar a versão do Sail que o ACT4 exige, senão o run falha sem publicar; vazio, o escolhido como na seção 2 |
 | `force` | reconstrói e republica mesmo que a imagem desse commit já exista; sem ele, uma imagem existente só recebe a tag `latest` |
 

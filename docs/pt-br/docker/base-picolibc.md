@@ -216,7 +216,6 @@ Cada imagem é construída uma vez, em `linux/amd64`, e publicada para `linux/am
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit da picolibc; vazio, a tag de release mais recente da série |
 | `force` | reconstrói e republica mesmo que a imagem dessa combinação já exista |
 

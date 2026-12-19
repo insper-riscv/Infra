@@ -65,7 +65,6 @@ Antes de publicar, o workflow confere que os commits deixados na imagem (os arqu
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `from_level` | o nível a partir do qual reconstruir (`vhdl`, `elf`, `act4` ou `devtools`): ele e os de cima são reconstruídos, os de baixo são reaproveitados |
 
 ## 4. Construindo localmente
