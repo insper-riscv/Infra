@@ -40,7 +40,7 @@ As 24 combinações de base, multiplicação, ponto flutuante e ABI de cada larg
 
 O nome de uma variante acrescenta as letras `a` e `c` e o sufixo `_zba_zbb_zbs` ao nome da combinação de base, então `rv32im` gera `rv32im`, `rv32ima`, `rv32imc`, `rv32imac` e as quatro com `_zba_zbb_zbs`, e `rv64im` gera as oito correspondentes de RV64.
 
-Como o compilador escolhe entre as variantes está na seção 3 de [base-picolibc.md](base-picolibc.md). A `libgcc` é construída para cada variante. O compilador escreve os nomes das variantes de forma normalizada, que a seção 2.4 desse documento descreve, e `-print-multi-lib` os lista.
+Como o compilador escolhe entre as variantes está na seção 3 de [base-picolibc.md](base-picolibc.md). A `libgcc` é construída para cada variante nesta imagem; a `ci-elf` mantém, no conjunto `default`, só a da `rv32i/ilp32` e gera as outras sob demanda com o [`libs-build`](libs-build.md). O compilador escreve os nomes das variantes de forma normalizada, que a seção 2.4 desse documento descreve, e `-print-multi-lib` os lista.
 
 O compilador é configurado com `--with-isa-spec=20191213`, e as bibliotecas do alvo são compiladas com `-Os` e o modelo de código `medlow`, com `-mcmodel=medany` acrescentado automaticamente para os ABIs `lp64*`. O build instala o binutils e o primeiro compilador da configuração da picolibc, e depois constrói a libgcc com ele; o segundo estágio do `riscv-gnu-toolchain`, que refaria o compilador e a libgcc contra a picolibc, não é executado. O `cc1` liga com `libmpc3` e `libmpfr6`, instaladas na `ci-elf`. A imagem não tem biblioteca C nem libstdc++, que vêm da `base-picolibc` (32 bits) e da `base-picolibc-rv64` (64 bits). Os executáveis se chamam `riscv32-unknown-elf-*`, sem conflito com o `gcc` do host.
 

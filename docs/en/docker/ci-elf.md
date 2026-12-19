@@ -2,6 +2,8 @@
 
 `ghcr.io/<organization>/ci-elf` is level 2 of the CI images, with what builds and runs an ELF, that is, what compiles assembly and C. It is [`ci-vhdl`](ci-vhdl.md) plus the RISC-V GCC with picolibc and libstdc++ ([`base-gcc`](base-gcc.md)), the Linux GCC with glibc ([`base-glibc`](base-glibc.md)), Spike ([`base-spike`](base-spike.md)), Rust ([`base-rust`](base-rust.md)), `clang`, `clang-format` and `clang-tidy`. [`ci-act4`](ci-act4.md) and the images after it are built on it. The overview of the images is in [README.md](README.md).
 
+The image ships a ready `libc`, `libstdc++` and `libgcc` only for the `rv32i/ilp32` variant. Those of any other variant, RV64 included, are generated on demand by [`libs-build`](libs-build.md), in about 2 minutes. `riscv-tools` calls the generator by itself in `compile` (or in `build-libs`) and keeps the result in `build/libs` in the project, so only the first compilation of each variant pays that time.
+
 ## 1. What it adds to ci-vhdl
 
 | Component | Detail | Path |
@@ -11,7 +13,7 @@
 | OpenOCD | the `openocd` of `base-gcc`, with the RISC-V target and the adapters of section 1.4 of [base-gcc.md](base-gcc.md) | `/opt/riscv-foundation/riscv32-elf/bin` and `share/openocd` |
 | Linux GCC | the `riscv64-unknown-linux-gnu-gcc` with glibc and libstdc++ of [`base-glibc`](base-glibc.md), when it is published | `/opt/riscv-foundation/riscv-linux` |
 | `guile-3.0-libs` | the runtime of the Guile GDB embeds (`libguile` and its Scheme modules), of the series `base-gcc` built it with | `/usr/lib` and `/usr/share/guile` |
-| picolibc and libstdc++ | the C and C++ libraries of that GCC, from `base-picolibc` (the 32-bit variants) and `base-picolibc-rv64` (the 64-bit variants), compiled with it, for the variants of the pre-built set of the two images (`.libs-set` and `.libs-set-rv64`, section 2.5 of [base-picolibc.md](base-picolibc.md)). The library directories of the two images do not overlap, and the files both have (headers, specs and linker scripts) are identical | `/opt/riscv-foundation/riscv32-elf` |
+| picolibc and libstdc++ | the C and C++ libraries of that GCC, from `base-picolibc` (the 32-bit variants) and `base-picolibc-rv64` (the 64-bit variants), only for the variants of the pre-built set (`.libs-set` and `.libs-set-rv64`, section 2.5 of [base-picolibc.md](base-picolibc.md)). In the `default` set, that is `rv32i/ilp32`, and the 64-bit image brings no library. The library directories of the two images do not overlap, and the files both have (headers, specs and linker scripts) are identical | `/opt/riscv-foundation/riscv32-elf` |
 | `libs-build` | the command that generates the other variants on demand ([libs-build.md](libs-build.md)), with the reduced GCC tree and the picolibc source that `base-picolibc` leaves in `libs-src` | `/usr/local/bin/libs-build` and `/opt/riscv-foundation/riscv32-elf/libs-src` |
 | `libs-build` host packages | `build-essential`, `libmpc-dev`, `libmpfr-dev`, `libgmp-dev`, `zlib1g-dev`, `gawk`, `bison`, `flex` and `texinfo`, and `meson` and `ninja` in a separate `uv` install, with both commands in `/usr/local/bin` | `/usr`, `/opt/libs-build` |
 | Spike | `spike` with its debug module at `0x70000000` and, when [`base-spike`](base-spike.md) brings it, `spike-debug` with it at `0x0`, to debug with OpenOCD | `/opt/riscv-foundation/spike` |
@@ -21,7 +23,7 @@
 | `libmpc3` and `libmpfr6` | the libraries `cc1` of the RISC-V GCC links against, from Ubuntu | `/usr/lib` |
 | `clang-format` and `clang-tidy` | those of the LLVM Ubuntu 26.04 packages, to check C and C++ code | `/usr/bin` |
 | `clang` and `libclang` | of the same LLVM: `clang` compiles the C of the `-sys` crates for the host and for RV32, and `libclang` is the library `bindgen` loads to generate the bindings | `/usr/bin`, `/usr/lib` |
-| Rust | the directory of [`base-rust`](base-rust.md): the stable toolchain with `rustfmt`, `clippy`, `rust-src`, `llvm-tools` and the RV32 bare-metal targets, `cargo-audit`, `cargo-deny`, `cargo-binutils` and the `rust-gdb` and `rust-lldb` scripts. `CARGO_HOME` is writable by any user, for the index and the dependencies `cargo` downloads, except for `bin` | `/opt/rust` (`RUSTUP_HOME` at `/opt/rust/rustup`, `CARGO_HOME` at `/opt/rust/cargo`) |
+| Rust | the directory of [`base-rust`](base-rust.md): the stable toolchain with `rustfmt`, `clippy`, `rust-src`, `llvm-tools` and, in the `default` set, only the pre-compiled `riscv32i-unknown-none-elf` target (the other targets use `-Zbuild-std`, section 5 of [libs-build.md](libs-build.md)), `cargo-audit`, `cargo-deny`, `cargo-binutils` and the `rust-gdb` and `rust-lldb` scripts. `CARGO_HOME` is writable by any user, for the index and the dependencies `cargo` downloads, except for `bin` | `/opt/rust` (`RUSTUP_HOME` at `/opt/rust/rustup`, `CARGO_HOME` at `/opt/rust/cargo`) |
 
 The GCC, the Linux GCC, GDB, OpenOCD, picolibc, Spike and Rust are already on the `PATH`, and `RUST_GDB=riscv32-unknown-elf-gdb` makes `rust-gdb` open the RISC-V GDB of `base-gcc` with the Rust pretty-printers (they need a GDB with Python). The executables of the RISC-V GCC are named `riscv32-unknown-elf-*`, so they do not clash with the host `gcc` that comes from `ci-vhdl`.
 

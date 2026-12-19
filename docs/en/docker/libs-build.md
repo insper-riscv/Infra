@@ -1,6 +1,12 @@
 # libs-build
 
-`libs-build` is the command of the [`ci-elf`](ci-elf.md) image that generates, for one `-march` and `-mabi`, the C and C++ libraries the image does not ship pre-built. The output is byte-for-byte identical to the pre-built library of the same variant. The overview of the images is in [README.md](README.md).
+`libs-build` is the command of the [`ci-elf`](ci-elf.md) image that generates, for one `-march` and `-mabi`, the C and C++ libraries the image does not ship pre-built. The image ships ready only those of the `rv32i/ilp32` variant, so every other one is generated on the spot, in about 2 minutes. The code and data of the output equal those of the pre-built library of the same variant. The overview of the images is in [README.md](README.md).
+
+`libs-build` has no cache, so each direct call generates everything again. The one that keeps the result is `riscv-tools`, in the `compile` and `build-libs` commands, which call `libs-build` only when the variant is missing and keep it in the `build/libs` folder of the project, under a key made of `march`, `mabi`, width and the commits of picolibc and GCC.
+
+```bash
+riscv-tools build-libs --march rv32imc --mabi ilp32
+```
 
 ## 1. Interface
 
@@ -77,11 +83,11 @@ The output in `--out` has the `libgcc.a` and the GCC `crt*.o` of the variant, `l
 }
 ```
 
-The commits come from `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` and `.tag`. The Tools cache key is `march`, `mabi`, `width`, `picolibc_commit` and `gcc_commit`.
+The commits come from `/opt/riscv-foundation/riscv32-elf/.picolibc.tag` and `.tag`.
 
-### 3.2. Why the output is identical to the pre-built one
+### 3.2. Reproducibility
 
-The picolibc debug information and some `libstdc++` strings hold paths, so two builds give the same MD5 only if the paths are the same. The command makes them equal to those of the pre-built construction.
+The picolibc debug information and some `libstdc++` strings hold paths. The command makes them equal to those of the pre-built construction, and the code and data of the two outputs have the same MD5. The debug sections differ and are left out of that comparison.
 
 | Library | Path in the pre-built one | What the command does |
 | :--- | :--- | :--- |
@@ -121,7 +127,7 @@ RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_DEBUG=2 RUSTFLAGS="-Ctarget-feature=+m,+
 | Debugging | `CARGO_PROFILE_RELEASE_DEBUG=2`, which also applies to `core` and `alloc` |
 | Without network | the `std` dependencies are in the `CARGO_HOME` cache of the image |
 
-With `LIBS_SET=none`, the image does not ship the pre-compiled RV32 targets, and every Rust build uses `-Zbuild-std`.
+In the `default` set, the image ships only the `riscv32i-unknown-none-elf` target pre-compiled, and none with `LIBS_SET=none`. `riscv-tools build-libs --rust` keeps the `core` and `alloc` of each target and set of extensions in `build/libs` in the project.
 
 ## 6. Tests
 
@@ -141,13 +147,13 @@ docker run --rm -v "$PWD:/work" -w /work ghcr.io/<organization>/ci-elf:latest \
   bash tests/libs-build-md5.sh
 ```
 
-Each variant takes about 2 minutes with 28 cores (measured). With `LIBS_BUILD=scripts/libs-build.sh` the test uses the repository copy instead of the image command.
+Each variant takes about 2 minutes; with 22 cores, 123 s for RV32 and 124 s for RV64 (measured). The output takes about 80 MB for RV32 and 120 MB for RV64. With `LIBS_BUILD=scripts/libs-build.sh` the test uses the repository copy instead of the image command.
 
 ## 7. Limitations
 
 | # | Limitation | Consequence |
 | ---: | :--- | :--- |
-| 1 | The GCC only uses the generated library and headers with the options of section 3 | Without them, the GCC looks for the closest pre-built variant, and a variant the image does not ship compiles no C++ and links no C |
+| 1 | The GCC only uses the generated library and headers with the options of section 3 | Without them, on a variant the image does not ship, C++ does not compile (`c++config.h` is missing). An RV32 C program with the `ilp32` ABI links, with no warning, against the `rv32i/ilp32` libraries; with a floating point ABI or on RV64, the link fails |
 | 2 | `picolibc.specs` is not generated, because the build without multilib does not produce it | `--specs=picolibc.specs` is the image one |
 
 ---

@@ -11,6 +11,8 @@
 | o ACT4 (os testes e o framework) | o checkout do commit do rótulo `act4.commit`, sem rede, em `/opt/riscv-foundation/act4/riscv-arch-test` | o mesmo commit dos pacotes acima |
 | `/opt/riscv-foundation/act4/.tag` | duas linhas. A primeira é o commit do ACT4, e a segunda é a release a que o commit pertence, o número de commits depois dela, a data do commit e o commit curto (`4.1.0+596 2026-11-04 (1e712a7)`). A release é a primeira versão do `CHANGELOG.md` daquele commit, e o workflow passa a versão inteira ao build; um build sem ela grava só a release | o commit do rótulo `act4.commit` |
 
+As bibliotecas C e C++ são as da [`ci-elf`](ci-elf.md), prontas só para `rv32i/ilp32` e geradas sob demanda para as outras variantes.
+
 O cache do `uv` e o checkout do ACT4 podem ser escritos por qualquer usuário do contêiner, porque a suíte escreve o diretório `work/` dentro do checkout.
 
 ## 2. Rodando a suíte ACT4
