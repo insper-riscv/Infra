@@ -73,7 +73,7 @@ jobs:
           DELETE: ${{ inputs.delete }}
         run: |
           flags=()
-          [ "$DELETE" = "true" ] && flags+=(--delete)
-          # PACKAGES is split on purpose: one argument per package name
-          # shellcheck disable=SC2086
-          scripts/cleanup-images.sh "${flags[@]}" $PACKAGES
+          [[ "$DELETE" == "true" ]] && flags+=(--delete)
+          # one argument per package name; after -- nothing is read as an option
+          read -ra names <<<"$PACKAGES"
+          scripts/cleanup-images.sh "${flags[@]}" -- "${names[@]}"
