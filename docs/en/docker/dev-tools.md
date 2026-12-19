@@ -72,7 +72,6 @@ Before publishing, the workflow checks that the image runs as the user `dev` in 
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `from_level` | the level to rebuild from (`vhdl`, `elf`, `act4` or `devtools`): it and the ones above it are rebuilt, the ones below are reused |
 
 ## 5. Building locally

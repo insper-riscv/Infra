@@ -216,7 +216,6 @@ Each image is built once, on `linux/amd64`, and published for `linux/amd64` and 
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the picolibc commit; empty, the latest release tag of the series |
 | `force` | rebuild and republish even if the image for that combination exists |
 

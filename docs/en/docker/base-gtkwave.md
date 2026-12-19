@@ -29,7 +29,6 @@ The workflow follows the `lts` branch (`BRANCH`) and builds only if the head com
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the commit to build; empty, the head of the `lts` branch |
 | `force` | rebuild and republish even if the image for that commit exists |
 

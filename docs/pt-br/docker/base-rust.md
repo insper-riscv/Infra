@@ -56,7 +56,6 @@ O run agendado resolve a release estável mais recente do Rust (o `channel-rust-
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `rust` | a versão do Rust (`X.Y.Z`); vazio, a estável mais recente |
 | `cargo_audit`, `cargo_deny` e `cargo_binutils` | a versão de cada ferramenta (`X.Y.Z`); vazio, a release mais recente |
 | `force` | reconstrói e republica mesmo que a imagem dessas versões já exista |

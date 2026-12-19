@@ -30,7 +30,6 @@ The workflow follows series 0 (`SERIES`) and takes the latest `v0.N` release of 
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the Yosys commit; empty, the one of the latest release |
 | `sby_commit` | the `sby` commit; empty, the `sby` tag of the latest release of the series, even with `commit` given, so an older `commit` also needs `sby_commit` |
 | `force` | rebuild and republish even if the image for that combination exists |

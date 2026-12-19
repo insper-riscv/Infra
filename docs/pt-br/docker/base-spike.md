@@ -27,7 +27,6 @@ O Spike não tem release a seguir (a última, `v1.1.0`, é de 2021). O run agend
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit do `riscv-isa-sim`; vazio, o mais recente com CI verde |
 | `ignore_ci` | sem `commit`, usa a ponta da branch padrão, qualquer que seja o resultado do CI dela |
 | `force` | reconstrói e republica mesmo que a imagem desse commit já exista |

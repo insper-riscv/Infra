@@ -31,7 +31,6 @@ O workflow constrói quando a release estável mais recente ainda não tem image
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `force` | reconstrói e republica mesmo que a imagem da versão já exista |
 
 ## 4. Usando

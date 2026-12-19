@@ -56,7 +56,6 @@ The scheduled run resolves the latest stable release of Rust (the `channel-rust-
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `rust` | the Rust version (`X.Y.Z`); empty, the latest stable |
 | `cargo_audit`, `cargo_deny` and `cargo_binutils` | the version of each tool (`X.Y.Z`); empty, the latest release |
 | `force` | rebuilds and republishes even if the image of those versions already exists |

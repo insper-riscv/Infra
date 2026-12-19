@@ -107,7 +107,6 @@ The GCC has no release to follow, so the scheduled run takes the latest commit o
 
 | Field | Meaning |
 | :--- | :--- |
-| `confirm` | the value of the `IMAGE_PUBLISH_SECRET` secret |
 | `commit` | the `riscv-gnu-toolchain` commit; empty, the latest one whose upstream `Build` succeeded |
 | `openocd_commit` | the OpenOCD commit; empty, the head of the `master` branch |
 | `ignore_ci` | with no `commit`, take the head of the default branch whatever its CI says |

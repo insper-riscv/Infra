@@ -28,7 +28,6 @@ O workflow segue a série 2 (`SERIES`) e usa a tag de versão `Yices-2.N.P` ou `
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit do Yices; vazio, o da tag mais recente da série |
 | `force` | reconstrói e republica mesmo que a imagem desse commit já exista |
 

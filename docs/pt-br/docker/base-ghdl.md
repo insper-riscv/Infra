@@ -28,7 +28,6 @@ O workflow usa o commit da release mais recente da série `6.x.y` do GHDL; passa
 
 | Campo | Significado |
 | :--- | :--- |
-| `confirm` | o valor do secret `IMAGE_PUBLISH_SECRET` |
 | `commit` | o commit a construir; vazio, o da release `6.x.y` mais recente |
 | `force` | reconstrói e republica mesmo que a imagem desse commit já exista |
 
