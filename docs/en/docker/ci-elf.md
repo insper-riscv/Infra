@@ -103,7 +103,7 @@ docker run --rm ci-elf openocd --version
 docker run --rm -v "$PWD:/infra:ro" ci-elf uv run --no-project /infra/tests/isa_extensions.py
 ```
 
-The last command compiles, for each extension of phase 1, a program in C, C++ and Rust and checks in the disassembly that the instruction was generated. The cases are in `tests/isa_extensions.toml`, and where the compiler does not generate the instruction the case uses inline `asm` and says why.
+The last command compiles, for each extension of phase 1, a program in C, C++ and Rust and checks in the disassembly that the instruction was generated. The cases are in `tests/isa_extensions.toml`, and where the compiler does not generate the instruction the case uses inline `asm` and says why. The `Libs build test` workflow runs the same command.
 
 The second command prints one line for each library variant of [`base-gcc`](base-gcc.md), and `cat /opt/riscv-foundation/riscv32-elf/.libs-set` those the image ships pre-built for 32 bits.
 
