@@ -177,6 +177,8 @@ scripts/cleanup-images.sh --delete base-gcc     # really deletes
 | Minimum age | a version younger than `MIN_AGE_MINUTES` (120 by default) is never deleted, because a publication pushes the image of each architecture without a tag and tags the manifest above them only at the end |
 | No `latest` | a package with no version tagged `latest`, or whose manifest cannot be read, is left untouched |
 | Missing manifest | a manifest that `latest` references and that is no longer in the registry is reported as a warning and does not stop the run |
+| Read error | any other error while reading a manifest (network, rate limit, authentication) leaves the package untouched |
+| Arguments | an unknown option, a name that is not a package or a `MIN_AGE_MINUTES` that is not an integer exit with status 2, deleting nothing |
 
 The workflow `Clean up old image versions` runs it by hand. With `delete` on it also refuses to run while any image workflow is queued or running.
 

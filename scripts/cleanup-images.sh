@@ -20,6 +20,10 @@ set -euo pipefail
 
 ORG="${ORG:-insper-riscv}"
 MIN_AGE_MINUTES="${MIN_AGE_MINUTES:-120}"
+[[ "$MIN_AGE_MINUTES" =~ ^[0-9]+$ ]] || {
+  echo "MIN_AGE_MINUTES must be a non-negative integer" >&2
+  exit 2
+}
 CUTOFF=$(date -u -d "-${MIN_AGE_MINUTES} minutes" +%Y-%m-%dT%H:%M:%SZ)
 ALL_PACKAGES=(base-ghdl base-gcc base-picolibc base-picolibc-rv64 base-glibc base-spike
   base-rust base-yosys base-yices base-bitwuzla base-gtkwave base-sail
@@ -28,61 +32,40 @@ DELETE=false
 packages=()
 # shellcheck source=scripts/cleanup-images-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/cleanup-images-lib.sh"
+# shellcheck source=scripts/cleanup-images-package.sh
+source "$(dirname "${BASH_SOURCE[0]}")/cleanup-images-package.sh"
 
-# Lê as opções: --delete, --help e a lista de pacotes (padrão: todos).
+# Lê as opções: --delete, --help, -- (fim das opções) e a lista de pacotes
+# (padrão: todos). Qualquer outra opção, ou um nome que não é de pacote, sai
+# com status 2. Escreve em DELETE e packages e usa ALL_PACKAGES.
 parse_args() {
-  local arg
-  for arg in "$@"; do
-    case "$arg" in
-      --delete) DELETE=true ;;
-      -h | --help)
-        sed -n '2,18p' "$0"
-        exit 0
-        ;;
-      *) packages+=("$arg") ;;
-    esac
+  local options=true name
+  while [[ $# -gt 0 ]]; do
+    if [[ "$options" == true && "$1" == -* ]]; then
+      case "$1" in
+        --) options=false ;;
+        --delete) DELETE=true ;;
+        -h | --help)
+          sed -n '2,18p' "$0"
+          exit 0
+          ;;
+        *)
+          echo "unknown option: $1" >&2
+          exit 2
+          ;;
+      esac
+    else
+      packages+=("$1")
+    fi
+    shift
   done
-  [ "${#packages[@]}" -gt 0 ] || packages=("${ALL_PACKAGES[@]}")
-}
-
-# Apaga (ou só lista) as versões de um pacote que o latest não alcança.
-# Devolve 1 quando o pacote não pôde ser lido.
-clean_package() {
-  local package="$1" image="ghcr.io/$ORG/$1"
-  local versions latest below keep kept doomed
-  versions=$(gh api --paginate \
-    "orgs/$ORG/packages/container/$package/versions?per_page=100") || {
-      echo "  cannot list the versions"
-      return 1
+  for name in "${packages[@]}"; do
+    [[ "$name" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || {
+      echo "not a package name: $name" >&2
+      exit 2
     }
-  # --paginate imprime um array JSON por página; junta-os
-  versions=$(jq -s 'add' <<<"$versions")
-  latest=$(latest_of "$versions")
-  if [ -z "$latest" ]; then
-    echo "  no version has the tag latest:" \
-      "nothing is deleted from this package"
-    return 1
-  fi
-  if ! below=$(children "$image@$latest"); then
-    echo "  cannot read what latest reaches:" \
-      "nothing is deleted from this package"
-    return 1
-  fi
-  keep=$(printf '%s\n%s\n' "$latest" "$below" | sort -u)
-  kept=$(kept_count "$versions" "$keep")
-  echo "  keeps $kept versions (latest = ${latest:0:19}, and what is below it)"
-  doomed=$(doomed_of "$versions" "$keep")
-  if [ -z "$doomed" ]; then
-    echo "  nothing to delete"
-    return 0
-  fi
-  echo "$doomed" | awk -F'\t' \
-    '{printf "  %s  %s  %s  tags=[%s]\n", ($0 ? "delete" : ""), $4, $2, $3}'
-  if [ "$DELETE" != true ]; then
-    echo "  (only listing: run with --delete to delete)"
-    return 0
-  fi
-  delete_versions "$package" "$doomed"
+  done
+  [[ ${#packages[@]} -gt 0 ]] || packages=("${ALL_PACKAGES[@]}")
 }
 
 main() {

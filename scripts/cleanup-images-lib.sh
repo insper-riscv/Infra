@@ -6,27 +6,36 @@
 # Imprime todo digest abaixo de um manifesto: os filhos dele, e os dos filhos
 # quando um filho também é um índice. Um filho que não está mais no registro
 # (algo o apagou) é relatado e mantido na lista: não é uma versão que existe,
-# então não há o que apagar. Argumentos: a imagem e a profundidade.
+# então não há o que apagar. Qualquer outro erro (rede, limite de requisições,
+# autenticação) devolve 1, para que nada do pacote seja apagado com uma lista
+# incompleta. Argumentos: a imagem e a profundidade.
 children() {
-  local image="$1" depth="${2:-0}" raw sub child digest
-  [ "$depth" -lt 4 ] || {
+  local image="$1" depth="${2:-0}" raw digests sub child digest
+  [[ "$depth" -lt 4 ]] || {
     echo "manifest tree too deep: $image" >&2
     return 1
   }
   raw=$(docker buildx imagetools inspect "$image" --raw) || return 1
-  jq -r '.manifests[]?.digest' <<<"$raw" | while read -r digest; do
-    [ -n "$digest" ] || continue
+  digests=$(jq -r '.manifests[]?.digest' <<<"$raw") || return 1
+  while read -r digest; do
+    [[ -n "$digest" ]] || continue
     echo "$digest"
     sub="${image%%@*}@$digest"
-    if ! child=$(docker buildx imagetools inspect "$sub" --raw 2>/dev/null); then
-      echo "  warning: ${digest:0:19} is referenced but is not in the registry" >&2
+    # no erro, child recebe a mensagem (stderr)
+    if ! child=$(docker buildx imagetools inspect "$sub" --raw 2>&1); then
+      grep -qiE ': not found$|manifest unknown' <<<"$child" || {
+        echo "  cannot inspect ${digest:0:19}: $child" >&2
+        return 1
+      }
+      echo "  warning: ${digest:0:19} is referenced but is not in the" \
+        "registry" >&2
       continue
     fi
     # um índice tem "manifests"; uma imagem não tem, e não há nada abaixo
     if jq -e '.manifests' <<<"$child" >/dev/null 2>&1; then
-      children "$sub" $((depth + 1))
+      children "$sub" $((depth + 1)) || return 1
     fi
-  done
+  done <<<"$digests"
 }
 
 # Imprime o digest da versão com a tag latest. Argumento: as versões (JSON).
@@ -57,10 +66,15 @@ doomed_of() {
 # Apaga as versões de um pacote. Argumentos: o pacote e as linhas de
 # doomed_of (o id é o primeiro campo de cada uma); usa ORG.
 delete_versions() {
-  local package="$1" id
+  local package="$1" id status=0
   while IFS=$'\t' read -r id _; do
-    gh api -X DELETE \
-      "orgs/$ORG/packages/container/$package/versions/$id" >/dev/null \
-      && echo "  deleted version $id"
+    if gh api -X DELETE \
+      "orgs/$ORG/packages/container/$package/versions/$id" >/dev/null; then
+      echo "  deleted version $id"
+    else
+      echo "  failed to delete version $id" >&2
+      status=1
+    fi
   done <<<"$2"
+  return "$status"
 }

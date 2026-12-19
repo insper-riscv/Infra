@@ -177,6 +177,8 @@ scripts/cleanup-images.sh --delete base-gcc     # apaga de verdade
 | Idade mínima | uma versão mais nova que `MIN_AGE_MINUTES` (120 por padrão) nunca é apagada, porque uma publicação envia a imagem de cada arquitetura sem tag e só no fim põe a tag no manifesto acima delas |
 | Sem `latest` | um pacote sem versão com a tag `latest`, ou cujo manifesto não pode ser lido, não é tocado |
 | Manifesto ausente | um manifesto que o `latest` referencia e que não está mais no registro vira um aviso e não interrompe a execução |
+| Erro de leitura | qualquer outro erro ao ler um manifesto (rede, limite de requisições, autenticação) deixa o pacote intocado |
+| Argumentos | uma opção desconhecida, um nome que não é de pacote ou um `MIN_AGE_MINUTES` que não é um inteiro encerram com status 2, sem apagar nada |
 
 O workflow `Clean up old image versions` o roda à mão. Com `delete` ligado, ele também se recusa a rodar enquanto algum workflow de imagem estiver na fila ou em execução.
 
