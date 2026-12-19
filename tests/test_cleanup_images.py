@@ -1,10 +1,12 @@
-"""Testes de scripts/cleanup-images.sh com `gh` e `docker` de mentira."""
+"""Testes de cleanup-images.sh com `gh` e `docker` de mentira."""
 
+import asyncio
 import os
-import subprocess
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from typing import override
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "cleanup-images.sh"
 
@@ -32,23 +34,48 @@ fi
 """
 
 
+async def _spawn(cmd: list[str], env: dict[str, str]) -> tuple[int, str, str]:
+    """Roda o comando e devolve status, saída e erros.
+
+    Parameters
+    ----------
+    cmd : list[str]
+        O comando e os argumentos.
+    env : dict[str, str]
+        O ambiente.
+
+    Returns
+    -------
+    tuple[int, str, str]
+        Status, stdout e stderr.
+    """
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        env=env,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    out, err = await proc.communicate()
+    status = proc.returncode if proc.returncode is not None else -1
+    return status, out.decode(), err.decode()
+
+
 class CleanupImagesTest(unittest.TestCase):
     """Opções, erros de leitura do registro e falhas ao apagar."""
 
+    @override
     def setUp(self) -> None:
         """Cria a pasta com os comandos de mentira."""
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.log = Path(folder.name) / "deleted"
+        folder = tempfile.mkdtemp(prefix="cleanup-images-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.log = Path(folder) / "deleted"
         for name, body in (("gh", GH), ("docker", DOCKER)):
-            path = Path(folder.name) / name
+            path = Path(folder) / name
             path.write_text(body)
             path.chmod(0o755)
-        self.path = f"{folder.name}:{os.environ['PATH']}"
+        self.path = f"{folder}:{os.environ['PATH']}"
 
-    def run_script(
-        self, *args: str, **env: str
-    ) -> subprocess.CompletedProcess[str]:
+    def run_script(self, *args: str, **env: str) -> tuple[int, str, str]:
         """Roda o script.
 
         Parameters
@@ -60,8 +87,8 @@ class CleanupImagesTest(unittest.TestCase):
 
         Returns
         -------
-        subprocess.CompletedProcess[str]
-            O resultado, com a saída em texto.
+        tuple[int, str, str]
+            Status, stdout e stderr.
         """
         full = {
             **os.environ,
@@ -70,37 +97,31 @@ class CleanupImagesTest(unittest.TestCase):
             "CHILD_ERROR": "ghcr.io/x@sha256:child: not found",
             **env,
         }
-        return subprocess.run(
-            [str(SCRIPT), *args],
-            env=full,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        return asyncio.run(_spawn([str(SCRIPT), *args], full))
 
     def test_bad_arguments_exit_with_2(self) -> None:
         """Opção desconhecida ou nome inválido não apagam nada."""
         for args in (("--force",), ("--", "--delete"), ("a/b",)):
             with self.subTest(args=args):
-                self.assertEqual(self.run_script(*args).returncode, 2)
+                self.assertEqual(self.run_script(*args)[0], 2)
         bad_age = self.run_script(MIN_AGE_MINUTES="-1")
-        self.assertEqual(bad_age.returncode, 2)
+        self.assertEqual(bad_age[0], 2)
         self.assertFalse(self.log.exists())
 
     def test_transient_error_deletes_nothing(self) -> None:
-        """Um erro que não é "não encontrado" deixa o pacote intocado."""
-        result = self.run_script(
+        """Só "não encontrado" é tolerado; outro erro não apaga nada."""
+        status, _, _ = self.run_script(
             "--delete", "base-gcc", CHILD_ERROR="429 Too Many Requests"
         )
-        self.assertEqual(result.returncode, 1)
+        self.assertEqual(status, 1)
         self.assertFalse(self.log.exists())
 
     def test_failed_delete_is_reported_and_the_rest_goes_on(self) -> None:
-        """A versão que falha é nomeada e as outras são apagadas."""
-        result = self.run_script("--delete", "base-gcc")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("failed to delete version 2", result.stderr)
-        self.assertIn("deleted version 3", result.stdout)
+        """A versão que falha é nomeada e as outras, apagadas."""
+        status, out, err = self.run_script("--delete", "base-gcc")
+        self.assertEqual(status, 1)
+        self.assertIn("failed to delete version 2", err)
+        self.assertIn("deleted version 3", out)
 
 
 if __name__ == "__main__":
