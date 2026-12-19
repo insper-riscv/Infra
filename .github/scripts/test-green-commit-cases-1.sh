@@ -1,93 +1,90 @@
-#!/usr/bin/env bash
-# Cases 1 to 8 of test-green-commit.sh, to be sourced by test-green-commit.sh, which creates the tmp directory
-# and the fail counter they use.
+#!/bin/bash
+# Casos 1 a 8 de test-green-commit.sh. Biblioteca: é lida com `source` por ele,
+# que cria o diretório tmp e o contador de falhas que ela usa.
 
-declare -g tmp
-ok='[{"s":"completed","c":"success"}]'
-bad='[{"s":"completed","c":"failure"}]'
-running='[{"s":"in_progress","c":null}]'
+declare -g tmp ok bad running A B
 old="$(now '-5 hours')"
 older="$(now '-9 hours')"
 fresh="$(now '-2 minutes')"
-A=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-B=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
-# 1. the newest commit is green: it is the one
+# 1. o commit mais novo passou: é ele
 s="$tmp/s1"
 new_iter "$s" 1 <<<"$A $old"$'\n'"$B $older"
-runs "$s" 1 ci.yml $A "$ok"
-runs "$s" 1 debug.yml $A "$ok"
-runs "$s" 1 ci.yml $B "$ok"
-runs "$s" 1 debug.yml $B "$ok"
-run_case "newest green" "$s" $A
+runs "$s" 1 ci.yml "$A" "$ok"
+runs "$s" 1 debug.yml "$A" "$ok"
+runs "$s" 1 ci.yml "$B" "$ok"
+runs "$s" 1 debug.yml "$B" "$ok"
+run_case "newest green" "$s" "$A"
 
-# 2. the newest failed in one workflow: the previous one is taken
+# 2. o mais novo falhou num workflow: fica o anterior
 s="$tmp/s2"
 new_iter "$s" 1 <<<"$A $old"$'\n'"$B $older"
-runs "$s" 1 ci.yml $A "$ok"
-runs "$s" 1 debug.yml $A "$bad"
-runs "$s" 1 ci.yml $B "$ok"
-runs "$s" 1 debug.yml $B "$ok"
-run_case "newest failed, previous taken" "$s" $B
+runs "$s" 1 ci.yml "$A" "$ok"
+runs "$s" 1 debug.yml "$A" "$bad"
+runs "$s" 1 ci.yml "$B" "$ok"
+runs "$s" 1 debug.yml "$B" "$ok"
+run_case "newest failed, previous taken" "$s" "$B"
 
-# 3. the newest is running and finishes green on the next poll: wait for it
+# 3. o mais novo roda e passa na próxima consulta: espera por ele
 s="$tmp/s3"
 new_iter "$s" 1 <<<"$A $old"$'\n'"$B $older"
 new_iter "$s" 2 <<<"$A $old"$'\n'"$B $older"
-runs "$s" 1 ci.yml $A "$ok"
-runs "$s" 1 debug.yml $A "$running"
-runs "$s" 1 ci.yml $B "$ok"
-runs "$s" 1 debug.yml $B "$ok"
-runs "$s" 2 ci.yml $A "$ok"
-runs "$s" 2 debug.yml $A "$ok"
-runs "$s" 2 ci.yml $B "$ok"
-runs "$s" 2 debug.yml $B "$ok"
-run_case "running, then green: waits" "$s" $A WAIT_MINUTES=5
+runs "$s" 1 ci.yml "$A" "$ok"
+runs "$s" 1 debug.yml "$A" "$running"
+runs "$s" 1 ci.yml "$B" "$ok"
+runs "$s" 1 debug.yml "$B" "$ok"
+runs "$s" 2 ci.yml "$A" "$ok"
+runs "$s" 2 debug.yml "$A" "$ok"
+runs "$s" 2 ci.yml "$B" "$ok"
+runs "$s" 2 debug.yml "$B" "$ok"
+run_case "running, then green: waits" "$s" "$A" WAIT_MINUTES=5
 
-# 4. the newest is running and finishes failed: the previous one is taken
+# 4. o mais novo roda e falha: fica o anterior
 s="$tmp/s4"
 new_iter "$s" 1 <<<"$A $old"$'\n'"$B $older"
 new_iter "$s" 2 <<<"$A $old"$'\n'"$B $older"
-runs "$s" 1 ci.yml $A "$ok"
-runs "$s" 1 debug.yml $A "$running"
-runs "$s" 1 ci.yml $B "$ok"
-runs "$s" 1 debug.yml $B "$ok"
-runs "$s" 2 ci.yml $A "$ok"
-runs "$s" 2 debug.yml $A "$bad"
-runs "$s" 2 ci.yml $B "$ok"
-runs "$s" 2 debug.yml $B "$ok"
-run_case "running, then failed: previous" "$s" $B WAIT_MINUTES=5
+runs "$s" 1 ci.yml "$A" "$ok"
+runs "$s" 1 debug.yml "$A" "$running"
+runs "$s" 1 ci.yml "$B" "$ok"
+runs "$s" 1 debug.yml "$B" "$ok"
+runs "$s" 2 ci.yml "$A" "$ok"
+runs "$s" 2 debug.yml "$A" "$bad"
+runs "$s" 2 ci.yml "$B" "$ok"
+runs "$s" 2 debug.yml "$B" "$ok"
+run_case "running, then failed: previous" "$s" "$B" WAIT_MINUTES=5
 
-# 5. the newest never finishes and the wait is over: the previous green one is taken
+# 5. o mais novo nunca acaba e a espera esgota: fica o anterior que passou
 s="$tmp/s5"
 new_iter "$s" 1 <<<"$A $old"$'\n'"$B $older"
-runs "$s" 1 ci.yml $A "$ok"
-runs "$s" 1 debug.yml $A "$running"
-runs "$s" 1 ci.yml $B "$ok"
-runs "$s" 1 debug.yml $B "$ok"
-run_case "wait over: previous green" "$s" $B WAIT_MINUTES=0
+runs "$s" 1 ci.yml "$A" "$ok"
+runs "$s" 1 debug.yml "$A" "$running"
+runs "$s" 1 ci.yml "$B" "$ok"
+runs "$s" 1 debug.yml "$B" "$ok"
+run_case "wait over: previous green" "$s" "$B" WAIT_MINUTES=0
 
-# 6. a re-run that succeeded after a failure counts
+# 6. uma nova execução que passou depois de uma falha conta
 s="$tmp/s6"
 new_iter "$s" 1 <<<"$A $old"
-runs "$s" 1 ci.yml $A "$ok"
-runs "$s" 1 debug.yml $A '[{"s":"completed","c":"failure"},{"s":"completed","c":"success"}]'
-run_case "re-run that succeeded" "$s" $A
+runs "$s" 1 ci.yml "$A" "$ok"
+runs "$s" 1 debug.yml "$A" "[${bad:1:-1},${ok:1:-1}]"
+run_case "re-run that succeeded" "$s" "$A"
 
-# 7. a commit with no run of a workflow is skipped when old, and waited for when it is a moment old
+# 7. um commit sem execução de um workflow é pulado se antigo, e esperado se
+# acabou de ser enviado
 s="$tmp/s7"
 new_iter "$s" 1 <<<"$A $old"$'\n'"$B $older"
-runs "$s" 1 ci.yml $A "$ok"
-runs "$s" 1 ci.yml $B "$ok"
-runs "$s" 1 debug.yml $B "$ok"
-run_case "no run on an old commit: skipped" "$s" $B
+runs "$s" 1 ci.yml "$A" "$ok"
+runs "$s" 1 ci.yml "$B" "$ok"
+runs "$s" 1 debug.yml "$B" "$ok"
+run_case "no run on an old commit: skipped" "$s" "$B"
 s="$tmp/s8"
 new_iter "$s" 1 <<<"$A $fresh"$'\n'"$B $older"
 new_iter "$s" 2 <<<"$A $fresh"$'\n'"$B $older"
-runs "$s" 1 ci.yml $B "$ok"
-runs "$s" 1 debug.yml $B "$ok"
-runs "$s" 2 ci.yml $A "$ok"
-runs "$s" 2 debug.yml $A "$ok"
-runs "$s" 2 ci.yml $B "$ok"
-runs "$s" 2 debug.yml $B "$ok"
-run_case "no run yet on a commit pushed a moment ago: waits" "$s" $A WAIT_MINUTES=5
+runs "$s" 1 ci.yml "$B" "$ok"
+runs "$s" 1 debug.yml "$B" "$ok"
+runs "$s" 2 ci.yml "$A" "$ok"
+runs "$s" 2 debug.yml "$A" "$ok"
+runs "$s" 2 ci.yml "$B" "$ok"
+runs "$s" 2 debug.yml "$B" "$ok"
+run_case "no run yet on a commit pushed a moment ago: waits" "$s" "$A" \
+  WAIT_MINUTES=5

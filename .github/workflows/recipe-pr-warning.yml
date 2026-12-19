@@ -43,7 +43,7 @@ jobs:
               scripts/cxx-libs.sh|scripts/gcc-min-tree.sh|scripts/gcc-support.sh) echo "Picolibc image" ;;
               scripts/cxx-libs-*|scripts/libs-build*|scripts/libs-debug-flags.sh|scripts/libs-set.sh|scripts/libs-set-act4.txt) printf '%s\n' "Picolibc image" "CI images" ;;
               scripts/gdb-sources.gdb) echo "CI images" ;;
-              .github/scripts/name-of.sh) printf '%s\n' "GHDL image" "GCC image" "Spike image" "Yosys image" "Yices image" "Bitwuzla image" "CI images" ;;
+              .github/scripts/name-of.sh|.github/scripts/release-of.sh) printf '%s\n' "GHDL image" "GCC image" "Spike image" "Yosys image" "Yices image" "Bitwuzla image" "CI images" ;;
               .github/scripts/latest-lint.sh) printf '%s\n' "Flutter image" "CI images" ;;
               .github/scripts/sail-version.sh) printf '%s\n' "Sail image" "CI images" ;;
               # before docker/ci/*, which would also match it
@@ -63,7 +63,7 @@ jobs:
               docker/base/glibc/*|.github/workflows/glibc-image.yml) echo "Glibc image" ;;
               docker/base/sail/*|.github/workflows/sail-image.yml) echo "Sail image" ;;
               # the script that picks the latest green commit of an upstream branch
-              .github/scripts/green-commit.sh|.github/scripts/green-commit-lib.sh|.github/scripts/gcc-version-of.sh) printf '%s\n' "GCC image" "Spike image" "Sail image" "CI images" ;;
+              .github/scripts/green-commit.sh|.github/scripts/green-commit-lib.sh|.github/scripts/green-commit-report.sh|.github/scripts/gcc-version-of.sh) printf '%s\n' "GCC image" "Spike image" "Sail image" "CI images" ;;
               # the reusable workflow every image is built with
               .github/workflows/build-image.yml|.github/actions/host-dns/*)
                 printf '%s\n' "GHDL image" "GCC image" "Picolibc image" "Spike image" "Rust image" "Yosys image" \
