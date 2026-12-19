@@ -31,40 +31,33 @@ copy_outputs() {
   }
 }
 
-# Imprime uma entrada "nome": "sha256" para cada .a de $out, separadas por
-# vírgula.
-sha256_entries() {
-  local f sep=""
+# Imprime o objeto {"nome.a": "sha256"} das .a de $out.
+sha256_object() {
+  local f
   for f in "$out"/*.a; do
-    printf '%s    "%s": "%s"' "$sep" "${f##*/}" "$(sha256sum "$f" | cut -d' ' -f1)"
-    sep=$',\n'
-  done
-  echo
+    printf '%s\t%s\n' "${f##*/}" "$(sha256sum "$f" | cut -d' ' -f1)"
+  done | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'
 }
 
-# Escreve $out/stamp.json. Os commits vêm dos .tag do prefixo.
+# Escreve $out/stamp.json, com o jq para escapar os valores. Os commits vêm
+# dos .tag do prefixo.
 write_stamp() {
-  local pico_commit gcc_commit
+  local pico_commit gcc_commit version hashes
   copy_outputs
   pico_commit="$(head -n 1 "$prefix/.picolibc.tag")"
   gcc_commit="$(head -n 1 "$prefix/.tag")"
-  cat >"$out/stamp.json" <<STAMP
-{
-  "picolibc_commit": "$pico_commit",
-  "gcc_commit": "$gcc_commit",
-  "gcc_version": "$("$tool-gcc" -dumpfullversion)",
-  "march": "$march",
-  "mabi": "$mabi",
-  "width": $width,
-  "threads": "${LIBS_THREADS:-single}",
-  "flags": "-Os -g -mcmodel=$cmodel -msave-restore -fno-common",
-  "sources": {
-    "../../src": "$prefix/libs-src/picolibc",
-    "/gcc-src/gcc": "$prefix/libs-src/gcc",
-    "/src/gcc": "$prefix/libs-src/gcc"
-  },
-  "sha256": {
-$(sha256_entries)  }
-}
-STAMP
+  version="$("$tool-gcc" -dumpfullversion)"
+  hashes="$(sha256_object)"
+  jq -n --arg pico "$pico_commit" --arg gcc "$gcc_commit" \
+    --arg version "$version" --arg march "$march" --arg mabi "$mabi" \
+    --argjson width "$width" --arg threads "${LIBS_THREADS:-single}" \
+    --arg flags "-Os -g -mcmodel=$cmodel -msave-restore -fno-common" \
+    --arg prefix "$prefix" --argjson sha "$hashes" \
+    '{picolibc_commit: $pico, gcc_commit: $gcc, gcc_version: $version,
+      march: $march, mabi: $mabi, width: $width, threads: $threads,
+      flags: $flags, sources: {
+        "../../src": "\($prefix)/libs-src/picolibc",
+        "/gcc-src/gcc": "\($prefix)/libs-src/gcc",
+        "/src/gcc": "\($prefix)/libs-src/gcc"},
+      sha256: $sha}' >"$out/stamp.json"
 }

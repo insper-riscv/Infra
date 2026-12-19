@@ -73,7 +73,7 @@ main() {
   esac
   [[ "$set" =~ ^(default|full|small|tiny|act4|none|headers)$ ]] \
     || die "set must be default, full, small, tiny, act4, none or headers"
-  "$tool-gcc" -print-multi-lib | grep -E "$pick" | while read -r line; do
+  "$tool-gcc" -print-multi-lib | { grep -E "$pick" || true; } | while read -r line; do
     if in_set "${line%%;*}" "$set"; then echo "$line"; fi
   done
 }

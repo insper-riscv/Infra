@@ -18,7 +18,6 @@
 #               construção ser apagada
 #   jobs        quantos lotes são construídos ao mesmo tempo (padrão 1), ou
 #               auto para um lote a cada 7 núcleos (no mínimo 1)
-#
 # Wrappers: cxx-libs-wrappers.sh; um lote: cxx-libs-batch.sh (mesma pasta).
 set -euo pipefail
 here="$(dirname "${BASH_SOURCE[0]}")"
@@ -34,12 +33,13 @@ die() {
   exit 2
 }
 
-# Lê os argumentos e define as globais: width, src, prefix, dest, batch, jobs,
-# threads, tool e cmodel (modelo de código).
+# Lê os argumentos e define width, src, prefix, dest, batch, jobs e cmodel.
 parse_args() {
   [ "$#" -eq 5 ] || [ "$#" -eq 6 ] || die "usage: $0 <width> <gcc-source> \
 <prefix> <destdir> <batch-size> [<jobs>]"
-  width="$1" src="$2" prefix="$3" dest="$4" batch="$5" jobs="${6:-1}"
+  width="$1" batch="$5" jobs="${6:-1}"
+  src="$(realpath -m "$2")" prefix="$(realpath -m "$3")"
+  dest="$(realpath -m "$4")" # cada lote muda de pasta
   if [ "$jobs" = auto ]; then
     jobs=$(($(nproc) / 7))
     [ "$jobs" -ge 1 ] || jobs=1

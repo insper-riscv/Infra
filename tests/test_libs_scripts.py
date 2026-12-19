@@ -225,11 +225,21 @@ class LibsSetTest(TmpTestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.dirs("32", name)[0], ".")
 
+    def test_width_without_variants_is_empty_not_an_error(self) -> None:
+        """Um GCC só de RV32 dá uma lista vazia para 64 bits."""
+        (self.tmp / "multilib.txt").write_text(".;\n")
+        self.assertEqual(self.dirs("64", "full"), [])
+
     def test_bad_arguments_exit_with_2(self) -> None:
         """Largura, conjunto ou argumentos errados dão status 2."""
-        for args in (("16", "full"), ("32", "huge"), ("32",), ()):
+        for args in (
+            ("16", "full", self.tool),
+            ("32", "huge", self.tool),
+            ("32",),
+            (),
+        ):
             with self.subTest(args=args):
-                result = run_script("libs-set.sh", *args, self.tool)
+                result = run_script("libs-set.sh", *args)
                 self.assertEqual(result.returncode, USAGE_ERROR)
 
 

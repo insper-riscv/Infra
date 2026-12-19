@@ -33,10 +33,10 @@ source "$here/libs-build-libgcc.sh"
 # shellcheck source=scripts/libs-build-stamp.sh
 source "$here/libs-build-stamp.sh"
 
-prefix="${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}"
+prefix="$(realpath -m "${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}")"
 tuple=riscv32-unknown-elf
 tool="$prefix/bin/$tuple"
-libs_src="${LIBS_SRC:-$prefix/libs-src}"
+libs_src="$(realpath -m "${LIBS_SRC:-$prefix/libs-src}")"
 threads="${LIBS_JOBS:-$(nproc)}"
 march=rv32i mabi=ilp32 width=32 out="" check=false
 
@@ -89,7 +89,7 @@ main() {
   if [[ "$check" = true ]]; then
     check_cxx_source
   else
-    mkdir -p "$out"
+    mkdir -p "$out" && out="$(realpath "$out")" # os builds mudam de pasta
     LIBS_THREADS=single build_libgcc
     build_picolibc
     build_cxx

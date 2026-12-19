@@ -417,3 +417,25 @@ class RevisionTest(RepoCase):
         self.repo.refs.set_symbolic_ref(HEAD, MERGE)
         code, out = run_script(self.folder, "origin/main")
         self.assertEqual((code, "no bump required" in out), (0, True))
+
+
+class PointerAndSuffixTest(RepoCase):
+    """Troca entre submodulo e arquivo, e versoes com sufixo."""
+
+    def test_submodule_replaced_by_a_file_needs_a_bump(self) -> None:
+        """A troca nos dois sentidos nao e "so ponteiro"."""
+        for before, after in ((Gitlink(SHA), "a"), ("a", Gitlink(SHA))):
+            with self.subTest(before=before):
+                self.setUp()
+                code, _ = self.run_pr(
+                    project("1.2.3", dep=before), project("1.2.3", dep=after)
+                )
+                self.assertNotEqual(code, 0)
+
+    def test_suffix_is_not_a_version(self) -> None:
+        """``x.y.z`` seguido de qualquer coisa e recusado."""
+        for version in ("1.2.4-rc1", "1.2.4foo"):
+            with self.subTest(version=version):
+                self.setUp()
+                code, _ = self.run_pr(project("1.2.3"), project(version))
+                self.assertIn("is not x.y.z", str(code))
