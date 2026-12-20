@@ -12,6 +12,7 @@
 !docker/ci/elf/riscv-etrace/Cargo.lock
 !scripts/libs-build-picolibc.sh
 !scripts/libs-build-cxx.sh
+!scripts/libs-build-threads.sh
 !scripts/libs-build-stamp.sh
 !scripts/libs-set-act4.txt
 !scripts/libs-debug-flags.sh

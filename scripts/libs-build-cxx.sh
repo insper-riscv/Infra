@@ -12,6 +12,8 @@
 # Os caminhos do DWARF e das strings da libstdc++ saem iguais aos da imagem
 # pelos flags de scripts/libs-debug-flags.sh.
 declare -g work src prefix tuple tool march mabi cxx_lib cxx_inc
+# shellcheck source=scripts/libs-build-threads.sh
+source "$(dirname "${BASH_SOURCE[0]}")/libs-build-threads.sh"
 
 # Prepara os wrappers e a linha sintética, e cria o diretório de construção
 # $work/cxx/build. Em falha termina com status 1.
@@ -69,6 +71,9 @@ build_cxx() {
     echo "libs-build: no c++config.h for the variant after the build" >&2
     exit 1
   }
+  if [[ "${LIBS_THREADS:-single}" = posix ]]; then
+    define_sched_yield "$cxx_inc/bits/c++config.h"
+  fi
 }
 
 # Imprime o diretório que tem o bits/c++config.h da variante construída: o da
@@ -80,20 +85,4 @@ find_headers() {
   [[ -n "$config" ]] \
     || config="$(find "$root" -path "*/$tuple/bits/c++config.h" | head -n 1)"
   [[ -z "$config" ]] || dirname "$(dirname "$config")"
-}
-
-# Confere o modelo de threads (LIBS_THREADS, do --threads) e o pthread.h que o
-# posix pede.
-check_threads() {
-  export LIBS_THREADS="${LIBS_THREADS:-single}"
-  [[ "$LIBS_THREADS" =~ ^(single|posix)$ ]] \
-    || die "--threads must be single or posix"
-  [[ "$LIBS_THREADS" = single ]] && return 0
-  [[ -s "${LIBS_PTHREAD_INCLUDE:-}/pthread.h" ]] \
-    || die "--threads posix needs LIBS_PTHREAD_INCLUDE with a pthread.h"
-  LIBS_PTHREAD_INCLUDE="$(realpath "$LIBS_PTHREAD_INCLUDE")"
-  export LIBS_PTHREAD_INCLUDE
-  # O pthread.h do porte não tem rwlock: o configure não o procura, e o
-  # std::shared_mutex usa a implementação da libstdc++ (mutex e condição).
-  export ac_cv_type_pthread_rwlock_t=no
 }
