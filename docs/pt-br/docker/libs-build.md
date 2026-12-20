@@ -2,7 +2,7 @@
 
 `libs-build` é o comando da [`ci-elf`](ci-elf.md) que gera, para uma variante de `-march` e `-mabi`, as bibliotecas C e C++ que a imagem não traz pré-compiladas. A imagem traz prontas só as da variante `rv32i/ilp32`, então toda outra é gerada na hora, em cerca de 2 minutos. O código e os dados da saída são iguais aos da biblioteca pré-compilada da mesma variante. A visão geral das imagens está em [README.md](README.md).
 
-O `libs-build` não tem cache, então cada chamada direta gera tudo de novo. Quem guarda o resultado é o `riscv-tools`, nos comandos `compile` e `build-libs`, que chamam o `libs-build` só quando falta a variante e a guardam na pasta `build/libs` do projeto, numa chave formada por `march`, `mabi`, largura e commits da picolibc e do GCC.
+O `libs-build` não tem cache, então cada chamada direta gera tudo de novo. Quem guarda o resultado é o `riscv-tools`, nos comandos `compile` e `build-libs`, que chamam o `libs-build` só quando falta a variante e a guardam na pasta `build/libs` do projeto, numa chave formada por `march`, `mabi`, largura, commits da picolibc e do GCC e o resumo do `--digest`.
 
 ```bash
 riscv-tools build-libs --march rv32imc --mabi ilp32
@@ -13,6 +13,7 @@ riscv-tools build-libs --march rv32imc --mabi ilp32
 ```bash
 libs-build --march <string> --mabi <abi> --width 32|64 --out <dir>
 libs-build --check
+libs-build --digest
 ```
 
 | Opção | Significado |
@@ -21,8 +22,9 @@ libs-build --check
 | `--mabi` | `ilp32`, `ilp32f`, `ilp32d`, `ilp32e`, `lp64`, `lp64f`, `lp64d` ou `lp64e`; tem de ser da largura de `--march` |
 | `--width` | `32` ou `64` |
 | `--out` | a pasta da saída, criada se faltar |
-| `--threads` | `single` (padrão) ou `posix`, o modelo de threads da `libstdc++`; `posix` pede `LIBS_PTHREAD_INCLUDE`, a pasta do `pthread.h`, e o programa é compilado com ela e com `-D_GLIBCXX_GTHREAD_USE_WEAK=0`. O `pthread.h` não precisa ter rwlock: o `std::shared_mutex` usa mutex e condição |
+| `--threads` | `single` (padrão) ou `posix`, o modelo de threads da `libstdc++`; `posix` pede `LIBS_PTHREAD_INCLUDE`, a pasta do `pthread.h`, e o programa é compilado com ela e com `-D_GLIBCXX_GTHREAD_USE_WEAK=0`. O `pthread.h` não precisa ter rwlock: o `std::shared_mutex` usa mutex e condição. A biblioteca e o `bits/c++config.h` saem com `_GLIBCXX_USE_SCHED_YIELD`, então o `std::this_thread::yield()` chama o `sched_yield` do porte |
 | `--check` | configura a `libstdc++` contra a árvore reduzida do GCC e não grava nada; prova que a árvore serve ao GCC instalado |
+| `--digest` | usado sozinho, imprime o SHA-256 do conteúdo dos scripts da geração e não grava nada; o `riscv-tools` o põe na chave do cache, e assim uma imagem com o gerador mudado gera as bibliotecas de novo |
 
 O comando termina com status diferente de zero em qualquer falha, e a causa vai para o `stderr`. O status 2 é de argumento fora das listas permitidas, antes de qualquer compilação.
 
@@ -133,13 +135,13 @@ A imagem traz pré-compilado, no conjunto `default`, só o alvo `riscv32i-unknow
 
 | Teste | O que prova | Onde roda |
 | :--- | :--- | :--- |
-| `tests/test_libs_scripts.py` | a escolha dos conjuntos e o arquivo do `act4`, a redução do fonte do GCC e a validação dos argumentos, com um compilador falso | `uv run pytest tests`, sem a imagem |
+| `tests/test_libs_scripts.py` | a escolha dos conjuntos e o arquivo do `act4`, a redução do fonte do GCC, a validação dos argumentos, o `--digest` e a macro do `yield` no `c++config.h`, com um compilador falso | `uv run pytest tests`, sem a imagem |
 | `tests/test_libs_stamp.py` | o conteúdo do `stamp.json` | `uv run pytest tests`, sem a imagem |
 | `tests/libs-build-md5.sh` | gera até três variantes que a imagem traz pré-compiladas e compara o MD5 de cada arquivo com o da pré-compilada, sem as seções de depuração; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
 | `tests/libs-build-link.sh` | compila e liga um programa C e um C++ com contêiner e exceção para variantes fora do conjunto pré-compilado (uma de RV32 e uma de RV64), só com as bibliotecas e os cabeçalhos gerados | dentro da `ci-elf` |
 | `tests/libs-gdb.sh` | para no simulador do GDB dentro de `memcpy`, `printf`, uma função da `libstdc++` e uma da `libgcc` e confere a listagem do fonte | dentro da `ci-elf` |
 | `tests/libs-gdb-rust.sh` | constrói uma biblioteca Rust com `-Zbuild-std`, para no simulador do GDB dentro de `core::fmt::write` e confere a listagem do fonte da `libcore` | dentro da `ci-elf` |
-| `tests/libs-build-threads.sh` | gera `rv32imac` e `rv32im` com `--threads posix` e liga um programa com `std::thread`, `std::mutex`, `std::shared_mutex` e `std::shared_ptr`; recebe a pasta do `pthread.h` e não executa o programa | dentro da `ci-elf` |
+| `tests/libs-build-threads.sh` | gera `rv32imac` e `rv32im` com `--threads posix` e liga um programa com `std::thread`, `std::mutex`, `std::shared_mutex` e `std::shared_ptr`, e confere no objeto que o `yield()` chama o `sched_yield`; recebe a pasta do `pthread.h` e não executa o programa | dentro da `ci-elf` |
 | `tests/libs-set-act4.sh` | cada linha de `libs-set-act4.txt` está na lista do GCC e pré-compilada | dentro de uma `ci-elf` com o conjunto `act4` |
 
 ```bash

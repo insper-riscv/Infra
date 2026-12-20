@@ -30,7 +30,8 @@ for arg in "\$@"; do
 done
 # LIBS_GCC_B é a libgcc gerada por scripts/libs-build.sh, na frente da do GCC.
 # Com LIBS_THREADS=posix (libs-build --threads posix) o GCC, construído sem
-# threads, se diz posix (o configure da libstdc++ lê o -v) e acha o pthread.h.
+# threads, se diz posix (o configure da libstdc++ lê o -v) e acha o pthread.h. O
+# _GLIBCXX_USE_SCHED_YIELD faz o yield() da biblioteca chamar o sched_yield.
 if [[ "\${LIBS_THREADS:-single}" = posix ]]; then
   for arg in "\$@"; do
     if [[ "\$arg" = -v ]]; then
@@ -42,7 +43,7 @@ if [[ "\${LIBS_THREADS:-single}" = posix ]]; then
   exec $tool-$lang \${LIBS_GCC_B:+"-B\$LIBS_GCC_B/"} \\
     -isystem "\$LIBS_PTHREAD_INCLUDE" \\
     \${LIBS_GTHR_DIR:+-isystem "\$LIBS_GTHR_DIR"} \\
-    -D_GLIBCXX_GTHREAD_USE_WEAK=0 "\$@"
+    -D_GLIBCXX_GTHREAD_USE_WEAK=0 -D_GLIBCXX_USE_SCHED_YIELD=1 "\$@"
 fi
 exec $tool-$lang \${LIBS_GCC_B:+"-B\$LIBS_GCC_B/"} "\$@"
 WRAP

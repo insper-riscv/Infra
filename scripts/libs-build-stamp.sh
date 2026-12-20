@@ -61,3 +61,16 @@ write_stamp() {
         "/src/gcc": "\($prefix)/libs-src/gcc"},
       sha256: $sha}' >"$out/stamp.json"
 }
+
+# Imprime o sha256 do conteúdo do libs-build $1 e dos scripts que ele lê, ao
+# lado deste, para quem guarda a saída saber que o gerador mudou. Um script
+# novo entra na lista.
+print_digest() {
+  local dir f
+  dir="$(dirname "${BASH_SOURCE[0]}")"
+  for f in "$1" \
+    "$dir"/{cxx-libs-wrappers,cxx-libs-batch,libs-debug-flags}.sh \
+    "$dir"/libs-build-{picolibc,cxx,threads,libgcc,stamp}.sh; do
+    cat "$f"
+  done | sha256sum | cut -d' ' -f1
+}

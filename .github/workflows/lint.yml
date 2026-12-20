@@ -84,6 +84,10 @@ jobs:
           uv sync --frozen
           PATH="$PWD/.venv/bin:$PATH" riscv-tools --root . check-guides
 
+      - name: Old names (riscv-tools check-names)
+        if: ${{ !cancelled() }}
+        run: riscv-tools --root . check-names
+
   # Os testes de `check_version_bump.py`, a regra da ação version-bump que o check obrigatório de todos os
   # repositórios da organização usa: uma regressão nela derrubaria o merge de todos eles.
   unit-tests:
