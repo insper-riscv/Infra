@@ -19,7 +19,7 @@ source "$here/cxx-libs-wrappers.sh"
 # shellcheck source=scripts/libs-build-libgcc.sh
 source "$here/libs-build-libgcc.sh"
 
-prefix="${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}"
+prefix="$(realpath -m "${LIBS_PREFIX:-/opt/riscv-foundation/riscv32-elf}")"
 tuple=riscv32-unknown-elf
 tool="$prefix/bin/$tuple"
 
