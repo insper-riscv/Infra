@@ -859,9 +859,9 @@ jobs:
         libs=/opt/riscv-foundation/riscv32-elf
         set_lines() { cat "$libs/.libs-set" "$libs/.libs-set-rv64" 2>/dev/null || riscv32-unknown-elf-gcc -print-multi-lib; }
         set_lines | while read -r line; do
-          v="$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"
-          test -s "$(riscv32-unknown-elf-gcc $v --specs=picolibc.specs -print-file-name=libc.a)" || exit 1
-          test -s "$(riscv32-unknown-elf-g++ $v --specs=picolibc.specs -print-file-name=libstdc++.a)" || exit 1
+          read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"
+          test -s "$(riscv32-unknown-elf-gcc "${v[@]}" --specs=picolibc.specs -print-file-name=libc.a)" || exit 1
+          test -s "$(riscv32-unknown-elf-g++ "${v[@]}" --specs=picolibc.specs -print-file-name=libstdc++.a)" || exit 1
         done
         echo "pre-built library variants: $(set_lines | wc -l)"
         out=$(spike --isa=rv32i -m0x0:0x10000 --pc=0 --disable-dtb /dev/null 2>&1 || true)
