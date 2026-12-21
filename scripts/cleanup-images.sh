@@ -38,7 +38,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/cleanup-images-lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/cleanup-images-package.sh"
 
 # Lê as opções: --delete, --help, -- (fim das opções) e a lista de pacotes
-# (padrão: todos). Qualquer outra opção, ou um nome que não é de pacote, sai
+# (padrão: todos). Qualquer outra opção, ou um nome fora de ALL_PACKAGES, sai
 # com status 2. Escreve em DELETE e packages e usa ALL_PACKAGES.
 parse_args() {
   local options=true name
@@ -62,8 +62,8 @@ parse_args() {
     shift
   done
   for name in "${packages[@]}"; do
-    [[ "$name" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || {
-      echo "not a package name: $name" >&2
+    [[ " ${ALL_PACKAGES[*]} " == *" $name "* ]] || {
+      echo "not a known package: $name" >&2
       exit 2
     }
   done
