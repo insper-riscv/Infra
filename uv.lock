@@ -107,7 +107,7 @@ wheels = [
 
 [[package]]
 name = "infra"
-version = "0.1.17"
+version = "0.1.18"
 source = { virtual = "." }
 
 [package.dev-dependencies]
