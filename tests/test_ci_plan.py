@@ -69,7 +69,7 @@ class CiPlanTest(unittest.TestCase):
         bins = self.folder / "bin"
         bins.mkdir()
         for name, body in (("curl", CURL), ("gh", GH)):
-            (bins / name).write_text(body)
+            (bins / name).write_text(body, encoding="utf-8")
             (bins / name).chmod(0o755)
         self.env = {
             "PATH": f"{bins}:{os.environ['PATH']}",
@@ -107,7 +107,7 @@ class CiPlanTest(unittest.TestCase):
         """
         path = self.repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
     def lib(self, body: str, **env: str) -> str:
         """Roda um trecho com a plan-lib.sh carregada.
@@ -191,9 +191,8 @@ class CiPlanTest(unittest.TestCase):
         out = Path(self.env["GITHUB_OUTPUT"])
         if not out.exists():
             return done.returncode, {}
-        lines = dict(
-            line.split("=", 1) for line in out.read_text().splitlines()
-        )
+        text = out.read_text(encoding="utf-8")
+        lines = dict(line.split("=", 1) for line in text.splitlines())
         out.unlink()
         found: dict[str, dict[str, str]] = json.loads(lines["gates"])
         return done.returncode, {k: v["skip"] for k, v in found.items()}
