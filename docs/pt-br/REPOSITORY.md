@@ -11,7 +11,7 @@
 | `.github/scripts/` | Os scripts da seção 3 |
 | `.github/actions/` | As ações compostas da seção 4 |
 | `scripts/` | A lista de variantes do GCC, o conjunto pré-compilado das bibliotecas, o build das bibliotecas C++, o `libs-build` que gera uma variante sob demanda com a árvore reduzida do GCC de que precisa, os caminhos de fontes do GDB e a limpeza de versões antigas dos pacotes |
-| `tests/` | Os testes da ação `version-bump`, do `.dockerignore` (`test_dockerignore.py`), da limpeza de pacotes e dos scripts das bibliotecas sob demanda, os testes de shell `libs-*.sh`, que geram, ligam e depuram as bibliotecas dentro da `ci-elf`, e o `isa_extensions.py`, que confere nela as extensões da Fase 1 |
+| `tests/` | Os testes da ação `version-bump`, do `.dockerignore` (`test_dockerignore.py`), da limpeza de pacotes, da ação `ci-plan` e dos scripts das bibliotecas sob demanda, os testes de shell `libs-*.sh`, que geram, ligam e depuram as bibliotecas dentro da `ci-elf`, e o `isa_extensions.py`, que confere nela as extensões da Fase 1 |
 | `pyproject.toml` e `uv.lock` | O ambiente dos testes e das ferramentas de Python dos guias (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` e `ruff`) |
 | `docs/` | Os documentos, em `en/` e `pt-br/` |
 
