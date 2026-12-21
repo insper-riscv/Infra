@@ -119,7 +119,7 @@ RUN multilib="${MULTILIB:-$(bash /usr/local/bin/gcc-multilib.sh)}" \
  && make -C /build/gcc install-target-libgcc \
  && { echo "${RISCV_GNU_TOOLCHAIN_COMMIT}"; echo "${RISCV_GNU_TOOLCHAIN_GCC_VERSION:-$(cat /src/gcc/gcc/BASE-VER)} $(case "${RISCV_GNU_TOOLCHAIN_RELEASE}" in [0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]) echo "${RISCV_GNU_TOOLCHAIN_RELEASE}" | tr . - ;; *) git -C /src log -1 --format=%cs ;; esac) ($(echo "${RISCV_GNU_TOOLCHAIN_COMMIT}" | cut -c1-7)), gdb $(cat /src/gdb/gdb/version.in) (python $("$python" -c 'import platform; print(platform.python_version())'), uv $(uv --version | cut -d ' ' -f 2), guile $(pkg-config --modversion "guile-${GUILE_SERIES}")), $(echo "${multilib}" | tr ';' '\n' | wc -l) variants"; } > "$prefix/.tag" \
  && find "$prefix/bin" "$prefix/libexec" "$prefix/riscv32-unknown-elf/bin" -type f -perm /111 \
-      -exec sh -c 'for f; do [ "$(head -c 4 "$f" | tail -c 3)" = ELF ] && strip --strip-unneeded "$f"; done; true' sh {} + \
+      -exec bash -c 'for f; do [ "$(head -c 4 "$f" | tail -c 3)" = ELF ] && strip --strip-unneeded "$f"; done; true' bash {} + \
  && rm -rf /build /src
 WORKDIR /
 
