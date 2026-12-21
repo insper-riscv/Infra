@@ -103,12 +103,12 @@ RUN set -e; \
     "$trace/bin/nexrv" -diff -pcseq "$example/test-PCSEQ.txt" -pcout /tmp/pc.txt; \
     ln -s /opt/riscv-foundation/riscv32-elf/bin/riscv32-unknown-elf-objdump \
       "$trace/toolchain/bin/riscv64-unknown-elf-objdump"; \
-    printf '%s\n' '#!/bin/sh' \
+    printf '%s\n' '#!/bin/bash' \
       '# O modelo procura o objdump com o nome de 64 bits dentro de RISCV_TOOLCHAIN.' \
       "RISCV_TOOLCHAIN=$trace/toolchain exec python3 $trace/etrace-model/decoder_model.py \"\$@\"" \
       > "$trace/bin/etrace-model"; \
     chmod 0755 "$trace/bin/etrace-model"; \
-    printf '%s\n' '#!/bin/sh' \
+    printf '%s\n' '#!/bin/bash' \
       '# O semihosting.c da suíte usa NULL sem incluir o stddef.h, que a newlib traz e a picolibc não.' \
       'exec riscv32-unknown-elf-gcc "-DNULL=((void*)0)" "$@"' > "$tests/gcc"; \
     chmod 0755 "$tests/gcc"

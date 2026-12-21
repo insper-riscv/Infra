@@ -93,7 +93,7 @@ RUN /src/configure --prefix="${PREFIX}" --with-arch=rv64gc --with-abi=lp64d --en
  && variants="$("${PREFIX}/bin/riscv64-unknown-linux-gnu-gcc" -print-multi-lib | grep -c '@')" \
  && { echo "${RISCV_GNU_TOOLCHAIN_COMMIT}"; cat /kernel-headers/commit; echo "gcc ${gcc_version}, glibc ${glibc_version}, linux-headers ${headers_version}, ${variants} variants"; } > "${PREFIX}/.glibc.tag" \
  && find "${PREFIX}/bin" "${PREFIX}/libexec" -type f -perm /111 \
-      -exec sh -c 'for f; do [ "$(head -c 4 "$f" | tail -c 3)" = ELF ] && strip --strip-unneeded "$f"; done; true' sh {} + \
+      -exec bash -c 'for f; do [ "$(head -c 4 "$f" | tail -c 3)" = ELF ] && strip --strip-unneeded "$f"; done; true' bash {} + \
  && rm -rf /build /src /kernel-headers
 WORKDIR /
 

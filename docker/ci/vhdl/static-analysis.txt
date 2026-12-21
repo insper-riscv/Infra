@@ -1,4 +1,4 @@
-# Ferramentas de análise estática da imagem ci-vhdl, as que o workflow static-analysis do Tools roda.
+# Ferramentas de análise estática da imagem ci-vhdl, as que o job python-static-analysis do workflow ci do Tools roda.
 # Instaladas juntas em /opt/static-analysis, à parte do Python dos projetos. Só a major
 # é fixada: o workflow CI images pega a release mais recente dela a cada run. Uma major nova é escolhida
 # editando uma linha aqui.
