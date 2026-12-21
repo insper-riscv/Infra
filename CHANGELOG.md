@@ -10,6 +10,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A
 
 - `SECURITY.md`, `CODEOWNERS` e este registro.
 - Testes offline da ação `ci-plan`.
+- Procedimento de reversão de uma imagem publicada em `docs/*/docker/README.md`.
 
 ### 1.2. Alterado
 
