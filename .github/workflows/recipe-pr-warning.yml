@@ -41,7 +41,7 @@ jobs:
             rows+="| $w |"$'\n'
           done <<< "$names"
 
-          # the comment this workflow left on an earlier push, if any
+          # o comentário que este workflow deixou num push anterior, se houver
           old=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
                   --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id" | head -n 1)
 
@@ -66,7 +66,7 @@ jobs:
           )
           { echo "### Image recipe changed"; echo; echo "$body"; } >> "$GITHUB_STEP_SUMMARY"
 
-          # a pull request from a fork has a read-only token: the warning above and the summary are then all there is
+          # o pull request de um fork tem token só de leitura: então o aviso acima e o resumo são tudo o que há
           if [ -n "$old" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$old" -f body="$body" > /dev/null \
               || echo "::notice::could not update the comment of the pull request"

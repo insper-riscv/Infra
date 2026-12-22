@@ -24,6 +24,8 @@ expect docker/ci/flutter/Dockerfile flutter
 expect docker/ci/elf/Dockerfile ci-images
 expect docker/dev-tools/Dockerfile ci-images
 expect scripts/libs-build.sh ci-images picolibc
+expect scripts/libs_build/cli.py ci-images picolibc
+expect scripts/gcc_multilib.py gcc
 expect README.md
 all=$(bash "$script" keys .github/workflows/build-image.yml | wc -l)
 ((all == 13)) || fail "build-image.yml affects $all workflows, want 13"
