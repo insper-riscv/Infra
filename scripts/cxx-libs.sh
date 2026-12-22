@@ -21,6 +21,6 @@
 #               auto para um lote a cada 7 núcleos (no mínimo 1)
 set -euo pipefail
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-export LIBS_SCRIPTS_DIR="$here" PYTHONDONTWRITEBYTECODE=1
+export LIBS_SCRIPTS_DIR="$here" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 export PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}"
 exec python3 -m libs_build cxx-libs "$@"

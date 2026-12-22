@@ -21,6 +21,6 @@
 # LIBS_KEEP_WORK (não apaga a temporária). Toda falha sai com status não zero.
 set -euo pipefail
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-export LIBS_SCRIPTS_DIR="$here" PYTHONDONTWRITEBYTECODE=1
+export LIBS_SCRIPTS_DIR="$here" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 export PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}"
 exec python3 -m libs_build libs-build "$@"
