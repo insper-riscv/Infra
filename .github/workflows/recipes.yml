@@ -1,0 +1,272 @@
+name: Recipes
+
+# Uma receita de imagem (Dockerfile, script que ela copia, workflow) que muda é construída aqui, e não só
+# depois do merge, à mão:
+#
+# - No pull request, cada workflow de imagem que a mudança afeta roda em dry-run: constrói a receita para
+#   linux/amd64, roda o autoteste da imagem e não publica nada. Uma receita quebrada aparece antes do merge.
+# - No merge na main, os mesmos workflows rodam com `force` e publicam (candidato, checagem e só então o
+#   `latest`, ver build-image.yml), então o `latest` não fica atrás da receita mesclada.
+#
+# Que workflow cada arquivo afeta está em .github/scripts/recipe-workflows.table. Os níveis do `CI images` têm
+# o pull_request e o push dele próprio. O pull request de um fork não roda: o token dele é de leitura.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - docker/base/**
+      - docker/ci/flutter/**
+      - scripts/**
+      - .github/workflows/*-image.yml
+      - .github/workflows/build-image.yml
+      - .github/workflows/recipes.yml
+      - .github/actions/host-dns/**
+      - .github/actions/sign-image/**
+      - .github/scripts/**
+  push:
+    branches: [main]
+    paths:
+      - docker/base/**
+      - docker/ci/flutter/**
+      - scripts/**
+      - .github/workflows/*-image.yml
+      - .github/workflows/build-image.yml
+      - .github/actions/host-dns/**
+      - .github/actions/sign-image/**
+      - .github/scripts/**
+  workflow_dispatch:
+
+concurrency:
+  group: recipes-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: "Repository: Recipe-Changes"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      keys: ${{ steps.keys.outputs.keys }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Which image workflows the change affects
+        id: keys
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+          elif [ "$EVENT" = push ]; then
+            files=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --jq '.files[].filename')
+          else
+            files=""
+          fi
+          # um dispatch à mão não escolhe receita: nada roda
+          mapfile -t list <<< "$files"
+          keys=$(bash .github/scripts/recipe-workflows.sh keys "${list[@]}" | jq -R . | jq -sc .)
+          echo "keys=$keys" >> "$GITHUB_OUTPUT"
+          echo "affected: $keys"
+
+  flutter:
+    name: flutter
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'flutter') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/flutter-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  ghdl:
+    name: ghdl
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'ghdl') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/ghdl-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  gcc:
+    name: gcc
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'gcc') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/gcc-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  picolibc:
+    name: picolibc
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'picolibc') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/picolibc-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  spike:
+    name: spike
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'spike') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/spike-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  rust:
+    name: rust
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'rust') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/rust-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  yosys:
+    name: yosys
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'yosys') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/yosys-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  yices:
+    name: yices
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'yices') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/yices-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  bitwuzla:
+    name: bitwuzla
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'bitwuzla') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/bitwuzla-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  gtkwave:
+    name: gtkwave
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'gtkwave') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/gtkwave-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  glibc:
+    name: glibc
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'glibc') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/glibc-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}
+
+  sail:
+    name: sail
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.keys), 'sail') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # o chamador concede o máximo que o workflow de imagem pede; com dry-run nada é publicado
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/sail-image.yml
+    with:
+      force: true
+      dry-run: ${{ github.event_name == 'pull_request' }}

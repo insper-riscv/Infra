@@ -38,10 +38,16 @@ children() {
   done <<<"$digests"
 }
 
+# Imprime o digest da versão com a tag $2 (latest ou previous, a imagem de
+# rollback). Argumento: as versões (JSON) e a tag.
+tag_digest() {
+  jq -r --arg tag "$2" '[.[] | select(.metadata.container.tags
+    | index($tag))][0].name // empty' <<<"$1"
+}
+
 # Imprime o digest da versão com a tag latest. Argumento: as versões (JSON).
 latest_of() {
-  jq -r '[.[] | select(.metadata.container.tags | index("latest"))][0].name
-    // empty' <<<"$1"
+  tag_digest "$1" latest
 }
 
 # Imprime quantas versões estão na lista de digests mantidos.

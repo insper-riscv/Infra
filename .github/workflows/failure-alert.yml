@@ -1,0 +1,49 @@
+name: Failure alert
+
+# Uma falha de um workflow agendado só aparecia na interface do Actions. Este workflow abre um Issue (ou comenta
+# no que já está aberto) quando um workflow agendado da main termina com falha, para a falha chegar a quem
+# acompanha o repositório. Só roda para execuções agendadas.
+on:
+  workflow_run:
+    workflows:
+      - Bitwuzla image
+      - CI images
+      - Flutter image
+      - GCC image
+      - GHDL image
+      - Glibc image
+      - GTKWave image
+      - Org guides watch
+      - Picolibc image
+      - Rust image
+      - Sail image
+      - Spike image
+      - Tools watch
+      - Yices image
+      - Yosys image
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  alert:
+    name: "Repository: Failure-Alert"
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'schedule' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: bash .github/scripts/failure-alert.sh

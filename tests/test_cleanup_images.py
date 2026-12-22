@@ -21,12 +21,16 @@ echo '[{"id":1,"name":"sha256:top","created_at":"2000-01-01T00:00:00Z",
 {"id":2,"name":"sha256:old","created_at":"2000-01-01T00:00:00Z",
 "metadata":{"container":{"tags":[]}}},
 {"id":3,"name":"sha256:older","created_at":"2000-01-01T00:00:00Z",
-"metadata":{"container":{"tags":[]}}}]'
+"metadata":{"container":{"tags":[]}}},
+{"id":5,"name":"sha256:previous","created_at":"2000-01-01T00:00:00Z",
+"metadata":{"container":{"tags":["previous"]}}}]'
 """
 
 DOCKER = """#!/bin/bash
 if [[ "$4" == *@sha256:top ]]; then
   echo '{"manifests":[{"digest":"sha256:child"}]}'
+elif [[ "$4" == *@sha256:previous ]]; then
+  echo '{"manifests":[]}'
 else
   echo "ERROR: $CHILD_ERROR" >&2
   exit 1
@@ -123,6 +127,12 @@ class CleanupImagesTest(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("failed to delete version 2", err)
         self.assertIn("deleted version 3", out)
+
+    def test_previous_image_is_kept(self) -> None:
+        """A versão com a tag `previous` (rollback) não é apagada."""
+        status, out, _ = self.run_script("--delete", "base-gcc")
+        self.assertEqual(status, 1)
+        self.assertNotIn("deleted version 5", out)
 
 
 if __name__ == "__main__":

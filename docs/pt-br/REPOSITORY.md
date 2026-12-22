@@ -20,9 +20,9 @@
 | Grupo | Workflows |
 | :--- | :--- |
 | Imagens | Um por ferramenta das imagens base, o `Flutter image`, o `CI images` para os níveis `ci-vhdl`, `ci-elf`, `ci-act4` e `dev_tools` e o build compartilhado |
-| Atualização | `Tools watch`, `Org guides watch` e o aviso de receitas alteradas |
+| Atualização | `Tools watch`, `Org guides watch`, o aviso de receitas alteradas e o `Recipes`, que constrói a receita alterada no pull request (dry-run) e a publica no merge |
 | Verificação | `lint`, a conferência da árvore, o `Libs build test` e o autoteste da ação `version-bump` |
-| Manutenção | A limpeza de versões antigas |
+| Manutenção | A limpeza de versões antigas e o `Failure alert`, que abre um Issue (ou comenta no aberto) quando um workflow agendado falha |
 
 O `Tools watch` dispara a reconstrução das imagens quando o Tools publica uma versão nova, e os repositórios passam a usar a imagem nova sem nenhuma edição. Ele não dispara enquanto um `CI images` está na fila ou rodando, nem por três horas depois de uma execução que falhou.
 
@@ -37,6 +37,13 @@ Os scripts de `.github/scripts/` fazem o seguinte:
 3. Descobrem as versões mais recentes do Rust e a tag da `base-rust`.
 4. Montam os nomes de versão e o resumo das execuções.
 5. Descobrem a release mais recente do `shellcheck`, do `shfmt` e do `hadolint` e o commit dos guias da organização (`latest-lint.sh`).
+6. Publicam o manifesto em duas etapas, com o candidato, a promoção ao `latest` e a tag `previous` (`image-publish.sh`, com o autoteste `test-image-publish.sh`).
+7. Dizem que workflows de imagem um arquivo deixa defasado (`recipe-workflows.sh` e `recipe-workflows.table`, com `test-recipe-workflows.sh`), para o `Recipes` e o `Recipe PR warning`.
+8. Escolhem a tag do kernel da `Glibc image` cujo tarball consta na lista assinada (`kernel-tag.sh`, com `test-kernel-tag.sh`).
+9. Escolhem a imagem em que o gate do próprio repositório roda, a `latest` ou, se ela está quebrada, a `previous` (`pick-image.sh`, com `test-pick-image.sh`).
+10. Abrem um Issue quando um workflow agendado falha (`failure-alert.sh`, com `test-failure-alert.sh`).
+
+O workflow `selftests` roda todo `test-*.sh` de `.github/scripts/` no pull request.
 
 ## 4. Ações compostas
 

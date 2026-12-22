@@ -49,6 +49,11 @@ on:
         required: false
         type: number
         default: 120
+      dry-run:
+        description: "Build the image for linux/amd64 and run its check, without pushing anything (a pull request that changes a recipe)"
+        required: false
+        type: boolean
+        default: false
     outputs:
       digest:
         description: "Digest of the published manifest, the one the first tag points to"
@@ -62,12 +67,8 @@ jobs:
     name: build (${{ matrix.arch }})
     strategy:
       fail-fast: true
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-26.04
-          - arch: arm64
-            runner: ubuntu-26.04-arm
+      # Com dry-run só o amd64: o que se quer provar é que a receita constrói e passa na checagem
+      matrix: ${{ fromJSON(inputs.dry-run && '{"include":[{"arch":"amd64","runner":"ubuntu-26.04"}]}' || '{"include":[{"arch":"amd64","runner":"ubuntu-26.04"},{"arch":"arm64","runner":"ubuntu-26.04-arm"}]}') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
@@ -99,7 +100,7 @@ jobs:
           password: ${{ github.token }}
 
       - name: Build the image for this architecture
-        if: inputs.check != ''
+        if: inputs.check != '' || inputs.dry-run
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
@@ -122,10 +123,12 @@ jobs:
             bash -euo pipefail -c "$CHECK"
 
       - name: When the image is built
+        if: ${{ !inputs.dry-run }}
         id: created
         run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Push the image by digest
+        if: ${{ !inputs.dry-run }}
         id: push
         uses: docker/build-push-action@v7.4.0
         with:
@@ -145,6 +148,7 @@ jobs:
           outputs: type=image,name=${{ inputs.image }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Keep the digest
+        if: ${{ !inputs.dry-run }}
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
@@ -154,12 +158,14 @@ jobs:
       - name: Name the artifact after the image
         # Os níveis de um run compartilham o espaço de nomes de artefatos: sem a imagem no nome, o
         # manifesto de um nível poderia pegar o digest de outro nível (que não existiria no repositório dele).
+        if: ${{ !inputs.dry-run }}
         id: key
         env:
           IMAGE: ${{ inputs.image }}
         run: echo "value=${IMAGE##*/}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !inputs.dry-run }}
         with:
           name: digest-${{ steps.key.outputs.value }}-${{ matrix.arch }}
           path: /tmp/digests/*
@@ -169,6 +175,7 @@ jobs:
   publish:
     name: publish the manifest
     needs: build
+    if: ${{ !inputs.dry-run }}
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -177,6 +184,8 @@ jobs:
       digest: ${{ steps.manifest.outputs.digest }}
 
     steps:
+      - uses: actions/checkout@v7.0.1
+
       - name: Name the artifact after the image
         id: key
         env:
@@ -197,20 +206,30 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: One manifest for both architectures
+      # O manifesto sai primeiro só com as tags do commit e a tag `candidate`; o `latest` só muda depois que a
+      # imagem publicada passa na checagem (rollback: docs/pt-br/docker/README.md, seção 7)
+      - name: One manifest for both architectures (candidate)
         id: manifest
         env:
           IMAGE: ${{ inputs.image }}
           TAGS: ${{ inputs.tags }}
+          DIGESTS_DIR: /tmp/digests
+        run: bash .github/scripts/image-publish.sh candidate | tee -a "$GITHUB_OUTPUT"
+
+      - name: Check the published candidate
+        if: inputs.check != ''
+        env:
+          CHECK: ${{ inputs.check }}
+          CHECK_ENV: ${{ inputs.check-env }}
+          REF: ${{ inputs.image }}@${{ steps.manifest.outputs.digest }}
         run: |
-          args=()
-          while read -r tag; do
-            [ -n "$tag" ] && args+=(-t "$IMAGE:$tag")
-          done <<< "$TAGS"
-          refs=()
-          for digest in /tmp/digests/*; do
-            refs+=("$IMAGE@sha256:$(basename "$digest")")
-          done
-          docker buildx imagetools create "${args[@]}" "${refs[@]}"
-          docker buildx imagetools inspect "$IMAGE:$(head -n 1 <<< "$TAGS")"
-          echo "digest=$(docker buildx imagetools inspect "$IMAGE:$(head -n 1 <<< "$TAGS")" --format '{{.Manifest.Digest}}')" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$CHECK_ENV" > "$RUNNER_TEMP/check.env"
+          docker run --rm --env-file "$RUNNER_TEMP/check.env" --platform linux/amd64 "$REF" \
+            bash -euo pipefail -c "$CHECK"
+
+      - name: Promote to latest and keep the previous image
+        env:
+          IMAGE: ${{ inputs.image }}
+          TAGS: ${{ inputs.tags }}
+          DIGEST: ${{ steps.manifest.outputs.digest }}
+        run: bash .github/scripts/image-publish.sh promote
