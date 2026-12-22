@@ -21,13 +21,25 @@ on:
         type: boolean
         default: false
 
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
+
 concurrency:
-  group: flutter-image
-  cancel-in-progress: false
+  group: flutter-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/ci-flutter
   RELEASES: https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json
+
 
 permissions:
   contents: read
@@ -61,7 +73,7 @@ jobs:
       - name: Resolve the stable release of Flutter
         id: pin
         env:
-          FORCE: ${{ inputs.force }}
+          FORCE: ${{ inputs.force || inputs.dry-run }}
           SHELLCHECK: ${{ steps.lint.outputs.shellcheck }}
           SHFMT: ${{ steps.lint.outputs.shfmt }}
           HADOLINT: ${{ steps.lint.outputs.hadolint }}
@@ -144,7 +156,7 @@ jobs:
           context: .
           file: docker/ci/flutter/Dockerfile
           platforms: linux/amd64
-          push: true
+          push: ${{ !inputs.dry-run }}
           build-args: |
             FLUTTER_VERSION=${{ steps.pin.outputs.version }}
             FLUTTER_SHA256=${{ steps.pin.outputs.sha }}

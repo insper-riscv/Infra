@@ -37,12 +37,23 @@ on:
     types: [completed]
     branches: [main]
 
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: picolibc-image
-  cancel-in-progress: false
+  group: picolibc-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-picolibc
@@ -108,7 +119,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT_COMMIT: ${{ inputs.commit }}
-          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_FORCE: ${{ inputs.force || inputs.dry-run }}
         run: |
           label() {
             docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
@@ -231,7 +242,7 @@ jobs:
           context: .
           file: docker/base/picolibc/Dockerfile
           platforms: linux/amd64,linux/arm64
-          push: true
+          push: ${{ !inputs.dry-run }}
           build-args: |
             WIDTH=32
             LIBS_SET=${{ vars.LIBS_SET || 'default' }}
@@ -293,7 +304,7 @@ jobs:
           context: .
           file: docker/base/picolibc/Dockerfile
           platforms: linux/amd64,linux/arm64
-          push: true
+          push: ${{ !inputs.dry-run }}
           build-args: |
             WIDTH=64
             LIBS_SET=${{ vars.LIBS_SET || 'default' }}

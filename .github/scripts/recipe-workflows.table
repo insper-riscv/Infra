@@ -1,0 +1,15 @@
+# Uma linha por workflow: chave|nome no Actions|globs dos arquivos que o deixam defasado (separados por espaço).
+# Um arquivo vale para toda linha em que casa. Lido por recipe-workflows.sh.
+flutter|Flutter image|docker/ci/flutter/* .github/workflows/flutter-image.yml
+ci-images|CI images|docker/ci/[aev]* docker/dev-tools/* .github/workflows/ci-images.yml scripts/gdb-sources.gdb scripts/libs-build* scripts/cxx-libs-* scripts/libs-debug-flags.sh scripts/libs-set.sh scripts/libs-set-act4.txt .github/scripts/rust-tag.sh .github/scripts/sail-version.sh .github/scripts/name-of.sh .github/scripts/release-of.sh .github/scripts/green-commit*.sh .github/scripts/gcc-version-of.sh .github/scripts/latest-lint.sh
+ghdl|GHDL image|docker/base/ghdl/* .github/workflows/ghdl-image.yml .github/scripts/name-of.sh .github/scripts/release-of.sh
+gcc|GCC image|docker/base/gcc/* .github/workflows/gcc-image.yml scripts/gcc-multilib.sh .github/scripts/name-of.sh .github/scripts/release-of.sh .github/scripts/green-commit*.sh .github/scripts/gcc-version-of.sh
+picolibc|Picolibc image|docker/base/picolibc/* .github/workflows/picolibc-image.yml scripts/cxx-libs*.sh scripts/gcc-min-tree.sh scripts/gcc-support.sh scripts/libs-build* scripts/libs-debug-flags.sh scripts/libs-set.sh scripts/libs-set-act4.txt
+spike|Spike image|docker/base/spike/* .github/workflows/spike-image.yml .github/scripts/name-of.sh .github/scripts/release-of.sh .github/scripts/green-commit*.sh
+rust|Rust image|docker/base/rust/* .github/workflows/rust-image.yml .github/scripts/latest-rust.sh .github/scripts/rust-tag.sh
+yosys|Yosys image|docker/base/yosys/* .github/workflows/yosys-image.yml .github/scripts/name-of.sh .github/scripts/release-of.sh
+yices|Yices image|docker/base/yices/* .github/workflows/yices-image.yml .github/scripts/name-of.sh .github/scripts/release-of.sh
+bitwuzla|Bitwuzla image|docker/base/bitwuzla/* .github/workflows/bitwuzla-image.yml .github/scripts/name-of.sh .github/scripts/release-of.sh
+gtkwave|GTKWave image|docker/base/gtkwave/* .github/workflows/gtkwave-image.yml
+glibc|Glibc image|docker/base/glibc/* .github/workflows/glibc-image.yml
+sail|Sail image|docker/base/sail/* .github/workflows/sail-image.yml .github/scripts/sail-version.sh .github/scripts/green-commit*.sh

@@ -31,12 +31,23 @@ on:
         type: boolean
         default: false
 
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: yosys-image
-  cancel-in-progress: false
+  group: yosys-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-yosys
@@ -79,7 +90,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_SBY: ${{ inputs.sby_commit }}
-          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_FORCE: ${{ inputs.force || inputs.dry-run }}
         run: |
           # o commit para o qual uma tag aponta: uma tag anotada tem uma segunda linha, resolvida para o commit
           # (^{}); uma tag leve é o próprio commit
@@ -141,6 +152,7 @@ jobs:
       packages: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ inputs.dry-run == true }}
       image: ghcr.io/${{ github.repository_owner }}/base-yosys
       dockerfile: docker/base/yosys/Dockerfile
       title: Yosys and SBY
