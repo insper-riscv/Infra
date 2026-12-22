@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### 1.2. Changed
 
+- `CODEOWNERS` now names the `@insper-riscv/maintainers` team as owner instead of a user.
 - `scripts/cleanup-images.sh` only accepts known package names.
 - The recipe steps that used `sh` now use `bash`.
 
