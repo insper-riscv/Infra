@@ -208,10 +208,9 @@ RUN uv venv --quiet /opt/libs-build \
  && ln -s /opt/libs-build/bin/meson /usr/local/bin/meson \
  && ln -s /opt/libs-build/bin/ninja /usr/local/bin/ninja
 COPY --chmod=755 scripts/libs-build.sh /usr/local/bin/libs-build
-COPY scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh scripts/libs-build-stamp.sh scripts/libs-build-libgcc.sh \
-     scripts/libs-build-threads.sh \
-     scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-debug-flags.sh scripts/libs-set.sh scripts/libs-set-act4.txt \
-     /usr/local/bin/
+# O gerador é o pacote Python libs_build (stdlib, no python3 da imagem), que o lançador libs-build acha ao lado dele.
+COPY scripts/libs_build/ /usr/local/bin/libs_build/
+COPY scripts/libs-set.sh scripts/libs-set-act4.txt /usr/local/bin/
 
 COPY --from=rust-trim /opt/rust /opt/rust
 LABEL rust.version="${RUST_TOOLCHAIN}" \

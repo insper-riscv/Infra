@@ -88,7 +88,7 @@ RUN uv python install "${PYTHON_VERSION}"
 # as variantes RV64, lp64*, recebem medany, o modelo de que precisam acima de 2 GiB); o argumento de build
 # MULTILIB substitui essa lista, no formato de --with-multilib-generator. O riscv-gnu-toolchain é
 # configurado em /build e o compilador em /build/gcc.
-COPY scripts/gcc-multilib.sh /usr/local/bin/gcc-multilib.sh
+COPY scripts/gcc-multilib.sh scripts/gcc_multilib.py /usr/local/bin/
 ARG MULTILIB=""
 # bash com pipefail daqui em diante: um comando que falha no meio de um pipe falha o RUN.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
