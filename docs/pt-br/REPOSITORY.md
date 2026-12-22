@@ -21,7 +21,7 @@
 | :--- | :--- |
 | Imagens | Um por ferramenta das imagens base, o `Flutter image`, o `CI images` para os níveis `ci-vhdl`, `ci-elf`, `ci-act4` e `dev_tools` e o build compartilhado |
 | Atualização | `Tools watch`, `Org guides watch` e o aviso de receitas alteradas |
-| Verificação | `lint`, a conferência da árvore, o `Libs build test` e o autoteste da ação `version-bump` |
+| Verificação | `lint`, a conferência da árvore, o `Libs build test`, o autoteste da ação `version-bump` e o workflow `selftests`, que roda no pull request os autotestes do `green-commit.sh` e do `sail-version.sh` |
 | Manutenção | A limpeza de versões antigas |
 
 O `Tools watch` dispara a reconstrução das imagens quando o Tools publica uma versão nova, e os repositórios passam a usar a imagem nova sem nenhuma edição. Ele não dispara enquanto um `CI images` está na fila ou rodando, nem por três horas depois de uma execução que falhou.
@@ -44,7 +44,7 @@ Os repositórios do projeto reutilizam as ações abaixo, chamadas por `insper-r
 
 | Ação | O que faz | Entradas | Saídas |
 | :--- | :--- | :--- | :--- |
-| `ci-plan` | Resolve as imagens de CI (o digest que a tag `latest` tem no run) e diz, para cada trabalho caro que o chamador declara, se o resultado de uma execução anterior pode ser reaproveitado | `gates`, uma linha `nome\|imagem\|caminhos` por trabalho, e `token` | `images` e `gates`, em JSON, com `key`, `artifact` e `skip` por trabalho |
+| `ci-plan` | Resolve as imagens de CI (o digest que a tag `latest` tem no run) e diz, para cada trabalho caro que o chamador declara, se o resultado de uma execução anterior pode ser reaproveitado | `gates`, uma linha `nome\|imagem\|caminhos` por trabalho, `workflows` e `token` | `images` e `gates`, em JSON, com `key`, `artifact` e `skip` por trabalho |
 | `host-dns` | Descobre os DNS do runner e devolve a lista TOML que o build das imagens usa na seção `[dns]` do BuildKit, sem os de loopback e com 1.1.1.1 e 8.8.8.8 no fim | Nenhuma | `nameservers` |
 | `version-bump` | Falha o pull request que muda o repositório sem subir a versão do `pyproject.toml` e do `uv.lock`, lendo o repositório com a biblioteca `dulwich` pelo `uv run --script` (a ação instala o `uv` quando falta) | `base`, a ref já buscada (`origin/main`), e `exempt`, globs de caminhos isentos | Nenhuma |
 
@@ -53,8 +53,35 @@ Os repositórios do projeto reutilizam as ações abaixo, chamadas por `insper-r
 - A imagem de um trabalho é `ci-vhdl`, `ci-elf`, `ci-act4`, `dev_tools` ou `ci-flutter`. A referência em `images` usa esse digest (a tag `latest` quando ele não pode ser lido). A chave junta o digest atual da `latest` dela com os arquivos dos caminhos (`!` exclui; sem caminho incluído, a árvore inteira).
 - O job que passa envia um artefato com o nome `artifact`; sem ele nada é reaproveitado.
 - Nada é pulado em run agendado, manual ou com debug logging, quando o digest não pode ser lido anonimamente ou quando o artefato veio de um fork.
+- O artefato só vale quando o run que o enviou é de um workflow listado em `workflows` (padrão `ci`), terminou com `success` e usou, no commit do run, o mesmo arquivo de workflow que o ramo padrão tem. Uma branch que altere outro workflow, ou o próprio, não produz prova aceita. O repositório cujos gates ficam em outro workflow lista o nome dele em `workflows` (nomes separados por vírgula); sem isso os gates dele nunca são pulados.
 
-### 4.2. Regras do `version-bump`
+### 4.2. Job agregador dos repositórios consumidores
+
+Um job pulado conta como check aprovado no ruleset. Por isso o repositório que usa o `ci-plan` mantém um job agregador, que roda sempre e é o único check exigido no ruleset:
+
+```yaml
+gate:
+  name: "CI: Gate"
+  if: ${{ always() }}
+  needs: [reuse, lint, test]
+  runs-on: ubuntu-26.04
+  steps:
+    - name: Fail unless every job passed or was reused
+      env:
+        NEEDS: ${{ toJSON(needs) }}
+        GATES: ${{ needs.reuse.outputs.gates }}
+      run: |
+        # reuse tem de passar; cada outro job passa, ou fica pulado só quando o plano diz skip=true
+        jq -e '.reuse.result == "success"' <<<"$NEEDS"
+        jq -e --argjson gates "$GATES" '
+          to_entries | map(select(.key != "reuse")) | all(
+            .value.result == "success"
+            or (.value.result == "skipped" and $gates[.key].skip == "true"))' <<<"$NEEDS"
+```
+
+O nome de cada job em `needs` é o nome do gate em `gates`. Um job pulado porque `reuse` falhou não tem `skip=true` e reprova o agregador.
+
+### 4.3. Regras do `version-bump`
 
 A ação não exige a versão quando a base não tem `pyproject.toml` ou quando só mudam ponteiros de submódulo e caminhos isentos. Os caminhos isentos por padrão são `docs/**`, `**/*.md`, `LICENSE`, `AUTHORS*`, `CITATION.cff`, `codeclone.baseline.json` e `.github/**`.
 
