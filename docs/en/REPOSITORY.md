@@ -10,6 +10,7 @@
 | `.github/workflows/` | The workflows of section 2 |
 | `.github/scripts/` | The scripts of section 3 |
 | `.github/actions/` | The composite actions of section 4 |
+| `.github/dependabot.yml` | The weekly updates of the actions, of the external base images of the recipes and of `uv.lock`; the internal `:latest` images are left out. A Dependabot pull request that changes `docker/` or `uv.lock` needs a commit that raises the version in `pyproject.toml` |
 | `scripts/` | The list of GCC variants, the pre-built set of the libraries, the build of the C++ libraries, the `libs-build` that generates a variant on demand with the reduced GCC tree it needs, the source paths of GDB and the cleanup of old versions of the packages |
 | `tests/` | The tests of the `version-bump` action, of `.dockerignore` (`test_dockerignore.py`), of the package cleanup, of the `ci-plan` action and of the on-demand library scripts, the `libs-*.sh` shell tests, which generate, link and debug the libraries inside `ci-elf`, and `isa_extensions.py`, which checks the Phase 1 extensions in it |
 | `pyproject.toml` and `uv.lock` | The environment of the tests and of the Python tools of the guides (`dulwich`, `pytest`, `pylint`, `pyright`, `deptry` and `ruff`) |
