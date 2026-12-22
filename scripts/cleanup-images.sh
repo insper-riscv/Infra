@@ -1,9 +1,11 @@
 #!/bin/bash
-# Apaga as versões antigas dos pacotes de contêiner, mantendo só o que a tag
-# `latest` alcança: o manifesto com a tag `latest` e todo manifesto abaixo
-# dele (a imagem de cada arquitetura e a sua atestação). Esses filhos não têm
-# tag própria e são o que mantém o `latest` baixável, então ficam; todo o
-# resto, com tag ou sem, é apagado.
+# Apaga as versões antigas dos pacotes de contêiner, mantendo só o que as tags
+# `latest` e `previous` (a imagem anterior, para o rollback) alcançam: o
+# manifesto com a tag e todo manifesto abaixo dele (a imagem de cada
+# arquitetura e a sua atestação). Esses filhos não têm tag própria e são o que
+# mantém a tag baixável, então ficam; todo o resto, com tag ou sem, é apagado,
+# menos a assinatura, o SBOM e as atestações de uma imagem mantida (tag
+# sha256-<digest>.sig ou manifesto com `subject`).
 #
 # Só imprime o que apagaria, a menos que seja chamado com --delete. Uma versão
 # mais nova que MIN_AGE_MINUTES (padrão 120) nunca é apagada: uma publicação
@@ -34,6 +36,8 @@ DELETE=false
 packages=()
 # shellcheck source=scripts/cleanup-images-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/cleanup-images-lib.sh"
+# shellcheck source=scripts/cleanup-images-attached.sh
+source "$(dirname "${BASH_SOURCE[0]}")/cleanup-images-attached.sh"
 # shellcheck source=scripts/cleanup-images-package.sh
 source "$(dirname "${BASH_SOURCE[0]}")/cleanup-images-package.sh"
 
@@ -48,7 +52,7 @@ parse_args() {
         --) options=false ;;
         --delete) DELETE=true ;;
         -h | --help)
-          sed -n '2,18p' "$0"
+          sed -n '2,19p' "$0"
           exit 0
           ;;
         *)

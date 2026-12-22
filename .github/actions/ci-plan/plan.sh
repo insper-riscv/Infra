@@ -3,7 +3,9 @@
 # checkout atual. Escreve `images` e `gates` (JSON de uma linha) em
 # $GITHUB_OUTPUT. Um gate só é pulado quando o digest da imagem pôde ser lido e
 # existe um artefato ci-pass-<gate>-<chave>, não expirado e enviado por uma
-# execução de um ramo deste repositório (nunca um fork). Na dúvida (digest
+# execução de um ramo deste repositório (nunca um fork) que seja de um workflow
+# de $WORKFLOWS (padrão: ci), tenha terminado com success e use o arquivo do
+# workflow igual ao do ramo padrão. Na dúvida (digest
 # ilegível, erro da API) o job roda. Uma nova execução com "debug logging"
 # (RUNNER_DEBUG=1) e toda execução agendada ou manual nunca pulam.
 set -euo pipefail
@@ -11,6 +13,7 @@ set -f # os tokens são globs para o git, não para o shell
 
 : "${GATES=}" "${GITHUB_REPOSITORY:?}" "${GITHUB_OUTPUT:?}"
 owner="${GITHUB_REPOSITORY_OWNER,,}"
+workflows="${WORKFLOWS:-ci}"
 
 # shellcheck source=.github/actions/ci-plan/plan-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/plan-lib.sh"

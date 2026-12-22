@@ -14,6 +14,14 @@ inputs:
       "!" is a path that goes in (none: the whole tree); a token with "!" is a glob that leaves out.
     required: false
     default: ""
+  workflows:
+    description: >
+      Names of the workflows (comma separated) whose runs are accepted as proof. A pass only counts when
+      its run belongs to one of them, concluded with success and used, at its commit, the same workflow file
+      as the default branch. The default is the workflow `ci`; a repository whose gates live in another
+      workflow lists its name here, otherwise its gates never skip.
+    required: false
+    default: ci
   token:
     description: Token that reads the artifacts of the repository
     required: false
@@ -34,5 +42,6 @@ runs:
       shell: bash
       env:
         GATES: ${{ inputs.gates }}
+        WORKFLOWS: ${{ inputs.workflows }}
         GH_TOKEN: ${{ inputs.token }}
       run: bash "$GITHUB_ACTION_PATH/plan.sh"

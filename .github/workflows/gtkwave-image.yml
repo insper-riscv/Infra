@@ -6,7 +6,7 @@ name: GTKWave image
 # - Rode à mão para atualizar o GTKWave: constrói o commit informado, ou a ponta da branch de
 #   manutenção do upstream da linha 3.3 (BRANCH), a menos que essa imagem já exista. O upstream
 #   não marca release desde a v3.3.116 (2023), enquanto a branch continua recebendo correções, de segurança
-#   inclusive, então a branch é o que a imagem segue.
+#   inclusive, então a branch é o que a imagem segue, só com commits que já têm SOAK_DAYS dias.
 # - Roda todo dia (schedule): pega a ponta de BRANCH e a constrói só se essa imagem
 #   ainda não existe.
 #   Uma mudança no Dockerfile ou neste workflow não constrói por si só, então uma mudança
@@ -28,12 +28,23 @@ on:
         type: boolean
         default: false
 
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: gtkwave-image
-  cancel-in-progress: false
+  group: gtkwave-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-gtkwave
@@ -41,6 +52,10 @@ env:
   # a branch do upstream que a imagem segue: a linha de manutenção do GTKWave 3.3 (a master é a 4.0
   # pré-alfa); uma linha diferente se escolhe editando esta linha
   BRANCH: lts
+  # O upstream não tem CI na branch lts, então não há workflow verde para filtrar (como no GCC): a imagem segue
+  # o commit mais novo da branch que já tem pelo menos este número de dias, para um commit recente e
+  # defeituoso ser visto e revertido antes de entrar na imagem
+  SOAK_DAYS: "7"
 
 jobs:
   pin:
@@ -71,11 +86,15 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT_COMMIT: ${{ inputs.commit }}
-          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_FORCE: ${{ inputs.force || inputs.dry-run }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           upstream_commit() {
-            # a ponta da branch BRANCH, não de uma tag de release: não há tag depois da v3.3.116
-            git ls-remote "$UPSTREAM" "refs/heads/${BRANCH}" | cut -f1
+            # o commit mais novo da branch BRANCH com pelo menos SOAK_DAYS dias, não uma tag de release (não há
+            # tag depois da v3.3.116)
+            local until
+            until=$(date -u -d "${SOAK_DAYS} days ago" +%Y-%m-%dT%H:%M:%SZ)
+            gh api "repos/gtkwave/gtkwave/commits?sha=${BRANCH}&until=${until}&per_page=1" --jq '.[0].sha'
           }
 
           force="$INPUT_FORCE"
@@ -89,13 +108,7 @@ jobs:
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
-          if [ "$force" != "true" ] && docker buildx imagetools inspect "$IMAGE:$commit" > /dev/null 2>&1; then
-            echo "::notice::$IMAGE:$commit already exists; nothing to build (run again with force to rebuild)."
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Building $commit."
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
+          bash .github/scripts/decide-build.sh "$IMAGE:$commit" "$force" "Building $commit."
 
   image:
     # linux/amd64 e linux/arm64, cada um construído num runner da própria arquitetura, depois um
@@ -105,8 +118,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ inputs.dry-run == true }}
       image: ghcr.io/${{ github.repository_owner }}/base-gtkwave
       dockerfile: docker/base/gtkwave/Dockerfile
       title: GTKWave (GTK 3)

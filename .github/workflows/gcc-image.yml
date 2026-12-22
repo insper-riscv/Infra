@@ -36,15 +36,26 @@ on:
         type: boolean
         default: false
       openocd_commit:
-        description: "openocd-org/openocd commit to build into the image (empty: the head of its master branch)"
+        description: "openocd-org/openocd commit to build into the image (empty: the newest commit of its master branch whose snapshot workflow passed)"
         required: false
+
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: gcc-image
-  cancel-in-progress: false
+  group: gcc-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-gcc
@@ -95,6 +106,7 @@ jobs:
         id: gdb
         env:
           INPUT_OPENOCD: ${{ inputs.openocd_commit }}
+          INPUT_IGNORE_CI: ${{ inputs.ignore_ci }}
           GH_TOKEN: ${{ github.token }}
         run: |
           # a imagem oficial do uv só tem o binário (sem shell nem libc que o uv reconheça): o /uv é
@@ -112,9 +124,15 @@ jobs:
           [ -n "$python" ] || { echo "::error::uv $uv knows no Python $series"; exit 1; }
           guile_series=$(sed -n 's/^ARG GUILE_SERIES=//p' docker/base/gcc/Dockerfile)
           base=$(sed -n 's/^ARG BASE_IMAGE=//p' docker/base/gcc/Dockerfile)
-          guile=$(docker run --rm "$base" sh -c "apt-get update -qq > /dev/null && apt-cache show --no-all-versions guile-${guile_series}-dev" \
+          guile=$(docker run --rm "$base" bash -c "apt-get update -qq > /dev/null && apt-cache show --no-all-versions guile-${guile_series}-dev" \
                   | sed -n 's/^Version: //p' | sed 's/^[0-9]*://; s/[-+~].*//')
           grep -Eq "^${guile_series//./\\.}\.[0-9]+$" <<< "$guile" || { echo "::error::no Guile $guile_series in $base: '$guile'"; exit 1; }
+          # o commit mais novo do master em que o workflow snapshot do upstream passou (o mesmo filtro do
+          # commit do GCC); com ignore_ci, a ponta do master
+          if [ -z "${INPUT_OPENOCD:-}" ] && [ "$INPUT_IGNORE_CI" != "true" ]; then
+            INPUT_OPENOCD=$(UPSTREAM_REPO=openocd-org/openocd UPSTREAM_BRANCH=master \
+                            REQUIRED_WORKFLOWS="snapshot.yml" WAIT_MINUTES=0 .github/scripts/green-commit.sh)
+          fi
           openocd="${INPUT_OPENOCD:-$(git ls-remote "$OPENOCD_UPSTREAM" refs/heads/master | cut -f1)}"
           grep -Eq '^[0-9a-f]{40}$' <<< "$openocd" || { echo "::error::not a full OpenOCD commit: '$openocd'"; exit 1; }
           openocd_version=$(gh api "repos/openocd-org/openocd/contents/configure.ac?ref=$openocd" --jq .content | base64 -d \
@@ -135,7 +153,7 @@ jobs:
         env:
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_IGNORE_CI: ${{ inputs.ignore_ci }}
-          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_FORCE: ${{ inputs.force || inputs.dry-run }}
           SERIES: ${{ steps.gdb.outputs.series }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -204,8 +222,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ inputs.dry-run == true }}
       image: ghcr.io/${{ github.repository_owner }}/base-gcc
       dockerfile: docker/base/gcc/Dockerfile
       title: RISC-V GCC (rv32i and rv64i)

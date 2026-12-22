@@ -25,12 +25,23 @@ on:
         type: boolean
         default: false
 
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: bitwuzla-image
-  cancel-in-progress: false
+  group: bitwuzla-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-bitwuzla
@@ -68,7 +79,7 @@ jobs:
         id: pin
         env:
           INPUT_COMMIT: ${{ inputs.commit }}
-          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_FORCE: ${{ inputs.force || inputs.dry-run }}
         run: |
           # o commit para o qual uma tag aponta: uma tag anotada tem uma segunda linha, resolvida para o commit
           # (^{}); uma tag leve é o próprio commit
@@ -103,13 +114,7 @@ jobs:
           . .github/scripts/name-of.sh
           echo "version=$(version_of "$UPSTREAM" "$commit")" >> "$GITHUB_OUTPUT"
 
-          if [ "$force" != "true" ] && docker buildx imagetools inspect "$IMAGE:$commit" > /dev/null 2>&1; then
-            echo "::notice::$IMAGE:$commit already exists; nothing to build (run again with force to rebuild)."
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Building bitwuzla $commit${tag:+ ($tag)}."
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
+          bash .github/scripts/decide-build.sh "$IMAGE:$commit" "$force" "Building bitwuzla $commit${tag:+ ($tag)}."
 
   image:
     # linux/amd64 e linux/arm64, cada um construído num runner da própria arquitetura, depois um
@@ -119,8 +124,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ inputs.dry-run == true }}
       image: ghcr.io/${{ github.repository_owner }}/base-bitwuzla
       dockerfile: docker/base/bitwuzla/Dockerfile
       title: Bitwuzla

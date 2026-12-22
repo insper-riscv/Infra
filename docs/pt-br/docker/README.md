@@ -147,13 +147,26 @@ Cada nível tem um estágio antes dele, e o estágio diz o que escolheu numa ano
 4. Cada nível publica só para uma combinação que ainda não existe. Um nível pulado por esse motivo não impede o seguinte, porque a imagem abaixo dele pode ter mudado; um nível que falha impede os de cima.
 5. O número de variantes de biblioteca do GCC é gravado num rótulo da `base-gcc` e da `base-picolibc`. O `Picolibc image` constrói de novo quando o número da imagem dele difere do do GCC, mesmo com os mesmos commits na tag, e o `plan-elf` põe o número na combinação da `ci-elf`. Assim um run do `GCC image` em que a receita mude o número de variantes reconstrói o mesmo commit, e ele percorre a picolibc, a imagem ELF e os níveis de cima sem run manual no meio.
 
-**Mudar um `Dockerfile` ou um workflow não constrói nada**, salvo quando a mudança altera algo que uma tag de imagem nomeia ou o número de variantes do GCC (como uma major nova em `static-analysis.txt`), para que uma mudança de receita sem versão nova não reconstrua para nada imagens que levam até uma hora. Um pull request que muda uma receita recebe um comentário (`Recipe PR warning`) com os workflows a rodar, e a reconstrução depois do merge é um run manual (`force` num componente, `from_level` no `CI images`). O comentário também cobre os scripts que as receitas copiam, como `scripts/gcc-multilib.sh` (`GCC image`) e os das bibliotecas (`Picolibc image` e `CI images`).
+**Uma receita de componente alterada é construída pelo workflow `Recipes`.** No pull request, cada imagem que a mudança afeta é construída em `dry-run` (só `linux/amd64`, com o autoteste da imagem e sem publicar nada), então uma receita quebrada aparece antes do merge. No merge na `main`, os mesmos workflows rodam com `force` e publicam. O que cada arquivo afeta está em `.github/scripts/recipe-workflows.table`, inclusive os scripts que as receitas copiam, como `scripts/gcc-multilib.sh` (`GCC image`) e os das bibliotecas (`Picolibc image` e `CI images`), e o comentário `Recipe PR warning` do pull request lista as imagens afetadas. O pull request de um fork não constrói, porque o token dele é de leitura. Os quatro níveis do `CI images` têm tratamento próprio, descrito a seguir.
+
+Os quatro níveis do `CI images` têm um tratamento próprio, porque a receita deles não tem versão a observar:
+
+| Evento | O que o `CI images` faz |
+| :--- | :--- |
+| Pull request que muda `docker/ci/**`, `docker/dev-tools/**`, `scripts/libs-*`, `scripts/cxx-libs*`, `scripts/gdb-sources.gdb` ou os workflows `ci-images.yml` e `build-image.yml` | constrói só os níveis alterados, em `linux/amd64`, com os níveis de baixo tirados da `latest`, roda a checagem da imagem e não publica nada. Uma mudança de workflow vale para os quatro níveis. Pull request de fork não roda |
+| Push na `main` que muda uma dessas receitas ou scripts | reconstrói e publica a partir do nível mais baixo alterado, como um `from_level` manual |
+
+Um pull request nunca dispara a limpeza nem o `workflow_run` de outro workflow.
 
 Cada arquitetura é construída num runner próprio (`ubuntu-26.04` para `linux/amd64` e `ubuntu-26.04-arm` para `linux/arm64`), porque os builds do GCC e do GHDL levam horas sob emulação. Um job final junta as duas imagens num manifesto único com as tags, e `docker pull` entrega a cada máquina a sua.
 
-A `base-picolibc` e a `base-picolibc-rv64` são a exceção. A picolibc e a libstdc++ são bibliotecas do alvo RISC-V, então o conteúdo não depende da arquitetura da máquina que compila, e cada imagem é construída uma vez, em `linux/amd64`, por um único `docker/build-push-action` com `platforms: linux/amd64,linux/arm64`. O estágio final do `Dockerfile` só copia os arquivos, então a variante `linux/arm64` sai sem executar nada, e não há job de manifesto à parte. Os dois jobs rodam no runner `build` (autohospedado) ou, com a variável `RUNNERS_BUILD` igual a `hosted`, em `ubuntu-26.04`.
+A `base-picolibc` e a `base-picolibc-rv64` são a exceção. A picolibc e a libstdc++ são bibliotecas do alvo RISC-V, então o conteúdo não depende da arquitetura da máquina que compila, e cada imagem é construída uma vez, em `linux/amd64`, por um único `docker/build-push-action` com `platforms: linux/amd64,linux/arm64`. O estágio final do `Dockerfile` só copia os arquivos, então a variante `linux/arm64` sai sem executar nada, e não há job de manifesto à parte. Os dois são as duas linhas de uma matriz do mesmo job (`WIDTH` 32 e 64) e rodam no runner `build` (autohospedado) ou, com a variável `RUNNERS_BUILD` igual a `hosted`, em `ubuntu-26.04`.
 
-### 4.1. Execução manual
+### 4.1. Publicação em duas etapas
+
+O `build-image.yml` publica primeiro as tags do commit e a tag `candidate`, confere a imagem publicada com o mesmo autoteste que já rodou antes do envio e só então move o `latest`. Antes de movê-lo, copia o `latest` de hoje para a tag `previous`, a imagem de rollback. Uma imagem que não passa na checagem nunca chega ao `latest`.
+
+### 4.2. Execução manual
 
 Todo workflow de imagem pode ser disparado em **Actions → Run workflow**. Quem pode disparar está na seção 5. Os componentes têm `commit` (vazio: o mais recente) e `force` (reconstrói e republica mesmo que a imagem daquele commit já exista). O `CI images` tem `from_level` no lugar de `force`: reconstrói esse nível e os de cima, seja o que estiver publicado; os demais campos estão no arquivo de cada imagem.
 
@@ -164,9 +177,38 @@ Os workflows de imagem publicam em `ghcr.io/<organização>/`, com o `GITHUB_TOK
 A execução manual, de publicação ou de limpeza, é autorizada pelo GitHub: só dispara um workflow quem é membro da organização e tem permissão de escrita no repositório. Os runs agendados e os que o `Tools watch` e o `Org guides watch` disparam partem da `main`, e a proteção dela é o portão desse caminho.
 
 
+### 5.1. Verificando uma imagem
+
+Todo digest publicado pelo `build-image.yml`, pelo `Picolibc image` e pelo `Flutter image` é assinado com o `cosign`, sem chave (a identidade é a do workflow, registrada no Rekor), e leva duas atestações no registro: o SBOM em SPDX e a proveniência do build. A assinatura vale para o digest, então cobre todas as tags dele.
+
+```bash
+digest=$(docker buildx imagetools inspect ghcr.io/insper-riscv/ci-vhdl:latest --format '{{.Manifest.Digest}}')
+cosign verify "ghcr.io/insper-riscv/ci-vhdl@$digest" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/insper-riscv/Infra/\.github/workflows/'
+gh attestation verify "oci://ghcr.io/insper-riscv/ci-vhdl@$digest" --owner insper-riscv
+```
+
+O SBOM cobre a plataforma `linux/amd64` da imagem. A limpeza da seção 6 mantém a assinatura e as atestações das imagens que mantém.
+
+### 5.2. Hashes e checksums nas instalações
+
+| Instalação | Verificação |
+| :--- | :--- |
+| `riscv-tools` (`ci-vhdl`) | as dependências saem do `uv.lock` do commit do Tools com os hashes (`uv export` sem `--no-hashes`) e entram com `--require-hashes`; o pacote do Tools vem do commit fixado, que é o hash dele |
+| `cocotb` e `click` (`ci-vhdl`), ferramentas de análise estática (`ci-vhdl`), `meson` e `ninja` e a suíte de depuração (`ci-elf`) | o `uv pip compile --generate-hashes` resolve a versão pedida e todas as dependências, e a instalação usa `--require-hashes` sobre esse arquivo. O hash vem do mesmo índice (PyPI), então garante que o instalado é o resolvido, não a autenticidade do índice |
+| Sail, Rust (`rustup-init`), `cargo-deny`, Flutter | o SHA-256 vem do próprio fornecedor (a API de releases do GitHub, `.sha256` do `static.rust-lang.org`, a lista de releases do Flutter). Prova integridade, não autenticidade, e nenhum deles publica assinatura que o build possa conferir sem fixar uma chave. Fixar o SHA-256 no repositório contradiria a atualização automática das imagens, que escolhe a versão a cada execução |
+
+### 5.3. O que fica flutuante e o que fica gravável
+
+- As imagens internas `ghcr.io/insper-riscv/*:latest`, as actions por versão e as ferramentas de lint e do Rust seguem flutuando por decisão do mantenedor (tabela de versões do `CONTRIBUTING.md`).
+- O `CARGO_HOME` das imagens `base-rust` e `ci-elf` e o cache do `uv` da `ci-act4` ficam graváveis por qualquer usuário: são caches que o `cargo` e o `uv` escrevem (arquivos de trava incluídos) com o id de quem roda o contêiner, `root` no CI e o id do host num `docker run -u`. O `bin` do Rust fica só do `root`. O checkout do `riscv-arch-test` na `ci-act4` fica só legível, com diretórios `1777` como o `/tmp`: qualquer usuário cria o `work/` e o `.venv`, e ninguém altera um arquivo da imagem.
+- A opção `non_provider_patterns` e a `validity_checks` do secret scanning ficam desligadas por limitação do plano gratuito do GitHub.
+
+
 ## 6. Limpando versões antigas
 
-Cada publicação acrescenta versões ao pacote, e nenhum workflow as remove sozinho. O `scripts/cleanup-images.sh` apaga as antigas e mantém o que a tag `latest` alcança: o manifesto com a tag `latest` e todos os manifestos abaixo dele (a imagem de cada arquitetura e a atestação). Esses manifestos não têm tag própria e são o que mantém o `latest` baixável, então um simples "apagar as versões sem tag" o quebraria. Todo o resto é apagado, com tag ou sem, incluindo as tags de commits anteriores.
+Cada publicação acrescenta versões ao pacote, e nenhum workflow as remove sozinho. O `scripts/cleanup-images.sh` apaga as antigas e mantém o que as tags `latest` e `previous` alcançam: o manifesto com a tag `latest` (e o da `previous`) e todos os manifestos abaixo dele (a imagem de cada arquitetura e a atestação). Esses manifestos não têm tag própria e são o que mantém o `latest` baixável, então um simples "apagar as versões sem tag" o quebraria. Todo o resto é apagado, com tag ou sem, incluindo as tags de commits anteriores.
 
 ```bash
 scripts/cleanup-images.sh                        # todos os pacotes, só listando
@@ -187,12 +229,13 @@ O workflow `Clean up old image versions` o roda à mão. Com `delete` ligado, el
 
 ## 7. Revertendo uma imagem
 
-Uma imagem ruim publicada em `latest` chega a todos os repositórios na próxima execução deles. O caminho depende de a versão anterior ainda estar no registro, o que só vale até a limpeza da seção 6 rodar, porque ela guarda só o que o `latest` alcança.
+Uma imagem ruim publicada em `latest` chega a todos os repositórios na próxima execução deles. O caminho depende de a versão anterior ainda estar no registro, o que vale enquanto a limpeza da seção 6 mantém a `previous`: ela guarda o que o `latest` e a `previous` alcançam.
 
 | Situação | Procedimento |
 | :--- | :--- |
-| A versão anterior ainda está no pacote | Descubra o digest dela na página do pacote no GitHub (**Packages → Versions**) e aponte o `latest` para ele com `docker buildx imagetools create --tag ghcr.io/insper-riscv/<imagem>:latest ghcr.io/insper-riscv/<imagem>@sha256:<digest>`. Precisa de permissão de escrita no pacote |
-| A limpeza já apagou a versão anterior | Reverta a receita (ou a versão da ferramenta) numa pull request, faça o merge e rode o workflow da imagem com `force` (ou o `CI images` com `from_level`), como na seção 4.1 |
+| A versão anterior ainda tem a tag `previous` | Aponte o `latest` para ela com `docker buildx imagetools create --tag ghcr.io/insper-riscv/<imagem>:latest ghcr.io/insper-riscv/<imagem>:previous`. Precisa de permissão de escrita no pacote, e o gate do próprio repositório já cai sozinho na `previous` quando a `latest` não passa na checagem das ferramentas |
+| A versão anterior ainda está no pacote, sem a tag | Descubra o digest dela na página do pacote no GitHub (**Packages → Versions**) e use-o no lugar de `:previous`, como `ghcr.io/insper-riscv/<imagem>@sha256:<digest>` |
+| A limpeza já apagou a versão anterior | Reverta a receita (ou a versão da ferramenta) numa pull request, faça o merge e rode o workflow da imagem com `force` (ou o `CI images` com `from_level`), como na seção 4.2 |
 
 Rode a limpeza de novo só quando a imagem boa estiver publicada e confirmada.
 

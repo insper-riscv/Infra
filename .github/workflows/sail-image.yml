@@ -35,12 +35,23 @@ on:
         type: boolean
         default: false
 
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: sail-image
-  cancel-in-progress: false
+  group: sail-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-sail
@@ -92,16 +103,13 @@ jobs:
         id: pin
         env:
           INPUT_COMMIT: ${{ inputs.commit }}
-          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_FORCE: ${{ inputs.force || inputs.dry-run }}
           GH_TOKEN: ${{ github.token }}
           # um commit mais novo ainda em execução é esperado só por alguns minutos; depois pega-se o verde mais novo
           WAIT_MINUTES: "5"
         run: |
           full_hash() { grep -Eq '^[0-9a-f]{40}$' <<< "$1"; }
-          label() {
-            docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
-              | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true
-          }
+          . .github/scripts/label.sh
           . .github/scripts/sail-version.sh
 
           # a versão do Sail que o ACT4 exige, lida do mesmo commit do ACT4 que o CI images escolhe
@@ -206,8 +214,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ inputs.dry-run == true }}
       image: ghcr.io/${{ github.repository_owner }}/base-sail
       dockerfile: docker/base/sail/Dockerfile
       title: Sail RISC-V

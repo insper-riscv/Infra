@@ -1,8 +1,8 @@
 name: Clean up old image versions
 
-# Deletes the old versions of the container packages and keeps what the tag `latest` reaches (the
-# manifest tagged latest and every manifest below it). By hand only: it lists what it would delete
-# unless `delete` is on. The work is in scripts/cleanup-images.sh.
+# Apaga as versões antigas dos pacotes de contêiner e mantém o que a tag `latest` alcança (o manifesto com a
+# tag latest e todo manifesto abaixo dele). Só à mão: lista o que apagaria, a menos que `delete` esteja ligado.
+# O trabalho está em scripts/cleanup-images.sh.
 on:
   workflow_dispatch:
     inputs:
@@ -29,8 +29,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
 
       - name: Refuse to delete while an image is being published
-        # A publication pushes the image of each architecture without a tag and tags the manifest
-        # above them only at the end; deleting in the middle would take versions it is about to use.
+        # Uma publicação envia a imagem de cada arquitetura sem tag e só no fim põe a tag no manifesto acima
+        # delas; apagar no meio tiraria versões que ela está prestes a usar.
         if: inputs.delete
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,6 +64,6 @@ jobs:
         run: |
           flags=()
           [[ "$DELETE" == "true" ]] && flags+=(--delete)
-          # one argument per package name; after -- nothing is read as an option
+          # um argumento por nome de pacote; depois de -- nada é lido como opção
           read -ra names <<<"$PACKAGES"
           scripts/cleanup-images.sh "${flags[@]}" -- "${names[@]}"
