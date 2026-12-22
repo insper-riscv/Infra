@@ -36,7 +36,7 @@ on:
         type: boolean
         default: false
       openocd_commit:
-        description: "openocd-org/openocd commit to build into the image (empty: the head of its master branch)"
+        description: "openocd-org/openocd commit to build into the image (empty: the newest commit of its master branch whose snapshot workflow passed)"
         required: false
 
 permissions:
@@ -95,6 +95,7 @@ jobs:
         id: gdb
         env:
           INPUT_OPENOCD: ${{ inputs.openocd_commit }}
+          INPUT_IGNORE_CI: ${{ inputs.ignore_ci }}
           GH_TOKEN: ${{ github.token }}
         run: |
           # a imagem oficial do uv só tem o binário (sem shell nem libc que o uv reconheça): o /uv é
@@ -115,6 +116,12 @@ jobs:
           guile=$(docker run --rm "$base" sh -c "apt-get update -qq > /dev/null && apt-cache show --no-all-versions guile-${guile_series}-dev" \
                   | sed -n 's/^Version: //p' | sed 's/^[0-9]*://; s/[-+~].*//')
           grep -Eq "^${guile_series//./\\.}\.[0-9]+$" <<< "$guile" || { echo "::error::no Guile $guile_series in $base: '$guile'"; exit 1; }
+          # o commit mais novo do master em que o workflow snapshot do upstream passou (o mesmo filtro do
+          # commit do GCC); com ignore_ci, a ponta do master
+          if [ -z "${INPUT_OPENOCD:-}" ] && [ "$INPUT_IGNORE_CI" != "true" ]; then
+            INPUT_OPENOCD=$(UPSTREAM_REPO=openocd-org/openocd UPSTREAM_BRANCH=master \
+                            REQUIRED_WORKFLOWS="snapshot.yml" WAIT_MINUTES=0 .github/scripts/green-commit.sh)
+          fi
           openocd="${INPUT_OPENOCD:-$(git ls-remote "$OPENOCD_UPSTREAM" refs/heads/master | cut -f1)}"
           grep -Eq '^[0-9a-f]{40}$' <<< "$openocd" || { echo "::error::not a full OpenOCD commit: '$openocd'"; exit 1; }
           openocd_version=$(gh api "repos/openocd-org/openocd/contents/configure.ac?ref=$openocd" --jq .content | base64 -d \
@@ -204,6 +211,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
       image: ghcr.io/${{ github.repository_owner }}/base-gcc

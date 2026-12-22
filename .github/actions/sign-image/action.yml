@@ -1,0 +1,56 @@
+name: Sign an image
+description: >
+  Assina uma imagem já publicada no ghcr.io com o cosign sem chave (identidade OIDC do workflow, registrada no
+  Rekor), gera o SBOM SPDX dela e anexa ao registro duas atestações: a de proveniência do build e a do SBOM.
+  O job que a chama precisa ter feito o login no registro e ter as permissões packages write, id-token write e
+  attestations write.
+
+inputs:
+  image:
+    description: Nome da imagem sem tag, por exemplo ghcr.io/insper-riscv/base-gcc
+    required: true
+  digest:
+    description: Digest do manifesto publicado, no formato sha256:<64 hexadecimais>
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check the digest
+      shell: bash
+      env:
+        DIGEST: ${{ inputs.digest }}
+      run: |
+        [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::digest inválido: $DIGEST"; exit 1; }
+
+    - uses: sigstore/cosign-installer@v4.1.4
+
+    - name: Sign the digest (keyless)
+      shell: bash
+      env:
+        REF: ${{ inputs.image }}@${{ inputs.digest }}
+      run: cosign sign --yes "$REF"
+
+    - name: Generate the SBOM
+      uses: anchore/sbom-action@v0.24.4
+      with:
+        image: ${{ inputs.image }}@${{ inputs.digest }}
+        format: spdx-json
+        output-file: ${{ runner.temp }}/sbom.spdx.json
+        upload-artifact: false
+        upload-release-assets: false
+
+    - name: Attest the SBOM
+      uses: actions/attest-sbom@v4.1.0
+      with:
+        subject-name: ${{ inputs.image }}
+        subject-digest: ${{ inputs.digest }}
+        sbom-path: ${{ runner.temp }}/sbom.spdx.json
+        push-to-registry: true
+
+    - name: Attest the build provenance
+      uses: actions/attest-build-provenance@v4.2.2
+      with:
+        subject-name: ${{ inputs.image }}
+        subject-digest: ${{ inputs.digest }}
+        push-to-registry: true

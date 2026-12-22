@@ -197,6 +197,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -226,6 +228,7 @@ jobs:
         run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Build and publish for linux/amd64 and linux/arm64
+        id: push
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
@@ -253,6 +256,12 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ steps.created.outputs.value }}
 
+      - name: Sign the image and attach the SBOM and the provenance
+        uses: ./.github/actions/sign-image
+        with:
+          image: ${{ env.IMAGE }}
+          digest: ${{ steps.push.outputs.digest }}
+
   base-picolibc-rv64:
     name: base-picolibc-rv64
     needs: pin
@@ -263,6 +272,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -288,6 +299,7 @@ jobs:
         run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Build and publish for linux/amd64 and linux/arm64
+        id: push
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
@@ -312,3 +324,9 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ steps.created.outputs.value }}
+
+      - name: Sign the image and attach the SBOM and the provenance
+        uses: ./.github/actions/sign-image
+        with:
+          image: ${{ env.IMAGE_RV64 }}
+          digest: ${{ steps.push.outputs.digest }}
