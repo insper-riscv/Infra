@@ -1,11 +1,11 @@
 name: Tools watch
 
-# Rebuilds the CI images soon after a new release of insper-riscv/Tools, so that the pull requests that
-# need the new Tools do not wait for the nightly run of CI images. Every 20 minutes it compares the latest
-# stable release (vX.Y.Z) of Tools with the tools.commit label of ci-vhdl:latest and, when they differ,
-# dispatches CI images (from the VHDL level, which is where Tools is installed) with the GITHUB_TOKEN of
-# this repository. It does nothing while an image run is queued or running, nor for three hours
-# after a failed run (the nightly run tries again), so a release that does not build is not retried forever.
+# Reconstrói as imagens de CI logo depois de uma release nova de insper-riscv/Tools, para os pull requests que
+# precisam do Tools novo não esperarem o run noturno do CI images. A cada 20 minutos compara a última release
+# estável (vX.Y.Z) do Tools com o rótulo tools.commit de ci-vhdl:latest e, quando diferem, dispara o CI images
+# (a partir do nível VHDL, onde o Tools é instalado) com o GITHUB_TOKEN deste repositório. Não faz nada
+# enquanto um run de imagem está na fila ou rodando, nem por três horas depois de um run que falhou (o run
+# noturno tenta de novo), para uma release que não constrói não ser repetida para sempre.
 on:
   schedule:
     - cron: "*/20 * * * *"
@@ -18,7 +18,7 @@ concurrency:
 env:
   OWNER: ghcr.io/${{ github.repository_owner }}
   TOOLS_REPO: insper-riscv/Tools
-  # seconds without a new attempt after a failed run of CI images
+  # segundos sem nova tentativa depois de um run do CI images que falhou
   BACKOFF: "10800"
 
 permissions:
@@ -27,7 +27,7 @@ permissions:
 jobs:
   watch:
     name: watch
-    # a scheduled run only makes sense on the default branch of the repository itself
+    # um run agendado só faz sentido na branch padrão do próprio repositório
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -63,7 +63,7 @@ jobs:
         if: ${{ steps.compare.outputs.dispatch == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          # the job has no checkout, so gh cannot find the repository from a .git folder
+          # o job não tem checkout, então o gh não acha o repositório por uma pasta .git
           GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.compare.outputs.tag }}
         run: |

@@ -1,12 +1,12 @@
 name: Org guides watch
 
-# Rebuilds the images that carry the contribution guides of the organization (/opt/org-guides, the
-# contributing/ folder of insper-riscv/.github) soon after the main of that repository changes. Every 30
-# minutes it compares the tip of that main (a public repository, read without a token) with the
-# org-guides.commit label of ci-vhdl:latest and of ci-flutter:latest and, when one differs, dispatches CI
-# images (from the VHDL level, which is where the guides are copied) or Flutter image with the GITHUB_TOKEN
-# of this repository. It does nothing for a workflow that is queued or running, nor for three hours after a failed
-# run of it (the nightly run tries again), so a change that does not build is not retried forever.
+# Reconstrói as imagens que levam os guias de contribuição da organização (/opt/org-guides, a pasta
+# contributing/ de insper-riscv/.github) logo depois de a main desse repositório mudar. A cada 30 minutos
+# compara a ponta dessa main (repositório público, lido sem token) com o rótulo org-guides.commit de
+# ci-vhdl:latest e de ci-flutter:latest e, quando um difere, dispara o CI images (a partir do nível VHDL, onde
+# os guias são copiados) ou o Flutter image com o GITHUB_TOKEN deste repositório. Não faz nada para um workflow
+# que está na fila ou rodando, nem por três horas depois de um run dele que falhou (o run noturno tenta de
+# novo), para uma mudança que não constrói não ser repetida para sempre.
 on:
   schedule:
     - cron: "*/30 * * * *"
@@ -19,7 +19,7 @@ concurrency:
 env:
   OWNER: ghcr.io/${{ github.repository_owner }}
   GUIDES_REPO: insper-riscv/.github
-  # seconds without a new attempt after a failed run of the dispatched workflow
+  # segundos sem nova tentativa depois de um run do workflow disparado que falhou
   BACKOFF: "10800"
 
 permissions:
@@ -28,7 +28,7 @@ permissions:
 jobs:
   watch:
     name: watch
-    # a scheduled run only makes sense on the default branch of the repository itself
+    # um run agendado só faz sentido na branch padrão do próprio repositório
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -52,8 +52,8 @@ jobs:
             key=${image#ci-}
             echo "$image: main $commit; image has ${published:-nothing}"
             if [ -z "$published" ]; then
-              # an image published before the guides were copied, or one that cannot be read, is left to the
-              # nightly run, so that a recipe without the copy is not rebuilt every 30 minutes
+              # uma imagem publicada antes de os guias serem copiados, ou que não pode ser lida, fica para o run
+              # noturno, para uma receita sem a cópia não ser reconstruída a cada 30 minutos
               echo "::warning::could not read org-guides.commit from $OWNER/$image:latest; leaving it to the nightly run"
               echo "$key=false" >> "$GITHUB_OUTPUT"
             elif [ "$published" = "$commit" ]; then
@@ -68,13 +68,13 @@ jobs:
         if: ${{ steps.compare.outputs.vhdl == 'true' || steps.compare.outputs.flutter == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          # the job has no checkout, so gh cannot find the repository from a .git folder
+          # o job não tem checkout, então o gh não acha o repositório por uma pasta .git
           GH_REPO: ${{ github.repository }}
           COMMIT: ${{ steps.compare.outputs.commit }}
           VHDL: ${{ steps.compare.outputs.vhdl }}
           FLUTTER: ${{ steps.compare.outputs.flutter }}
         run: |
-          # dispatches a workflow unless a run of it is queued or going, or one failed within BACKOFF
+          # dispara um workflow, a menos que um run dele esteja na fila ou rodando, ou um tenha falhado dentro de BACKOFF
           dispatch() {
             local workflow="$1" busy=0 failed status
             shift
