@@ -204,7 +204,10 @@ RUN apt-get update \
 ARG MESON_VERSION
 ARG NINJA_VERSION
 RUN uv venv --quiet /opt/libs-build \
- && uv pip install --quiet --python /opt/libs-build/bin/python "meson==${MESON_VERSION}" "ninja==${NINJA_VERSION}" \
+ && printf '%s\n' "meson==${MESON_VERSION}" "ninja==${NINJA_VERSION}" \
+    | uv pip compile --quiet --generate-hashes --python /opt/libs-build/bin/python -o /tmp/libs-build.txt - \
+ && uv pip install --quiet --require-hashes --python /opt/libs-build/bin/python -r /tmp/libs-build.txt \
+ && rm /tmp/libs-build.txt \
  && ln -s /opt/libs-build/bin/meson /usr/local/bin/meson \
  && ln -s /opt/libs-build/bin/ninja /usr/local/bin/ninja
 COPY --chmod=755 scripts/libs-build.sh /usr/local/bin/libs-build
@@ -241,8 +244,10 @@ COPY --from=debug-trace /opt/riscv-trace /opt/riscv-trace
 ARG PEXPECT_VERSION
 ARG PTYPROCESS_VERSION
 ARG PYYAML_VERSION
-RUN uv pip install --quiet --break-system-packages --python "$(command -v python3)" \
-      "pexpect==${PEXPECT_VERSION}" "ptyprocess==${PTYPROCESS_VERSION}" "pyyaml==${PYYAML_VERSION}"
+RUN printf '%s\n' "pexpect==${PEXPECT_VERSION}" "ptyprocess==${PTYPROCESS_VERSION}" "pyyaml==${PYYAML_VERSION}" \
+    | uv pip compile --quiet --generate-hashes --python "$(command -v python3)" -o /tmp/debug-suite.txt - \
+ && uv pip install --quiet --break-system-packages --require-hashes --python "$(command -v python3)" -r /tmp/debug-suite.txt \
+ && rm /tmp/debug-suite.txt
 
 # Todo GDB desta imagem acha os fontes das bibliotecas (libs-src): o pacote gdb.function do diretório de
 # dados é importado na partida, e o módulo carrega os substitute-path.

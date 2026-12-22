@@ -31,8 +31,9 @@ ENV PATH=/opt/riscv-foundation/sail/bin:$PATH
 
 # Os pacotes Python vão para um diretório fixo que qualquer usuário do contêiner pode escrever,
 # para o checkout da imagem os achar e ainda poder acrescentar o que precisa, seja qual for o id
-# de usuário do contêiner. O checkout é gravável pelo mesmo motivo: a suíte escreve o diretório
-# `work/` dentro dele. O uv roda na raiz do checkout.
+# de usuário do contêiner (o uv também grava arquivos de trava nele). O checkout fica só legível, com os
+# diretórios `1777` como o /tmp (qualquer usuário cria o `work/` e o `.venv` que a suíte escreve dentro dele,
+# mas ninguém altera nem apaga um arquivo que a imagem trouxe). O uv roda na raiz do checkout.
 ENV UV_CACHE_DIR=/opt/act-uv-cache
 
 RUN git init /tmp/act4 \
@@ -43,7 +44,9 @@ RUN git init /tmp/act4 \
  && { echo "${ACT4_COMMIT}"; echo "${ACT4_VERSION:-$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' /tmp/act4/CHANGELOG.md | head -n 1)} $(git -C /tmp/act4 log -1 --format=%cs) ($(echo "${ACT4_COMMIT}" | cut -c1-7))"; } > /opt/riscv-foundation/act4/.tag \
  && rm -rf /tmp/act4/.venv \
  && mv /tmp/act4 /opt/riscv-foundation/act4/riscv-arch-test \
- && chmod -R a+rwX /opt/act-uv-cache /opt/riscv-foundation/act4/riscv-arch-test
+ && chmod -R a+rwX /opt/act-uv-cache \
+ && chmod -R a+rX /opt/riscv-foundation/act4/riscv-arch-test \
+ && find /opt/riscv-foundation/act4/riscv-arch-test -type d -exec chmod 1777 {} +
 
 # Falha o build se uma ferramenta do ambiente não responde ou falta uma biblioteca. Só o grep decide:
 # o ldd termina com erro no Sail, que é estático, e o status dele fica fora do pipe.

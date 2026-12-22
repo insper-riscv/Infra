@@ -164,6 +164,35 @@ The image workflows publish to `ghcr.io/<organization>/`, with the run's own `GI
 GitHub authorizes manual runs, both publication and cleanup: only a member of the organization with write permission on the repository can start a workflow. Scheduled runs and the ones `Tools watch` and `Org guides watch` dispatch start from `main`, and its protection is the gate for that path.
 
 
+### 5.1. Verifying an image
+
+Every digest published by `build-image.yml`, `Picolibc image` and `Flutter image` is signed with `cosign`, keyless (the identity is that of the workflow, recorded in Rekor), and carries two attestations in the registry: the SBOM in SPDX and the build provenance. The signature covers the digest, so it covers every tag of it.
+
+```bash
+digest=$(docker buildx imagetools inspect ghcr.io/insper-riscv/ci-vhdl:latest --format '{{.Manifest.Digest}}')
+cosign verify "ghcr.io/insper-riscv/ci-vhdl@$digest" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/insper-riscv/Infra/\.github/workflows/'
+gh attestation verify "oci://ghcr.io/insper-riscv/ci-vhdl@$digest" --owner insper-riscv
+```
+
+The SBOM covers the `linux/amd64` platform of the image. The cleanup of section 6 keeps the signature and the attestations of the images it keeps.
+
+### 5.2. Hashes and checksums in the installs
+
+| Install | Verification |
+| :--- | :--- |
+| `riscv-tools` (`ci-vhdl`) | the dependencies come from the `uv.lock` of the Tools commit with their hashes (`uv export` without `--no-hashes`) and go in with `--require-hashes`; the Tools package comes from the pinned commit, which is its hash |
+| `cocotb` and `click` (`ci-vhdl`), static analysis tools (`ci-vhdl`), `meson` and `ninja` and the debug suite (`ci-elf`) | `uv pip compile --generate-hashes` resolves the requested version and all dependencies, and the install uses `--require-hashes` on that file. The hash comes from the same index (PyPI), so it guarantees that what is installed is what was resolved, not the authenticity of the index |
+| Sail, Rust (`rustup-init`), `cargo-deny`, Flutter | the SHA-256 comes from the vendor itself (the GitHub releases API, the `.sha256` of `static.rust-lang.org`, the Flutter release list). It proves integrity, not authenticity, and none of them publishes a signature the build can check without pinning a key. Pinning the SHA-256 in the repository would contradict the automatic update of the images, which chooses the version on every run |
+
+### 5.3. What stays floating and what stays writable
+
+- The internal images `ghcr.io/insper-riscv/*:latest`, the actions by version and the lint and Rust tools keep floating by decision of the maintainer (version table of `CONTRIBUTING.md`).
+- The `CARGO_HOME` of the `base-rust` and `ci-elf` images and the `uv` cache of `ci-act4` stay writable by any user: they are caches that `cargo` and `uv` write (lock files included) with the id of whoever runs the container, `root` in CI and the host id in a `docker run -u`. The Rust `bin` belongs to `root` only. The `riscv-arch-test` checkout in `ci-act4` is read-only, with `1777` directories like `/tmp`: any user creates `work/` and `.venv`, and nobody changes a file of the image.
+- The `non_provider_patterns` and `validity_checks` options of secret scanning stay off because of a limitation of the GitHub free plan.
+
+
 ## 6. Cleaning old versions
 
 Every publication adds versions to the package and no workflow removes them on its own. `scripts/cleanup-images.sh` deletes the old ones and keeps what the tag `latest` reaches: the manifest tagged `latest` and every manifest below it (the image of each architecture and its attestation). Those manifests have no tag of their own and are what keeps `latest` pullable, so a plain "delete the untagged versions" would break it. Everything else is deleted, tagged or not, including the tags of earlier commits.

@@ -59,7 +59,7 @@ doomed_of() {
     ($keep | split("\n")) as $k
     | .[] | select([.name] | inside($k) | not)
     | select(.created_at < $cutoff)
-    | [.id, .name[0:19], (.metadata.container.tags | join(",")),
+    | [.id, .name, (.metadata.container.tags | join(",")),
        .created_at[0:16]] | @tsv' <<<"$1"
 }
 

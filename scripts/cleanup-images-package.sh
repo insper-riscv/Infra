@@ -30,13 +30,14 @@ clean_package() {
   keep=$(printf '%s\n%s\n' "$latest" "$below" | sort -u)
   kept=$(kept_count "$versions" "$keep")
   echo "  keeps $kept versions (latest = ${latest:0:19}, and what is below it)"
-  doomed=$(doomed_of "$versions" "$keep")
+  doomed=$(doomed_of "$versions" "$keep") || return 1
+  doomed=$(without_attached "$image" "$doomed" "$keep")
   if [[ -z "$doomed" ]]; then
     echo "  nothing to delete"
     return 0
   fi
   echo "$doomed" | awk -F'\t' \
-    '{printf "  %s  %s  %s  tags=[%s]\n", ($0 ? "delete" : ""), $4, $2, $3}'
+    '{printf "  delete  %s  %s  tags=[%s]\n", $4, substr($2, 1, 19), $3}'
   if [[ "$DELETE" != true ]]; then
     echo "  (only listing: run with --delete to delete)"
     return 0
