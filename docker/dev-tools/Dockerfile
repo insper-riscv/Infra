@@ -34,8 +34,10 @@ COPY --from=gtkwave /opt/gtkwave /opt/gtkwave
 ENV PATH=/opt/gtkwave/bin:$PATH
 
 # Falha o build se o GTKWave não tem uma biblioteca, ligada ou carregada em execução (EGL). Só o
-# primeiro grep decide, sem o status do ldd; o segundo lê a lista inteira, sem fechar o pipe antes do fim.
-RUN ! { ldd /opt/gtkwave/bin/gtkwave || true; } | grep "not found" \
+# grep decide, sem o status do ldd; o `!` não serve, porque o `set -e` ignora um comando invertido. O
+# segundo grep lê a lista inteira, sem fechar o pipe antes do fim.
+RUN libs="$(ldd /opt/gtkwave/bin/gtkwave 2>&1 || true)" \
+ && if grep -q "not found" <<< "$libs"; then echo "$libs"; exit 1; fi \
  && ldconfig -p | grep "libEGL.so.1" > /dev/null
 
 # O usuário dev tem UID e GID fixos, 1001: o 1000 é do usuário ubuntu da imagem base.

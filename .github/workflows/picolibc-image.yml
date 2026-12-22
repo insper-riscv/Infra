@@ -110,10 +110,7 @@ jobs:
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_FORCE: ${{ inputs.force }}
         run: |
-          label() {
-            docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
-              | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true
-          }
+          . .github/scripts/label.sh
           # o commit da tag de release estável mais recente da série SERIES (1.x.y), não de uma
           # branch em movimento, nem de uma série mais nova: passar para a próxima é editar SERIES
           upstream_commit() {
@@ -188,8 +185,18 @@ jobs:
   # `hosted`. Este workflow roda só na main, por agenda ou à mão, nunca para um pull request
   # de um fork, então um runner autohospedado não roda código de um desconhecido.
   base-picolibc:
-    name: base-picolibc
+    name: base-picolibc${{ matrix.suffix }}
     needs: pin
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - width: 32
+            suffix: ""
+            title: picolibc for the RISC-V GCC
+          - width: 64
+            suffix: -rv64
+            title: picolibc for the RISC-V GCC, RV64
     if: needs.pin.outputs.build == 'true'
     runs-on: ${{ vars.RUNNERS_BUILD == 'hosted' && 'ubuntu-26.04' || fromJSON('["self-hosted","build"]') }}
     # picolibc e libstdc++ de 192 variantes de uma largura; mantido até o tempo no runner ser medido
@@ -236,22 +243,22 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
-            WIDTH=32
+            WIDTH=${{ matrix.width }}
             LIBS_SET=${{ vars.LIBS_SET || 'default' }}
             GCC_IMAGE=${{ needs.pin.outputs.gcc_image }}
             PICOLIBC_COMMIT=${{ needs.pin.outputs.commit }}
             GCC_COMMIT=${{ needs.pin.outputs.gcc }}
           tags: |
-            ${{ env.IMAGE }}:${{ needs.pin.outputs.commit }}-${{ needs.pin.outputs.gcc }}
-            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}${{ matrix.suffix }}:${{ needs.pin.outputs.commit }}-${{ needs.pin.outputs.gcc }}
+            ${{ env.IMAGE }}${{ matrix.suffix }}:latest
           # O título, a descrição e a data são definidos aqui porque os rótulos da imagem base
           # seriam, senão, os que o Dockerfile herda.
           labels: |
             picolibc.commit=${{ needs.pin.outputs.commit }}
             riscv-gnu-toolchain.commit=${{ needs.pin.outputs.gcc }}
             riscv-gnu-toolchain.variants=${{ needs.pin.outputs.gcc_variants }}
-            org.opencontainers.image.title=picolibc for the RISC-V GCC
-            org.opencontainers.image.description=picolibc and libstdc++, the C and C++ libraries of the RISC-V GCC for the RV32 variants (every combination of I or E, multiply none, Zmmul or M, F and D (D only with I), A, C and B (Zba, Zbb and Zbs), with the ABIs each allows; the pre-built ones are those of the LIBS_SET set, by default only rv32i/ilp32 (the default set), and libs-build generates the others). Only the files they install into the sysroot of that GCC, under /opt/riscv-foundation/riscv32-elf.
+            org.opencontainers.image.title=${{ matrix.title }}
+            org.opencontainers.image.description=picolibc and libstdc++, the C and C++ libraries of the RISC-V GCC for the RV${{ matrix.width }} variants (every combination of I or E, multiply none, Zmmul or M, F and D (D only with I), A, C and B (Zba, Zbb and Zbs), with the ABIs each allows; the pre-built ones are those of the LIBS_SET set, by default only rv32i/ilp32 (the default set), and libs-build generates the others). Only the files they install into the sysroot of that GCC, under /opt/riscv-foundation/riscv32-elf.
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ steps.created.outputs.value }}
@@ -259,74 +266,5 @@ jobs:
       - name: Sign the image and attach the SBOM and the provenance
         uses: ./.github/actions/sign-image
         with:
-          image: ${{ env.IMAGE }}
-          digest: ${{ steps.push.outputs.digest }}
-
-  base-picolibc-rv64:
-    name: base-picolibc-rv64
-    needs: pin
-    if: needs.pin.outputs.build == 'true'
-    runs-on: ${{ vars.RUNNERS_BUILD == 'hosted' && 'ubuntu-26.04' || fromJSON('["self-hosted","build"]') }}
-    # picolibc e libstdc++ de 192 variantes de uma largura; mantido até o tempo no runner ser medido
-    timeout-minutes: 360
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - id: dns
-        uses: ./.github/actions/host-dns
-
-      - uses: docker/setup-buildx-action@v4.4.1
-        with:
-          driver-opts: |
-            env.BUILDKIT_STEP_LOG_MAX_SIZE=-1
-          buildkitd-config-inline: |
-            [dns]
-              nameservers = ${{ vars.BUILD_DNS || steps.dns.outputs.nameservers }}
-
-      - uses: docker/login-action@v4.6.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: When the image is built
-        id: created
-        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-
-      - name: Build and publish for linux/amd64 and linux/arm64
-        id: push
-        uses: docker/build-push-action@v7.4.0
-        with:
-          context: .
-          file: docker/base/picolibc/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: |
-            WIDTH=64
-            LIBS_SET=${{ vars.LIBS_SET || 'default' }}
-            GCC_IMAGE=${{ needs.pin.outputs.gcc_image }}
-            PICOLIBC_COMMIT=${{ needs.pin.outputs.commit }}
-            GCC_COMMIT=${{ needs.pin.outputs.gcc }}
-          tags: |
-            ${{ env.IMAGE }}-rv64:${{ needs.pin.outputs.commit }}-${{ needs.pin.outputs.gcc }}
-            ${{ env.IMAGE }}-rv64:latest
-          labels: |
-            picolibc.commit=${{ needs.pin.outputs.commit }}
-            riscv-gnu-toolchain.commit=${{ needs.pin.outputs.gcc }}
-            riscv-gnu-toolchain.variants=${{ needs.pin.outputs.gcc_variants }}
-            org.opencontainers.image.title=picolibc for the RISC-V GCC, RV64
-            org.opencontainers.image.description=picolibc and libstdc++, the C and C++ libraries of the RISC-V GCC for the RV64 variants (every combination of I or E, multiply none, Zmmul or M, F and D (D only with I), A, C and B (Zba, Zbb and Zbs), with the ABIs each allows; the pre-built ones are those of the LIBS_SET set, by default only rv32i/ilp32 (the default set), and libs-build generates the others). Only the files they install into the sysroot of that GCC, under /opt/riscv-foundation/riscv32-elf.
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.created=${{ steps.created.outputs.value }}
-
-      - name: Sign the image and attach the SBOM and the provenance
-        uses: ./.github/actions/sign-image
-        with:
-          image: ${{ env.IMAGE_RV64 }}
+          image: ${{ env.IMAGE }}${{ matrix.suffix }}
           digest: ${{ steps.push.outputs.digest }}

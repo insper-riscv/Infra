@@ -3,10 +3,14 @@ name: Recipe PR warning
 # An image is built when a version changes (a new release of a component, a new commit of the green CI
 # of Spike, Sail or the GCC), not when its Dockerfile or workflow changes: a change of the recipe
 # that is not a new version would otherwise rebuild, for nothing, images that take most of an hour. So
-# the merge of a recipe change builds nothing, and the pull request is where that is said: this workflow
+# the merge of a recipe change builds nothing (except the CI images levels, see below), and the pull request is where that is said: this workflow
 # lists the files of the pull request, finds the images they affect, and keeps one comment on the pull
 # request with the workflows to run by hand after the merge. The comment is updated on each push and
 # removed when the pull request stops touching a recipe.
+#
+# The exception is the recipe of the four CI images levels (docker/ci and docker/dev-tools, and the scripts of
+# the ELF image): ci-images.yml builds them without publishing in the pull request, and rebuilds from the
+# lowest level the merge changes. So they are not listed here.
 #
 # It has no effect on the images, and it only reads the list of files of the pull request, never its code.
 on:
@@ -41,14 +45,15 @@ jobs:
               # the scripts the recipes copy
               scripts/gcc-multilib.sh) echo "GCC image" ;;
               scripts/cxx-libs.sh|scripts/gcc-min-tree.sh|scripts/gcc-support.sh) echo "Picolibc image" ;;
-              scripts/cxx-libs-*|scripts/libs-build*|scripts/libs-debug-flags.sh|scripts/libs-set.sh|scripts/libs-set-act4.txt) printf '%s\n' "Picolibc image" "CI images" ;;
-              scripts/gdb-sources.gdb) echo "CI images" ;;
+              scripts/cxx-libs-*|scripts/libs-build*|scripts/libs-debug-flags.sh|scripts/libs-set.sh|scripts/libs-set-act4.txt) echo "Picolibc image" ;;
+              # reconstruídos pelo próprio ci-images.yml no merge (docker/ci, docker/dev-tools e scripts/gdb-sources.gdb)
+              scripts/gdb-sources.gdb) ;;
               .github/scripts/name-of.sh|.github/scripts/release-of.sh) printf '%s\n' "GHDL image" "GCC image" "Spike image" "Yosys image" "Yices image" "Bitwuzla image" "CI images" ;;
               .github/scripts/latest-lint.sh) printf '%s\n' "Flutter image" "CI images" ;;
               .github/scripts/sail-version.sh) printf '%s\n' "Sail image" "CI images" ;;
               # before docker/ci/*, which would also match it
               docker/ci/flutter/*|.github/workflows/flutter-image.yml) echo "Flutter image" ;;
-              docker/ci/*|docker/dev-tools/*|.github/workflows/ci-images.yml) echo "CI images" ;;
+              docker/ci/*|docker/dev-tools/*|.github/workflows/ci-images.yml) ;;
               docker/base/ghdl/*|.github/workflows/ghdl-image.yml) echo "GHDL image" ;;
               docker/base/gcc/*|.github/workflows/gcc-image.yml) echo "GCC image" ;;
               docker/base/picolibc/*|.github/workflows/picolibc-image.yml) echo "Picolibc image" ;;

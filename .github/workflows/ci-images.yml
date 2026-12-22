@@ -1,34 +1,35 @@
 name: CI images
 
-# Assembles the four levels of the images that sit on the component images, in order, for
-# linux/amd64 and linux/arm64:
-#   1. ci-vhdl (docker/ci/vhdl/Dockerfile): GHDL, Yosys with SBY, the SMT solvers Yices,
-#      and Bitwuzla, uv, Python, cocotb, the static analysis tools and riscv-tools;
-#   2. ci-elf (docker/ci/elf/Dockerfile): level 1 plus the RISC-V GCC, picolibc, Spike and Rust;
-#   3. ci-act4 (docker/ci/act4/Dockerfile): level 2 plus Sail and the dependencies of ACT4;
-#   4. dev_tools (docker/dev-tools/Dockerfile): level 3 plus GTKWave and the user dev.
-# The levels are jobs of this one workflow, ordered by `needs`, because a chain of workflows
-# started by workflow_run stops at three levels. Each level has a stage before it (plan-vhdl,
-# plan-elf, plan-act4 and plan-dev_tools) that chooses the versions that go in that level, says
-# them in an annotation and in the summary of the run, names the combination and decides whether
-# the level is built. A level is assembled when the tag of its
-# combination of components is not published yet; one that is published is skipped, and the level
-# above it still runs, because the image below it may have changed.
+# Monta os quatro níveis das imagens que ficam sobre as imagens dos componentes, em ordem, para
+# linux/amd64 e linux/arm64:
+#   1. ci-vhdl (docker/ci/vhdl/Dockerfile): GHDL, Yosys com SBY, os solucionadores SMT Yices e
+#      Bitwuzla, uv, Python, cocotb, as ferramentas de análise estática e o riscv-tools;
+#   2. ci-elf (docker/ci/elf/Dockerfile): o nível 1 mais o GCC RISC-V, a picolibc, o Spike e o Rust;
+#   3. ci-act4 (docker/ci/act4/Dockerfile): o nível 2 mais o Sail e as dependências do ACT4;
+#   4. dev_tools (docker/dev-tools/Dockerfile): o nível 3 mais o GTKWave e o usuário dev.
+# Os níveis são jobs deste workflow só, ordenados por `needs`, porque uma cadeia de workflows disparados
+# por workflow_run para em três níveis. Cada nível tem antes dele um estágio (plan-vhdl, plan-elf,
+# plan-act4 e plan-dev_tools) que escolhe as versões do nível, diz quais são numa anotação e no resumo do
+# run, nomeia a combinação e decide se o nível se constrói. Um nível se monta quando a tag da combinação
+# dos componentes dele ainda não está publicada; um já publicado é pulado, e o nível de cima ainda roda,
+# porque a imagem de baixo pode ter mudado. A lógica dos estágios está em .github/scripts/ci-*.sh, e as
+# checagens das imagens em .github/scripts/image-checks/.
 #
-# It runs when the GHDL, Yosys, Yices, Bitwuzla, GCC, Picolibc, Spike, Rust or Sail image workflow
-# finishes, every day at
-# 03:00 UTC (the `uv` has no component image, so it is looked up here, and the GTKWave image is
-# picked up here too), when Tools watch or Org guides watch dispatches it, and on demand. A change of
-# a Dockerfile in docker/ci or docker/dev-tools or of this workflow does not assemble by itself: a run
-# by hand rebuilds. What the images copy without a fixed version (shellcheck, shfmt, hadolint and the
-# guides of insper-riscv/.github) is not in the tags; the plan stages compare it with the labels of the
-# published latest and build the level when it differs. Rust is the base-rust image, named in the ELF tag.
+# Roda quando termina o workflow de imagem do GHDL, Yosys, Yices, Bitwuzla, GCC, Picolibc, Spike, Rust ou
+# Sail, todo dia às 03:00 UTC (o `uv` não tem imagem de componente, então é consultado aqui, e a imagem do
+# GTKWave também é pega aqui), quando o Tools watch ou o Org guides watch o dispara, e sob demanda. Um
+# pull request que altera uma receita de docker/ci ou docker/dev-tools, um script que elas copiam ou este
+# workflow monta só os níveis que altera, com os de baixo tirados da latest e nada publicado (dry-run do
+# build-image.yml). O merge de uma receita na main reconstrói a partir do nível mais baixo que ela altera.
+# O que as imagens copiam sem versão fixa (shellcheck, shfmt, hadolint e os guias do insper-riscv/.github)
+# não está nas tags; os estágios o comparam com os rótulos da latest publicada e constroem o nível quando
+# difere. O Rust é a imagem base-rust, nomeada na tag do ELF.
 #
-# The commit of ACT4 (riscv/riscv-arch-test) that the ACT4 image prepares is the latest commit of its
-# `act4` branch on which the upstream regression workflow succeeded (green-commit.sh, through
-# sail-version.sh), as long as the Sail of the image is the version that commit requires. The Sail
-# image reads that version from the same commit of ACT4, so the two agree. The projects update their submodule to
-# the `act4.commit` label of the ci-act4 image.
+# O commit do ACT4 (riscv/riscv-arch-test) que a imagem do ACT4 prepara é o mais recente do ramo `act4`
+# em que o workflow de regressão do upstream passou (green-commit.sh, pelo sail-version.sh), desde que o
+# Sail da imagem seja a versão que esse commit exige. A imagem do Sail lê essa versão do mesmo commit do
+# ACT4, então as duas concordam. Os projetos atualizam o submódulo para o rótulo `act4.commit` da
+# imagem ci-act4.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -53,6 +54,31 @@ on:
       act4_commit:
         description: "riscv/riscv-arch-test commit whose dependencies go in the ACT4 image (empty: the latest commit of the act4 branch whose upstream CI is green)"
         required: false
+  # Um pull request que altera uma receita, um script que ela copia ou este workflow constrói só os níveis
+  # alterados (os de baixo vêm da `latest`), sem publicar nada.
+  pull_request:
+    paths:
+      - docker/ci/**
+      - docker/dev-tools/**
+      - scripts/libs-*
+      - scripts/cxx-libs*
+      - scripts/libs_build/**
+      - scripts/gdb-sources.gdb
+      - .github/workflows/ci-images.yml
+      - .github/workflows/build-image.yml
+      - .github/scripts/ci-*.sh
+      - .github/scripts/label.sh
+      - .github/scripts/image-checks/**
+  # O merge de uma receita reconstrói a partir do nível mais baixo que ela altera.
+  push:
+    branches: [main]
+    paths:
+      - docker/ci/**
+      - docker/dev-tools/**
+      - scripts/libs-*
+      - scripts/cxx-libs*
+      - scripts/libs_build/**
+      - scripts/gdb-sources.gdb
   workflow_run:
     workflows: ["GHDL image", "Yosys image", "Yices image", "Bitwuzla image", "GCC image", "Picolibc image", "Spike image", "Rust image", "Sail image", "Glibc image"]
     types: [completed]
@@ -62,35 +88,39 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-images
-  cancel-in-progress: false
+  # O pull request tem um grupo por número, que a execução nova cancela, para não esperar atrás de uma
+  # montagem agendada nem competir com ela
+  group: ci-images${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.number) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   OWNER: ghcr.io/${{ github.repository_owner }}
-  # the major version of uv the image follows (0.x.y: the minor and the patch move to the latest
-  # release); a new major is chosen by editing this line
+  # a major do uv que a imagem segue (0.x.y: a minor e o patch seguem a release mais recente); uma major
+  # nova se escolhe editando esta linha
   UV_SERIES: "0"
-  # the repository whose latest stable release (riscv-tools) is installed in the VHDL image
+  # o repositório cuja release estável mais recente (riscv-tools) é instalada na imagem VHDL
   TOOLS_REPO: insper-riscv/Tools
 
 jobs:
   plan-vhdl:
-    # Stage 1. Chooses what goes in the VHDL image (level 1): the versions of uv, Python, cocotb,
-    # click and Tools and the commits of GHDL, Yosys, SBY, Yices and Bitwuzla. It
-    # says them in an annotation and in the summary of the run, and it decides two things: whether
-    # there is anything to assemble now (`skip`, which stops every stage) and whether this level is
-    # built (`build`).
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    # Estágio 1. Escolhe o que entra na imagem VHDL (nível 1): as versões do uv, Python, cocotb, click e
+    # Tools e os commits do GHDL, Yosys, SBY, Yices e Bitwuzla. Diz quais são numa anotação e no resumo
+    # do run, e decide duas coisas: se há algo a montar agora (`skip`, que para todos os estágios) e se
+    # este nível se constrói (`build`).
+    # Um pull request de fork não constrói: o token dele é só de leitura e a receita dele não roda aqui.
+    if: ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       actions: read
       contents: read
       packages: read
+      pull-requests: read
     outputs:
       skip: ${{ steps.skip.outputs.skip }}
       build: ${{ steps.skip.outputs.build }}
       from: ${{ steps.from.outputs.from }}
+      levels: ${{ steps.from.outputs.levels }}
       short: ${{ steps.pins.outputs.short }}
       ghdl: ${{ steps.pins.outputs.ghdl }}
       yosys: ${{ steps.pins.outputs.yosys }}
@@ -123,181 +153,58 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Number of the first level to rebuild
-        # A level rebuilds when its number is at least this one, or when its combination is not
-        # published. Only a manual run forces; the others use 5, which no level reaches.
+      - name: Número do primeiro nível a reconstruir
+        # Um nível se reconstrói quando o número dele é pelo menos este, ou quando a combinação dele não
+        # está publicada. Só uma execução manual e o push de uma receita na main forçam; as outras usam 5,
+        # que nenhum nível alcança. `levels` são os níveis que um pull request altera.
         id: from
         env:
           EVENT: ${{ github.event_name }}
           FROM_LEVEL: ${{ inputs.from_level }}
-        run: |
-          from=5
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            case "$FROM_LEVEL" in
-              vhdl) from=1 ;; elf) from=2 ;; act4) from=3 ;; devtools) from=4 ;;
-              *) echo "::error::not a level: $FROM_LEVEL"; exit 1 ;;
-            esac
-          fi
-          echo "from=$from" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: bash .github/scripts/ci-from.sh
 
-      - name: Resolve the uv version
-        # Every run takes the version given (a manual run), or the latest stable release of the
-        # series set in UV_SERIES. The version is in the tag of the combination, so a run for a
-        # version that is already published assembles nothing; and a new uv is picked up by the
-        # first run after it is released, whether that is the schedule or the end of a component.
+      - name: Resolver a versão do uv
         id: uv
         env:
           INPUT_UV: ${{ inputs.uv_version }}
-        run: |
-          version="${INPUT_UV:-}"
-          if [ -z "$version" ]; then
-            version=$(git ls-remote --tags --refs https://github.com/astral-sh/uv "${UV_SERIES}.*" \
-                      | sed 's|.*refs/tags/||' | grep -E "^${UV_SERIES}\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1)
-          fi
-          if [ -z "$version" ]; then
-            echo "::error::no release of the uv series ${UV_SERIES}"
-            exit 1
-          fi
-          if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$version"; then
-            echo "::error::not a uv version: $version"
-            exit 1
-          fi
-          if ! docker buildx imagetools inspect "ghcr.io/astral-sh/uv:$version" > /dev/null; then
-            echo "::error::the image of uv $version is not published"
-            exit 1
-          fi
-          echo "uv $version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          . .github/scripts/name-of.sh
-          show=$(tag_show_of https://github.com/astral-sh/uv "$version")
-          if [ -n "$show" ]; then echo "show=$show" >> "$GITHUB_OUTPUT"; fi
+        run: bash .github/scripts/ci-uv.sh
 
-      - name: Resolve the Python patch and read the fixed versions
-        # The Python of the image is the latest patch of the series in docker/ci/vhdl/Dockerfile that this
-        # uv knows, so a new uv brings a new patch with it; cocotb and click are the versions
-        # docker/ci/vhdl/Dockerfile fixes. They go in the tags and labels of the image, and not in the
-        # combination that decides whether to build: a new uv is what makes a new image.
-        # The binary of the official uv image, the one the image uses, lists the Pythons on the runner.
+      - name: Resolver o patch do Python e ler as versões fixas
         id: python
         env:
           UV: ${{ steps.uv.outputs.version }}
-        run: |
-          series=$(sed -n 's/^ARG PYTHON_VERSION=//p' docker/ci/vhdl/Dockerfile)
-          cocotb=$(sed -n 's/^ARG COCOTB_VERSION=//p' docker/ci/vhdl/Dockerfile)
-          click=$(sed -n 's/^ARG CLICK_VERSION=//p' docker/ci/vhdl/Dockerfile)
-          grep -Eq '^[0-9]+\.[0-9]+$' <<< "$series" || { echo "::error::no Python series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
-          for v in "$cocotb" "$click"; do
-            grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$v" || { echo "::error::not a version in docker/ci/vhdl/Dockerfile: '$v'"; exit 1; }
-          done
-          mkdir -p "$RUNNER_TEMP/uv-bin"
-          container=$(docker create "ghcr.io/astral-sh/uv:$UV")
-          docker cp "$container:/uv" "$RUNNER_TEMP/uv-bin/uv"
-          docker rm "$container" > /dev/null
-          python=$("$RUNNER_TEMP/uv-bin/uv" python list "$series" --only-downloads --output-format json \
-                   | jq -r '[.[].version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // empty')
-          if [ -z "$python" ]; then
-            echo "::error::uv $UV knows no Python $series"
-            exit 1
-          fi
-          . .github/scripts/name-of.sh
-          echo "python $python, cocotb $cocotb, click $click"
-          {
-            echo "python=$python"
-            echo "cocotb=$cocotb"
-            echo "click=$click"
-            echo "python_show=$(tag_show_of https://github.com/python/cpython "$python")"
-            echo "cocotb_show=$(tag_show_of https://github.com/cocotb/cocotb "$cocotb")"
-            echo "click_show=$(tag_show_of https://github.com/pallets/click "$click")"
-          } >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/ci-python.sh
 
-      - name: Resolve the static analysis tools
-        # docker/ci/vhdl/static-analysis.txt fixes only the major of each tool, so every run takes the
-        # latest releases the resolver accepts together. The image installs exactly these versions, and a
-        # hash of them goes in the tag of the combination: a new release of any tool makes a new image.
+      - name: Resolver as ferramentas de análise estática
         id: analysis
         env:
           PYTHON: ${{ steps.python.outputs.python }}
-        run: |
-          list=docker/ci/vhdl/static-analysis.txt
-          resolved=$("$RUNNER_TEMP/uv-bin/uv" pip compile -q --no-header --no-annotate \
-                     --python-version "$PYTHON" --python-platform x86_64-unknown-linux-gnu "$list")
-          pins=""
-          # each line of the list is name[extras]==major.*; the resolver prints name==version
-          while IFS= read -r spec; do
-            name=${spec%%[\[=]*}
-            version=$(sed -n "s/^$name==\([0-9A-Za-z.+!]*\).*/\1/p" <<< "$resolved")
-            [ -n "$version" ] || { echo "::error::the resolver gave no version of $name"; exit 1; }
-            pins="${pins:+$pins }${spec%%==*}==$version"
-          done < <(grep -vE '^[[:space:]]*(#|$)' "$list")
-          echo "$pins"
-          {
-            echo "pins=$pins"
-            echo "hash=$(printf '%s' "$pins" | sha256sum | cut -c1-7)"
-          } >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/ci-analysis.sh
 
-      - name: Resolve the lint tools and the guides
-        # What the images copy without a fixed version: the newest release of shellcheck, shfmt and hadolint
-        # that has an official image, the tip of the main of insper-riscv/.github (its contributing/ goes to
-        # /opt/org-guides). They
-        # are not in the tags, which are close to the limit of 128 characters; the plan stages compare them
-        # with the labels of the published latest, and a difference builds the level.
+      - name: Resolver as ferramentas de lint e os guias
+        # O que as imagens copiam sem versão fixa: a release mais nova do shellcheck, shfmt e hadolint que
+        # tem imagem oficial e a ponta da main do insper-riscv/.github (o contributing/ dela vai para
+        # /opt/org-guides). Não entram nas tags, que ficam perto do limite de 128 caracteres; os estágios
+        # os comparam com os rótulos da latest publicada, e uma diferença constrói o nível.
         id: lint
         run: bash .github/scripts/latest-lint.sh | tee -a "$GITHUB_OUTPUT"
 
-      - name: Choose the commit of the GHDL plugin for Yosys
-        # The latest release tag ghdl-v<series>.N.P of the plugin, of the series docker/ci/vhdl/Dockerfile sets
-        # (the major of GHDL). Its version is in the tag of the combination, so a new tag makes a new image.
+      - name: Escolher o commit do plugin do GHDL para o Yosys
         id: plugin
-        run: |
-          upstream=https://github.com/ghdl/ghdl-yosys-plugin
-          series=$(sed -n 's/^ARG GHDL_YOSYS_PLUGIN_SERIES=//p' docker/ci/vhdl/Dockerfile)
-          grep -Eq '^[0-9]+$' <<< "$series" || { echo "::error::no plugin series in docker/ci/vhdl/Dockerfile: '$series'"; exit 1; }
-          tag=$(git ls-remote --tags --refs "$upstream" "ghdl-v${series}.*" | sed 's|.*refs/tags/||' \
-                | grep -E "^ghdl-v${series}\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1)
-          [ -n "$tag" ] || { echo "::error::no release tag of the series ${series} in $upstream"; exit 1; }
-          # an annotated tag has a second line, peeled to the commit (^{})
-          commit=$(git ls-remote "$upstream" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f1)
-          grep -Eq '^[0-9a-f]{40}$' <<< "$commit" || { echo "::error::could not resolve the commit of $tag: '$commit'"; exit 1; }
-          echo "$tag $commit"
-          . .github/scripts/name-of.sh
-          {
-            echo "commit=$commit"
-            echo "version=${tag#ghdl-v}"
-            echo "show=${tag#ghdl-v} $(commit_date "$upstream" "$commit") (${commit:0:7})"
-          } >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/ci-plugin.sh
 
-      - name: Choose the commit of Tools
-        # A manual run takes the commit it is given. The others take the commit of the latest
-        # stable release of Tools (the highest vX.Y.Z tag). The release workflow of Tools publishes
-        # it only after its ci workflow finished green on the commit it tags, so the image never
-        # gets a Tools that its own CI rejected. The workflow Tools watch notices a new release
-        # within minutes and dispatches this one; the scheduled run is the safety net.
+      - name: Escolher o commit do Tools
         id: tools
         env:
           INPUT_TOOLS: ${{ inputs.tools_commit }}
-        run: |
-          full_hash() { grep -Eq '^[0-9a-f]{40}$' <<< "$1"; }
-          if [ -n "${INPUT_TOOLS:-}" ]; then
-            full_hash "$INPUT_TOOLS" || { echo "::error::not a full commit hash: $INPUT_TOOLS"; exit 1; }
-            commit="$INPUT_TOOLS"
-          else
-            upstream="https://github.com/$TOOLS_REPO"
-            tag=$(git ls-remote --tags --refs "$upstream" 'v*' | sed 's|.*refs/tags/||' \
-                  | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
-            if [ -z "$tag" ]; then
-              echo "::error::no release tag (vX.Y.Z) in $upstream"
-              exit 1
-            fi
-            # the commit a tag points at: an annotated tag has a second line, peeled to the commit
-            # (^{}); a lightweight one is the commit
-            commit=$(git ls-remote "$upstream" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f1)
-            full_hash "$commit" || { echo "::error::could not resolve the commit of $tag in $upstream: '$commit'"; exit 1; }
-            echo "release $tag"
-          fi
-          echo "Tools $commit"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/ci-tools-commit.sh
 
-      - name: Read the commits of the VHDL components from the latest images
+      - name: Ler os commits dos componentes VHDL das últimas imagens
         id: pins
         env:
           EVENT: ${{ github.event_name }}
@@ -305,83 +212,15 @@ jobs:
           UV: ${{ steps.uv.outputs.version }}
           ANALYSIS: ${{ steps.analysis.outputs.hash }}
           PLUGIN: ${{ steps.plugin.outputs.version }}
-        run: |
-          # The component images are manifests of two architectures that carry the same commits.
-          label() {
-            docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
-              | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true
-          }
-          ghdl=$(label "$OWNER/base-ghdl:latest" ghdl.commit)
-          yosys=$(label "$OWNER/base-yosys:latest" yosys.commit)
-          sby=$(label "$OWNER/base-yosys:latest" sby.commit)
-          yices=$(label "$OWNER/base-yices:latest" yices.commit)
-          bitwuzla=$(label "$OWNER/base-bitwuzla:latest" bitwuzla.commit)
-          if [ -z "$ghdl" ] || [ -z "$yosys" ] || [ -z "$sby" ] || [ -z "$yices" ] || [ -z "$bitwuzla" ]; then
-            if [ "$EVENT" = "workflow_dispatch" ]; then
-              echo "::error::could not read the latest GHDL, Yosys, Yices and Bitwuzla images; run the workflows of those images first"
-              exit 1
-            fi
-            # A run can start before the components exist; their runs trigger this one when they finish.
-            echo "::notice::the VHDL component images are not all published yet; their runs trigger this workflow when they finish."
-            echo "missing=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          . .github/scripts/name-of.sh
-          ghdl_name=$(name_of https://github.com/ghdl/ghdl "$ghdl")
-          yosys_name=$(name_of https://github.com/YosysHQ/yosys "$yosys")
-          sby_name=$(name_of https://github.com/YosysHQ/sby "$sby")
-          yices_name=$(name_of https://github.com/SRI-CSL/yices2 "$yices")
-          bitwuzla_name=$(name_of https://github.com/bitwuzla/bitwuzla "$bitwuzla")
-          # the release GHDL declares in its configure (of a commit built by hand that no tag points at), or the
-          # release whose tag points at the commit
-          ghdl_release=$(curl -fsSL "https://raw.githubusercontent.com/ghdl/ghdl/$ghdl/configure" 2>/dev/null \
-                         | sed -n 's/^ghdl_version="\(.*\)"/\1/p') || true
-          [ -n "$ghdl_release" ] || ghdl_release=$(version_of https://github.com/ghdl/ghdl "$ghdl")
-          tools_name=$(name_of "https://github.com/$TOOLS_REPO" "$TOOLS")
-          # names what decides whether to build. A tag is at most 128 characters, so the Python, cocotb and
-          # click versions are in the labels of the image and not in the tag.
-          # what the summary shows for each component: the version (when a release tag points at the commit), the
-          # date of the commit and its first 7 characters, as in the .tag of its image
-          yosys_show=$(describe_of https://github.com/YosysHQ/yosys "$yosys")
-          sby_show=$(describe_of https://github.com/YosysHQ/sby "$sby")
-          yices_show=$(describe_of https://github.com/SRI-CSL/yices2 "$yices")
-          bitwuzla_show=$(describe_of https://github.com/bitwuzla/bitwuzla "$bitwuzla")
-          tools_show=$(describe_of "https://github.com/$TOOLS_REPO" "$TOOLS")
-          short="ghdl-${ghdl_name}-yosys-${yosys_name}-sby-${sby_name}-yices-${yices_name}-bitwuzla-${bitwuzla_name}-tools-${tools_name}-uv-${UV}-sa-${ANALYSIS}-plugin-${PLUGIN}"
-          {
-            echo "ghdl=$ghdl"
-            echo "yosys=$yosys"
-            echo "sby=$sby"
-            echo "yices=$yices"
-            echo "bitwuzla=$bitwuzla"
-            echo "ghdl_name=$ghdl_name"
-            echo "ghdl_release=$ghdl_release"
-            echo "ghdl_date=$(commit_date https://github.com/ghdl/ghdl "$ghdl")"
-            echo "yosys_name=$yosys_name"
-            echo "sby_name=$sby_name"
-            echo "yices_name=$yices_name"
-            echo "bitwuzla_name=$bitwuzla_name"
-            echo "tools_name=$tools_name"
-            echo "tools_version=$(version_of "https://github.com/$TOOLS_REPO" "$TOOLS")"
-            echo "tools_date=$(commit_date "https://github.com/$TOOLS_REPO" "$TOOLS")"
-            echo "yosys_show=$yosys_show"
-            echo "sby_show=$sby_show"
-            echo "yices_show=$yices_show"
-            echo "bitwuzla_show=$bitwuzla_show"
-            echo "tools_show=$tools_show"
-            echo "short=$short"
-          } >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/ci-pins-vhdl.sh
 
-      - name: Decide whether there is anything to assemble now
-        # Nothing to do when a component is not published yet, or when a component run is still
-        # queued or going (its end triggers this workflow again, so the last one to finish does
-        # the single assembly). The GTKWave image is not among them: its end does not trigger this
-        # workflow, and the next run picks it up. The other levels decide for themselves.
+      - name: Decidir se há algo a montar agora
         id: skip
         env:
           MISSING: ${{ steps.pins.outputs.missing }}
           COMBINATION: ${{ steps.pins.outputs.short }}
           FROM: ${{ steps.from.outputs.from }}
+          LEVELS: ${{ steps.from.outputs.levels }}
           SHELLCHECK: ${{ steps.lint.outputs.shellcheck }}
           SHFMT: ${{ steps.lint.outputs.shfmt }}
           HADOLINT: ${{ steps.lint.outputs.hadolint }}
@@ -389,44 +228,9 @@ jobs:
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: |
-          pending=0
-          if [ "$EVENT" != "workflow_dispatch" ]; then
-            for workflow in ghdl-image.yml yosys-image.yml yices-image.yml bitwuzla-image.yml gcc-image.yml picolibc-image.yml spike-image.yml rust-image.yml sail-image.yml glibc-image.yml; do
-              for status in queued in_progress; do
-                # A workflow GitHub does not know yet makes this fail; count it as none.
-                count=$(gh run list -R "$REPO" --workflow "$workflow" --status "$status" --json databaseId --jq length 2>/dev/null || echo 0)
-                pending=$((pending + count))
-              done
-            done
-          fi
+        run: bash .github/scripts/ci-skip-vhdl.sh
 
-          # the labels of ci-vhdl:latest that differ from what this run resolved; an empty label (an image
-          # published before the recipe recorded it) does not count, so a recipe without the labels does
-          # not rebuild every run
-          changed=""
-          labels=$(docker buildx imagetools inspect "$OWNER/ci-vhdl:latest" --format '{{json .Image}}' 2>/dev/null \
-                   | jq -c '."linux/amd64".config.Labels // {}' 2>/dev/null || echo '{}')
-          for pair in "org-guides.commit=$GUIDES" "shellcheck.version=$SHELLCHECK" "shfmt.version=$SHFMT" "hadolint.version=$HADOLINT"; do
-            published=$(jq -r --arg k "${pair%%=*}" '.[$k] // empty' <<< "$labels")
-            if [ -n "$published" ] && [ "$published" != "${pair#*=}" ]; then changed="${changed:+$changed, }${pair%%=*} $published -> ${pair#*=}"; fi
-          done
-
-          if [ "$MISSING" = "true" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          elif [ "$pending" -gt 0 ]; then
-            echo "::notice::a component image run is still going; it triggers this workflow when it finishes."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          elif [ -n "$changed" ]; then
-            echo "::notice::rebuilding ci-vhdl: $changed."
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          elif [ "$FROM" -le 1 ] || ! docker buildx imagetools inspect "$OWNER/ci-vhdl:$COMBINATION" > /dev/null 2>&1; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$OWNER/ci-vhdl:$COMBINATION already exists."
-          fi
-
-      - name: Say what was selected
+      - name: Dizer o que foi escolhido
         env:
           SKIP: ${{ steps.skip.outputs.skip }}
           BUILD: ${{ steps.skip.outputs.build }}
@@ -453,41 +257,11 @@ jobs:
           SHFMT: ${{ steps.lint.outputs.shfmt }}
           HADOLINT: ${{ steps.lint.outputs.hadolint }}
           GUIDES: ${{ steps.lint.outputs.org_guides }}
-        run: |
-          . .github/scripts/summary-row.sh
-          if [ "$SKIP" = "true" ]; then decision="nothing to assemble now";
-          elif [ "$BUILD" = "true" ]; then decision="the image is built";
-          else decision="the image of this combination is reused"; fi
-          ghdl="${GHDL_RELEASE:+$GHDL_RELEASE }$GHDL_DATE (${GHDL_COMMIT:0:7})"
-          echo "::notice title=Stage 1, VHDL::uv $UV, Python $PYTHON, cocotb $COCOTB, click $CLICK, Tools $TOOLS, GHDL $ghdl, Yosys $YOSYS, SBY $SBY, Yices $YICES, Bitwuzla $BITWUZLA, GHDL plugin $PLUGIN, static analysis $ANALYSIS, shellcheck $SHELLCHECK, shfmt $SHFMT, hadolint $HADOLINT, guides ${GUIDES:0:7}. ${decision^}."
-          {
-            echo "### Stage 1, VHDL"
-            echo
-            echo "| Component | Version | Date | Commit |"
-            echo "| :--- | :--- | :--- | :--- |"
-            summary_row "uv" "${UV_SHOW:-$UV}"
-            summary_row "Python" "${PYTHON_SHOW:-$PYTHON}"
-            summary_row "cocotb" "${COCOTB_SHOW:-$COCOTB}"
-            summary_row "Click" "${CLICK_SHOW:-$CLICK}"
-            summary_row "Tools" "$TOOLS"
-            summary_row "GHDL" "$ghdl"
-            summary_row "Yosys" "$YOSYS"
-            summary_row "SBY" "$SBY"
-            summary_row "Yices" "$YICES"
-            summary_row "Bitwuzla" "$BITWUZLA"
-            summary_row "GHDL plugin" "$PLUGIN"
-            for pin in $ANALYSIS; do summary_row "${pin%%[\[=]*}" "${pin##*==}"; done
-            summary_row "shellcheck" "$SHELLCHECK"
-            summary_row "shfmt" "$SHFMT"
-            summary_row "hadolint" "$HADOLINT"
-            echo "| Org guides | | | ${GUIDES:0:7} |"
-            echo
-            echo "Combination \`${SHORT:-none}\`, $decision."
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/ci-say-vhdl.sh
 
   vhdl:
-    # Level 1. linux/amd64 and linux/arm64, each assembled on a runner of its own architecture,
-    # then one manifest (build-image.yml).
+    # Nível 1. linux/amd64 e linux/arm64, cada uma montada num runner da própria arquitetura, depois um
+    # manifesto (build-image.yml). Num pull request só o amd64, sem publicar (dry-run).
     needs: plan-vhdl
     if: ${{ !cancelled() && needs.plan-vhdl.result == 'success' && needs.plan-vhdl.outputs.skip != 'true' && needs.plan-vhdl.outputs.build == 'true' }}
     permissions:
@@ -497,6 +271,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ github.event_name == 'pull_request' }}
       image: ghcr.io/${{ github.repository_owner }}/ci-vhdl
       dockerfile: docker/ci/vhdl/Dockerfile
       title: Insper RISC-V VHDL tests
@@ -556,46 +331,14 @@ jobs:
         EXPECT_COCOTB=${{ needs.plan-vhdl.outputs.cocotb }}
         EXPECT_CLICK=${{ needs.plan-vhdl.outputs.click }}
         EXPECT_STATIC_ANALYSIS=${{ needs.plan-vhdl.outputs.static_analysis }}
-      check: |
-        # what is inside the image is what the workflow pinned: the commit each component left in its
-        # install directory against the commit the labels and tags of this image say
-        expect() { if [ "$2" = "$3" ]; then echo "ok    $1 $3"; else echo "WRONG $1: expected $2, found $3"; exit 1; fi; }
-        expect ghdl     "${EXPECT_GHDL}"                 "$(head -n 1 /opt/ghdl/.tag)"
-        expect yosys    "${EXPECT_YOSYS}"                "$(head -n 1 /opt/yosys/.tag)"
-        expect sby      "${EXPECT_SBY}"                  "$(head -n 1 /opt/yosys/.sby.tag)"
-        expect yices    "${EXPECT_YICES}"                "$(head -n 1 /opt/yices/.tag)"
-        expect bitwuzla "${EXPECT_BITWUZLA}"             "$(head -n 1 /opt/bitwuzla/.tag)"
-        expect tools    "${EXPECT_TOOLS}"                "$(head -n 1 /opt/riscv-tools/.tag)"
-        expect plugin   "${EXPECT_PLUGIN}"               "$(head -n 1 /opt/yosys/.ghdl-yosys-plugin.tag)"
-        expect uv       "${EXPECT_UV}"                   "$(uv --version | cut -d' ' -f2)"
-        expect guides   "${EXPECT_ORG_GUIDES}"         "$(head -n 1 /opt/org-guides/.tag)"
-        expect shellcheck "${EXPECT_SHELLCHECK}"       "v$(shellcheck --version | sed -n 's/^version: //p')"
-        expect shfmt    "${EXPECT_SHFMT}"              "$(shfmt --version)"
-        hadolint --version | grep -F "$(printf '%s' "${EXPECT_HADOLINT}" | sed 's/^v//')"
-        expect python   "${EXPECT_PYTHON}"               "$(python3 -c 'import platform; print(platform.python_version())')"
-        expect cocotb   "${EXPECT_COCOTB}"               "$(python3 -c 'import cocotb; print(cocotb.__version__)')"
-        expect click    "${EXPECT_CLICK}"                "$(python3 -c 'import importlib.metadata as m; print(m.version("click"))')"
-        read -ra pins <<<"${EXPECT_STATIC_ANALYSIS}"
-        for pin in "${pins[@]}"; do
-          name=${pin%%[\[=]*}
-          expect "$name" "${pin##*==}" "$(/opt/static-analysis/bin/python -c 'import sys, importlib.metadata as m; print(m.version(sys.argv[1]))' "$name")"
-        done
-        ghdl --version | head -n 1
-        yosys -V | head -n 1
-        sby --version
-        yices-smt2 --version | head -n 1
-        bitwuzla --version
-        uv --version
-        riscv-tools --help > /dev/null
-        ruff --version
-        python3 -c "import cocotb; print(cocotb.__version__)"
+      check-script: .github/scripts/image-checks/vhdl.sh
 
   plan-elf:
-    # Stage 2. Chooses what goes in the ELF image (level 2): the commits of the RISC-V GCC, picolibc
-    # and Spike, the number of library variants the GCC is built with, and the Rust image (the versions
-    # of Rust, cargo-audit, cargo-deny and cargo-binutils). It says them in an annotation and in the
-    # summary of the run, names the combination (the digest of the VHDL image, those commits and the
-    # tag of the Rust image) and decides whether the level is built.
+    # Estágio 2. Escolhe o que entra na imagem ELF (nível 2): os commits do GCC RISC-V, da picolibc e do
+    # Spike, o número de variantes de biblioteca com que o GCC é construído e a imagem do Rust (as versões
+    # do Rust, cargo-audit, cargo-deny e cargo-binutils). Diz quais são numa anotação e no resumo do run,
+    # nomeia a combinação (o digest da imagem VHDL, esses commits e a tag da imagem do Rust) e decide se
+    # o nível se constrói.
     needs: [plan-vhdl, vhdl]
     if: ${{ !cancelled() && needs.plan-vhdl.result == 'success' && needs.plan-vhdl.outputs.skip != 'true' && (needs.vhdl.result == 'success' || needs.vhdl.result == 'skipped') }}
     runs-on: ubuntu-26.04
@@ -629,113 +372,27 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Read the commits and versions of the ELF components from the latest images
+      - name: Ler os commits e as versões dos componentes ELF das últimas imagens
         id: pins
         env:
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          label() {
-            docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
-              | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true
-          }
-          gcc=$(label "$OWNER/base-gcc:latest" riscv-gnu-toolchain.commit)
-          # the latest picolibc image and the GCC it was compiled with: that must be the latest GCC
-          # image, or the picolibc build for it is still to come
-          picolibc=$(label "$OWNER/base-picolibc:latest" picolibc.commit)
-          picolibc_gcc=$(label "$OWNER/base-picolibc:latest" riscv-gnu-toolchain.commit)
-          picolibc_rv64_gcc=$(label "$OWNER/base-picolibc-rv64:latest" riscv-gnu-toolchain.commit)
-          picolibc_rv64_variants=$(label "$OWNER/base-picolibc-rv64:latest" riscv-gnu-toolchain.variants)
-          spike=$(label "$OWNER/base-spike:latest" riscv-isa-sim.commit)
-          # the number of library variants of the GCC, and the one the picolibc was compiled for: they
-          # must be the same (both empty for images published before the number was recorded)
-          variants=$(label "$OWNER/base-gcc:latest" riscv-gnu-toolchain.variants)
-          picolibc_variants=$(label "$OWNER/base-picolibc:latest" riscv-gnu-toolchain.variants)
-          # the versions in the latest Rust image, which name it (rust-tag.sh)
-          rust=$(label "$OWNER/base-rust:latest" rust.version)
-          cargo_audit=$(label "$OWNER/base-rust:latest" cargo-audit.version)
-          cargo_deny=$(label "$OWNER/base-rust:latest" cargo-deny.version)
-          cargo_binutils=$(label "$OWNER/base-rust:latest" cargo-binutils.version)
-          if [ -z "$gcc" ] || [ -z "$picolibc" ] || [ "$picolibc_gcc" != "$gcc" ] || [ "$picolibc_variants" != "$variants" ] || [ "$picolibc_rv64_gcc" != "$gcc" ] || [ "$picolibc_rv64_variants" != "$variants" ] || [ -z "$spike" ] \
-             || [ -z "$rust" ] || [ -z "$cargo_audit" ] || [ -z "$cargo_deny" ] || [ -z "$cargo_binutils" ]; then
-            if [ "$EVENT" = "workflow_dispatch" ]; then
-              echo "::error::could not read the latest GCC, picolibc, Spike and Rust images, or the picolibc image was not compiled with the latest GCC; run the workflows of those images first"
-              exit 1
-            fi
-            echo "::notice::the GCC, picolibc, Spike and Rust images are not all published yet (or the picolibc image was not compiled with the latest GCC and its number of variants); their runs trigger this workflow when they finish."
-            echo "missing=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          . .github/scripts/name-of.sh
-          . .github/scripts/rust-tag.sh
-          {
-            echo "gcc=$gcc"
-            echo "picolibc=$picolibc"
-            echo "spike=$spike"
-            echo "rust=$rust"
-            echo "cargo_audit=$cargo_audit"
-            echo "cargo_deny=$cargo_deny"
-            echo "cargo_binutils=$cargo_binutils"
-            echo "rust_tag=$(rust_tag "$rust" "$cargo_audit" "$cargo_deny" "$cargo_binutils")"
-            echo "gcc_name=$(name_of https://github.com/riscv-collab/riscv-gnu-toolchain "$gcc")"
-            echo "picolibc_name=$(name_of https://github.com/picolibc/picolibc "$picolibc")"
-            echo "picolibc_show=$(describe_of https://github.com/picolibc/picolibc "$picolibc")"
-            echo "spike_name=$(name_of https://github.com/riscv-software-src/riscv-isa-sim "$spike")"
-            echo "gcc_version=$(gcc_version_of "$gcc")"
-            echo "gcc_date=$(release_date_of https://github.com/riscv-collab/riscv-gnu-toolchain "$gcc")"
-            echo "spike_release=$(release_of https://github.com/riscv-software-src/riscv-isa-sim "$spike")"
-            echo "spike_date=$(commit_date https://github.com/riscv-software-src/riscv-isa-sim "$spike")"
-            # the number of library variants the GCC image was built with, which the check of the
-            # ELF image then finds installed
-            echo "variants=$variants"
-            # o GCC de Linux entra quando a base-glibc já está publicada; sem ela, a ci-elf sai sem ele
-            glibc=no-glibc
-            digest=$(docker buildx imagetools inspect "$OWNER/base-glibc:latest" --format '{{.Manifest.Digest}}' 2>/dev/null) && glibc="$OWNER/base-glibc@$digest"
-            echo "glibc=$glibc"
-          } >> "$GITHUB_OUTPUT"
+          LIBS_SET: ${{ vars.LIBS_SET || 'default' }}
+        run: bash .github/scripts/ci-pins-elf.sh
 
-      - name: Name the combination
+      - name: Nomear a combinação
         id: plan
         if: steps.pins.outputs.missing != 'true'
         env:
           BUILT: ${{ needs.vhdl.outputs.digest }}
-          VHDL_SHORT: ${{ needs.plan-vhdl.outputs.short }}
-          GCC_NAME: ${{ steps.pins.outputs.gcc_name }}
-          PICOLIBC_NAME: ${{ steps.pins.outputs.picolibc_name }}
-          SPIKE_NAME: ${{ steps.pins.outputs.spike_name }}
-          VARIANTS: ${{ steps.pins.outputs.variants }}
-          RUST_TAG: ${{ steps.pins.outputs.rust_tag }}
-          GLIBC: ${{ steps.pins.outputs.glibc }}
-          LIBS_SET: ${{ vars.LIBS_SET || 'default' }}
           FROM: ${{ needs.plan-vhdl.outputs.from }}
-        run: |
-          vhdl="${BUILT:-$(docker buildx imagetools inspect "$OWNER/ci-vhdl:$VHDL_SHORT" --format '{{.Manifest.Digest}}')}"
-          [ -n "$vhdl" ] || { echo "::error::no ci-vhdl image for $VHDL_SHORT"; exit 1; }
-          short="vhdl-$(printf '%s' "$vhdl" | sed 's/^sha256://' | cut -c1-12)-gcc-${GCC_NAME}-picolibc-${PICOLIBC_NAME}-spike-${SPIKE_NAME}"
-          # the number of library variants is part of the combination, so a GCC rebuilt with another
-          # number makes a new ELF image, and the levels above it follow
-          if [ -n "$VARIANTS" ]; then short="${short}-variants-${VARIANTS}"; fi
-          # the tag of the Rust image: the rustc version and a hash of the versions of its cargo tools
-          short="${short}-rust-${RUST_TAG}"
-          # o GCC de Linux e um conjunto diferente do default também fazem uma combinação nova
-          if [ "$GLIBC" != no-glibc ]; then short="${short}-g${GLIBC: -6}"; fi
-          if [ "$LIBS_SET" != default ]; then short="${short}-${LIBS_SET}"; fi
-          # uma tag tem no máximo 128 caracteres: passar disso falha o plano em vez do push da imagem
-          if [ "${#short}" -gt 128 ]; then
-            echo "::error::the tag of the ELF combination has ${#short} characters, the limit is 128: $short"
-            exit 1
-          fi
-          {
-            echo "vhdl=$vhdl"
-            echo "short=$short"
-          } >> "$GITHUB_OUTPUT"
-          if [ "$FROM" -le 2 ] || ! docker buildx imagetools inspect "$OWNER/ci-elf:$short" > /dev/null 2>&1; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$OWNER/ci-elf:$short already exists."
-          fi
+          LEVELS: ${{ needs.plan-vhdl.outputs.levels }}
+          EVENT: ${{ github.event_name }}
+        run: >-
+          bash .github/scripts/ci-combo.sh 2 ci-vhdl "${{ needs.plan-vhdl.outputs.short }}" vhdl
+          "${{ steps.pins.outputs.suffix }}" ci-elf vhdl
 
-      - name: Say what was selected
+      - name: Dizer o que foi escolhido
         env:
           MISSING: ${{ steps.pins.outputs.missing }}
           BUILD: ${{ steps.plan.outputs.build }}
@@ -752,33 +409,10 @@ jobs:
           CARGO_AUDIT: ${{ steps.pins.outputs.cargo_audit }}
           CARGO_DENY: ${{ steps.pins.outputs.cargo_deny }}
           CARGO_BINUTILS: ${{ steps.pins.outputs.cargo_binutils }}
-        run: |
-          . .github/scripts/summary-row.sh
-          if [ "$MISSING" = "true" ]; then decision="nothing to assemble now";
-          elif [ "$BUILD" = "true" ]; then decision="the image is built";
-          else decision="the image of this combination is reused"; fi
-          gcc="${GCC_VERSION:+$GCC_VERSION }$GCC_DATE (${GCC_COMMIT:0:7})"
-          spike="${SPIKE_RELEASE:+$SPIKE_RELEASE }$SPIKE_DATE (${SPIKE_COMMIT:0:7})"
-          echo "::notice title=Stage 2, ELF::GCC $gcc, picolibc $PICOLIBC, Spike $spike, ${VARIANTS:-unknown} library variants, Rust $RUST (cargo-audit $CARGO_AUDIT, cargo-deny $CARGO_DENY, cargo-binutils $CARGO_BINUTILS). ${decision^}."
-          {
-            echo "### Stage 2, ELF"
-            echo
-            echo "| Component | Version | Date | Commit |"
-            echo "| :--- | :--- | :--- | :--- |"
-            summary_row "RISC-V GCC" "$gcc"
-            summary_row "Picolibc" "$PICOLIBC"
-            summary_row "Spike" "$spike"
-            echo "| Multilib variants | ${VARIANTS:-unknown} | | |"
-            echo "| Rust | ${RUST:-unknown} | | |"
-            echo "| cargo-audit | ${CARGO_AUDIT:-unknown} | | |"
-            echo "| cargo-deny | ${CARGO_DENY:-unknown} | | |"
-            echo "| cargo-binutils | ${CARGO_BINUTILS:-unknown} | | |"
-            echo
-            echo "Combination \`${SHORT:-none}\`, $decision."
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/ci-say-elf.sh
 
   elf:
-    # Level 2.
+    # Nível 2.
     needs: [plan-elf]
     if: ${{ !cancelled() && needs.plan-elf.result == 'success' && needs.plan-elf.outputs.skip != 'true' && needs.plan-elf.outputs.build == 'true' }}
     permissions:
@@ -788,6 +422,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ github.event_name == 'pull_request' }}
       image: ghcr.io/${{ github.repository_owner }}/ci-elf
       dockerfile: docker/ci/elf/Dockerfile
       title: Insper RISC-V ELF tests
@@ -827,55 +462,12 @@ jobs:
         EXPECT_CARGO_DENY=${{ needs.plan-elf.outputs.cargo_deny }}
         EXPECT_CARGO_BINUTILS=${{ needs.plan-elf.outputs.cargo_binutils }}
         EXPECT_VARIANTS=${{ needs.plan-elf.outputs.variants }}
-      check: |
-        expect() { if [ "$2" = "$3" ]; then echo "ok    $1 $3"; else echo "WRONG $1: expected $2, found $3"; exit 1; fi; }
-        expect gcc      "${EXPECT_GCC}"                  "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.tag)"
-        expect picolibc "${EXPECT_PICOLIBC}"             "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc.tag)"
-        expect picolibc-rv64 "${EXPECT_PICOLIBC}"         "$(head -n 1 /opt/riscv-foundation/riscv32-elf/.picolibc-rv64.tag)"
-        expect spike    "${EXPECT_SPIKE}-debug-start"    "$(head -n 1 /opt/riscv-foundation/spike/.tag)"
-        expect rust     "${EXPECT_RUST}"                 "$(sed -n 1p /opt/rust/.tag)"
-        expect cargo-audit "${EXPECT_CARGO_AUDIT}"       "$(sed -n 2p /opt/rust/.tag)"
-        expect cargo-deny "${EXPECT_CARGO_DENY}"         "$(sed -n 3p /opt/rust/.tag)"
-        expect cargo-binutils "${EXPECT_CARGO_BINUTILS}" "$(sed -n 4p /opt/rust/.tag)"
-        cargo fmt --version
-        cargo clippy --version
-        cargo audit --version
-        cargo deny --version
-        rustup target list --installed
-        clang-format --version
-        clang-tidy --version | head -n 2
-        ghdl --version | head -n 1
-        riscv32-unknown-elf-gcc --version | head -n 1
-        riscv32-unknown-elf-gcc --specs=picolibc.specs -E -x c /dev/null -o /dev/null
-        echo "library variants: $(riscv32-unknown-elf-gcc -print-multi-lib | wc -l)"
-        if [ -n "${EXPECT_VARIANTS}" ]; then
-          expect variants "${EXPECT_VARIANTS}" "$(riscv32-unknown-elf-gcc -print-multi-lib | wc -l)"
-        fi
-        # sem gcc-trim a imagem tem a libgcc de todas as variantes (como em docker/ci/elf/Dockerfile)
-        if [ ! -e /opt/riscv-foundation/riscv32-elf/.libgcc-root-only ]; then
-          riscv32-unknown-elf-gcc -print-multi-lib | while read -r line; do
-            read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"
-            test -s "$(riscv32-unknown-elf-gcc "${v[@]}" -print-libgcc-file-name)" || exit 1
-          done
-        fi
-        # a libc e a libstdc++ só existem nas variantes pré-compiladas, listadas em .libs-set (RV32) e
-        # .libs-set-rv64 (vazio nos conjuntos default e act4); sem esses arquivos (picolibc antiga), confere todas
-        libs=/opt/riscv-foundation/riscv32-elf
-        set_lines() { cat "$libs/.libs-set" "$libs/.libs-set-rv64" 2>/dev/null || riscv32-unknown-elf-gcc -print-multi-lib; }
-        set_lines | while read -r line; do
-          read -ra v <<< "$(printf '%s' "${line#*;}" | sed 's/@/ -/g')"
-          test -s "$(riscv32-unknown-elf-gcc "${v[@]}" --specs=picolibc.specs -print-file-name=libc.a)" || exit 1
-          test -s "$(riscv32-unknown-elf-g++ "${v[@]}" --specs=picolibc.specs -print-file-name=libstdc++.a)" || exit 1
-        done
-        echo "pre-built library variants: $(set_lines | wc -l)"
-        out=$(spike --isa=rv32i -m0x0:0x10000 --pc=0 --disable-dtb /dev/null 2>&1 || true)
-        if echo "$out" | grep -q overlap; then echo "Spike still places its debug module at address 0"; exit 1; fi
-        python3 -c "import cocotb; print(cocotb.__version__)"
+      check-script: .github/scripts/image-checks/elf.sh
 
   plan-act4:
-    # Stage 3. Chooses what goes in the ACT4 image (level 3): the commit of Sail and its version,
-    # and the commit of ACT4. It says them in an annotation and in the summary of the run, names the
-    # combination (the digest of the ELF image, Sail and ACT4) and decides whether the level is built.
+    # Estágio 3. Escolhe o que entra na imagem ACT4 (nível 3): o commit do Sail e a versão dele, e o
+    # commit do ACT4. Diz quais são numa anotação e no resumo do run, nomeia a combinação (o digest da
+    # imagem ELF, o Sail e o ACT4) e decide se o nível se constrói.
     needs: [plan-vhdl, plan-elf, elf]
     if: ${{ !cancelled() && needs.plan-elf.result == 'success' && needs.plan-elf.outputs.skip != 'true' && (needs.elf.result == 'success' || needs.elf.result == 'skipped') }}
     runs-on: ubuntu-26.04
@@ -903,132 +495,50 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Read the commit of Sail from the latest image
+      - name: Ler o commit do Sail da última imagem
         id: sail
         env:
           EVENT: ${{ github.event_name }}
-        run: |
-          label() {
-            docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
-              | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true
-          }
-          sail=$(label "$OWNER/base-sail:latest" sail-riscv.commit)
-          sail_version=$(label "$OWNER/base-sail:latest" sail-riscv.version)
-          if [ -z "$sail" ] || [ -z "$sail_version" ]; then
-            if [ "$EVENT" = "workflow_dispatch" ]; then
-              echo "::error::could not read the latest Sail image; run the workflow of that image first"
-              exit 1
-            fi
-            echo "::notice::the Sail image is not published yet; its run triggers this workflow when it finishes."
-            echo "missing=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          . .github/scripts/name-of.sh
-          {
-            echo "sail=$sail"
-            echo "sail_version=$sail_version"
-            echo "sail_date=$(commit_date https://github.com/riscv/sail-riscv "$sail")"
-            echo "sail_name=$(name_of https://github.com/riscv/sail-riscv "$sail")"
-          } >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/ci-sail.sh
 
-      - name: Choose the commit of ACT4
-        # A manual run takes the commit it is given and fails if the Sail of the image is not the
-        # version that commit requires. The others take the latest green commit of the branch; if
-        # its Sail version is not the one of the image (ACT4 moved to a Sail that is not published
-        # yet), they keep the commit of the ACT4 image published, with a warning, so that the ACT4
-        # image never gets an ACT4 its Sail cannot run.
+      - name: Escolher o commit do ACT4
+        # Uma execução manual usa o commit dado e falha se o Sail da imagem não é a versão que ele
+        # exige. As outras usam o commit verde mais novo do ramo; se a versão do Sail dele não é a da
+        # imagem (o ACT4 passou para um Sail ainda não publicado), ficam com o commit da imagem ACT4
+        # publicada, com um aviso, para a imagem nunca levar um ACT4 que o Sail dela não roda.
         if: steps.sail.outputs.missing != 'true'
         id: act4
         env:
-          EVENT: ${{ github.event_name }}
           INPUT_ACT4: ${{ inputs.act4_commit }}
           SAIL_VERSION: ${{ steps.sail.outputs.sail_version }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          # o ramo e o workflow do ACT4 que atestam um commit, e a versão do Sail que um commit do ACT4
-          # exige, lidos do mesmo jeito que o Sail image os lê (sail-version.sh)
-          . .github/scripts/sail-version.sh
-          full_hash() { grep -Eq '^[0-9a-f]{40}$' <<< "$1"; }
+        run: bash .github/scripts/ci-act4-commit.sh
 
-          if [ -n "${INPUT_ACT4:-}" ]; then
-            full_hash "$INPUT_ACT4" || { echo "::error::not a full commit hash: $INPUT_ACT4"; exit 1; }
-            required=$(required_sail "$INPUT_ACT4")
-            if [ "$required" != "$SAIL_VERSION" ]; then
-              echo "::error::ACT4 $INPUT_ACT4 requires Sail '$required' and the image has Sail $SAIL_VERSION"
-              exit 1
-            fi
-            echo "commit=$INPUT_ACT4" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          green=$(act4_green_commit)
-          full_hash "$green" || { echo "::error::green-commit.sh did not print a commit: '$green'"; exit 1; }
-          required=$(required_sail "$green")
-          if [ "$required" = "$SAIL_VERSION" ]; then
-            echo "ACT4 $green (Sail $SAIL_VERSION)"
-            echo "commit=$green" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          published=$(docker buildx imagetools inspect "$OWNER/ci-act4:latest" --format '{{json .Image}}' 2>/dev/null \
-                      | jq -r '."linux/amd64".config.Labels["act4.commit"] // empty' 2>/dev/null || true)
-          if full_hash "$published" && [ "$(required_sail "$published")" = "$SAIL_VERSION" ]; then
-            echo "::warning::ACT4 $green requires Sail '$required' and the image has Sail $SAIL_VERSION; keeping ACT4 $published, the one of the published ci-act4."
-            echo "commit=$published" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "::error::ACT4 $green requires Sail '$required', the image has Sail $SAIL_VERSION, and the published ci-act4 has no ACT4 commit that matches it"
-          exit 1
-
-      - name: Read the version of ACT4
-        # The release the commit is on top of and how many commits it has after it, in the form of
-        # git describe (4.1.0+596). The release is the first version of the CHANGELOG of that commit,
-        # and its tag has the same name. The image writes this in its .tag. Only reported, so a
-        # commit whose layout changed shows "unknown" and does not stop the run.
+      - name: Ler a versão do ACT4
+        # A release sobre a qual o commit está e quantos commits ele tem depois dela, no formato do git
+        # describe (4.1.0+596). Só informativa: um commit cujo formato mudou mostra "unknown" e não para
+        # a execução.
         id: act4version
         if: steps.sail.outputs.missing != 'true'
         env:
           ACT4: ${{ steps.act4.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          . .github/scripts/name-of.sh
-          . .github/scripts/sail-version.sh
-          release=$(curl -fsSL "https://raw.githubusercontent.com/$ACT4_REPO/$ACT4/CHANGELOG.md" 2>/dev/null \
-                    | sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' | head -n 1) || true
-          ahead=""
-          if [ -n "$release" ]; then
-            ahead=$(gh api "repos/$ACT4_REPO/compare/$release...$ACT4" --jq .ahead_by 2>/dev/null) || true
-          fi
-          if [ -z "$release" ]; then version="unknown";
-          elif [ -n "$ahead" ] && [ "$ahead" -gt 0 ]; then version="$release+$ahead";
-          else version="$release"; fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "date=$(commit_date "https://github.com/$ACT4_REPO" "$ACT4")" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/ci-act4-version.sh
 
-      - name: Name the combination
+      - name: Nomear a combinação
         id: plan
         if: steps.sail.outputs.missing != 'true'
         env:
           BUILT: ${{ needs.elf.outputs.digest }}
-          ELF_SHORT: ${{ needs.plan-elf.outputs.short }}
-          SAIL_NAME: ${{ steps.sail.outputs.sail_name }}
-          ACT4: ${{ steps.act4.outputs.commit }}
           FROM: ${{ needs.plan-vhdl.outputs.from }}
-        run: |
-          elf="${BUILT:-$(docker buildx imagetools inspect "$OWNER/ci-elf:$ELF_SHORT" --format '{{.Manifest.Digest}}')}"
-          [ -n "$elf" ] || { echo "::error::no ci-elf image for $ELF_SHORT"; exit 1; }
-          short="elf-$(printf '%s' "$elf" | sed 's/^sha256://' | cut -c1-12)-sail-${SAIL_NAME}-act4-${ACT4:0:7}"
-          {
-            echo "elf=$elf"
-            echo "short=$short"
-          } >> "$GITHUB_OUTPUT"
-          if [ "$FROM" -le 3 ] || ! docker buildx imagetools inspect "$OWNER/ci-act4:$short" > /dev/null 2>&1; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$OWNER/ci-act4:$short already exists."
-          fi
+          LEVELS: ${{ needs.plan-vhdl.outputs.levels }}
+          EVENT: ${{ github.event_name }}
+        run: >-
+          bash .github/scripts/ci-combo.sh 3 ci-elf "${{ needs.plan-elf.outputs.short }}" elf
+          "${{ format('sail-{0}-act4-{1}', steps.sail.outputs.sail_name, steps.act4version.outputs.short) }}"
+          ci-act4 elf
 
-      - name: Say what was selected
+      - name: Dizer o que foi escolhido
         env:
           MISSING: ${{ steps.sail.outputs.missing }}
           BUILD: ${{ steps.plan.outputs.build }}
@@ -1039,27 +549,10 @@ jobs:
           ACT4_VERSION: ${{ steps.act4version.outputs.version }}
           ACT4_DATE: ${{ steps.act4version.outputs.date }}
           SAIL_DATE: ${{ steps.sail.outputs.sail_date }}
-        run: |
-          . .github/scripts/summary-row.sh
-          if [ "$MISSING" = "true" ]; then decision="nothing to assemble now";
-          elif [ "$BUILD" = "true" ]; then decision="the image is built";
-          else decision="the image of this combination is reused"; fi
-          sail="$SAIL_VERSION $SAIL_DATE (${SAIL_COMMIT:0:7})"
-          act4="$ACT4_VERSION $ACT4_DATE (${ACT4:0:7})"
-          echo "::notice title=Stage 3, ACT4::Sail $sail, ACT4 $act4. ${decision^}."
-          {
-            echo "### Stage 3, ACT4"
-            echo
-            echo "| Component | Version | Date | Commit |"
-            echo "| :--- | :--- | :--- | :--- |"
-            summary_row "Sail" "$sail"
-            summary_row "ACT4" "$act4"
-            echo
-            echo "Combination \`${SHORT:-none}\`, $decision."
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/ci-say-act4.sh
 
   act4:
-    # Level 3.
+    # Nível 3.
     needs: [plan-act4]
     if: ${{ !cancelled() && needs.plan-act4.result == 'success' && needs.plan-act4.outputs.skip != 'true' && needs.plan-act4.outputs.build == 'true' }}
     permissions:
@@ -1069,6 +562,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ github.event_name == 'pull_request' }}
       image: ghcr.io/${{ github.repository_owner }}/ci-act4
       dockerfile: docker/ci/act4/Dockerfile
       title: Insper RISC-V ACT4 tests
@@ -1089,20 +583,12 @@ jobs:
         ${{ needs.plan-act4.outputs.short }}
       check-env: |
         EXPECT_ACT4=${{ needs.plan-act4.outputs.act4 }}
-      check: |
-        expect() { if [ "$2" = "$3" ]; then echo "ok    $1 $3"; else echo "WRONG $1: expected $2, found $3"; exit 1; fi; }
-        expect act4     "${EXPECT_ACT4}"           "$(head -n 1 /opt/riscv-foundation/act4/.tag)"
-        echo "act4 $(tail -n 1 /opt/riscv-foundation/act4/.tag)"
-        sail_riscv_sim --version
-        ! ldd /opt/riscv-foundation/sail/bin/sail_riscv_sim | grep "not found"
-        ghdl --version | head -n 1
-        riscv32-unknown-elf-gcc --version | head -n 1
-        uv --version
+      check-script: .github/scripts/image-checks/act4.sh
 
   plan-dev_tools:
-    # Stage 4. Chooses what goes in the dev tools image (level 4): the commit of GTKWave. It says it
-    # in an annotation and in the summary of the run, names the combination (the digest of the ACT4
-    # image and GTKWave) and decides whether the level is built.
+    # Estágio 4. Escolhe o que entra na imagem dev tools (nível 4): o commit do GTKWave. Diz qual é numa
+    # anotação e no resumo do run, nomeia a combinação (o digest da imagem ACT4 e o GTKWave) e decide
+    # se o nível se constrói.
     needs: [plan-vhdl, plan-act4, act4]
     if: ${{ !cancelled() && needs.plan-act4.result == 'success' && needs.plan-act4.outputs.skip != 'true' && (needs.act4.result == 'success' || needs.act4.result == 'skipped') }}
     runs-on: ubuntu-26.04
@@ -1127,61 +613,25 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Read the commit of GTKWave from the latest image
+      - name: Ler o commit do GTKWave da última imagem
         id: gtkwave
         env:
           EVENT: ${{ github.event_name }}
-        run: |
-          label() {
-            docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
-              | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true
-          }
-          gtkwave=$(label "$OWNER/base-gtkwave:latest" gtkwave.commit)
-          if [ -z "$gtkwave" ]; then
-            if [ "$EVENT" = "workflow_dispatch" ]; then
-              echo "::error::could not read the latest GTKWave image; run the workflow of that image first"
-              exit 1
-            fi
-            echo "::notice::the GTKWave image is not published yet; the next run picks it up."
-            echo "missing=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          . .github/scripts/name-of.sh
-          {
-            echo "gtkwave=$gtkwave"
-            echo "gtkwave_name=$(name_of https://github.com/gtkwave/gtkwave "$gtkwave")"
-          } >> "$GITHUB_OUTPUT"
-          # the version the source declares, the one the image writes in its .tag; only reported
-          version=$(curl -fsSL "https://raw.githubusercontent.com/gtkwave/gtkwave/$gtkwave/gtkwave3-gtk3/configure.ac" 2>/dev/null \
-                    | sed -n 's/^AC_INIT(gtkwave-gtk3, *\([0-9.]*\),.*/\1/p' | head -n 1) || true
-          echo "version=${version:-unknown}" >> "$GITHUB_OUTPUT"
-          echo "date=$(commit_date https://github.com/gtkwave/gtkwave "$gtkwave")" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/ci-gtkwave.sh
 
-      - name: Name the combination
+      - name: Nomear a combinação
         id: plan
         if: steps.gtkwave.outputs.missing != 'true'
         env:
           BUILT: ${{ needs.act4.outputs.digest }}
-          ACT4_SHORT: ${{ needs.plan-act4.outputs.short }}
-          GTKWAVE_NAME: ${{ steps.gtkwave.outputs.gtkwave_name }}
           FROM: ${{ needs.plan-vhdl.outputs.from }}
-        run: |
-          act4="${BUILT:-$(docker buildx imagetools inspect "$OWNER/ci-act4:$ACT4_SHORT" --format '{{.Manifest.Digest}}')}"
-          [ -n "$act4" ] || { echo "::error::no ci-act4 image for $ACT4_SHORT"; exit 1; }
-          # The combination names the ACT4 image itself (the start of its digest): it carries every
-          # lower level, so any of them changing is a new combination.
-          short="act4-$(printf '%s' "$act4" | sed 's/^sha256://' | cut -c1-12)-gtkwave-${GTKWAVE_NAME}"
-          {
-            echo "act4=$act4"
-            echo "short=$short"
-          } >> "$GITHUB_OUTPUT"
-          if [ "$FROM" -le 4 ] || ! docker buildx imagetools inspect "$OWNER/dev_tools:$short" > /dev/null 2>&1; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$OWNER/dev_tools:$short already exists."
-          fi
+          LEVELS: ${{ needs.plan-vhdl.outputs.levels }}
+          EVENT: ${{ github.event_name }}
+        run: >-
+          bash .github/scripts/ci-combo.sh 4 ci-act4 "${{ needs.plan-act4.outputs.short }}" act4
+          "gtkwave-${{ steps.gtkwave.outputs.gtkwave_name }}" dev_tools act4
 
-      - name: Say what was selected
+      - name: Dizer o que foi escolhido
         env:
           MISSING: ${{ steps.gtkwave.outputs.missing }}
           BUILD: ${{ steps.plan.outputs.build }}
@@ -1189,25 +639,10 @@ jobs:
           GTKWAVE_COMMIT: ${{ steps.gtkwave.outputs.gtkwave }}
           GTKWAVE_VERSION: ${{ steps.gtkwave.outputs.version }}
           GTKWAVE_DATE: ${{ steps.gtkwave.outputs.date }}
-        run: |
-          . .github/scripts/summary-row.sh
-          if [ "$MISSING" = "true" ]; then decision="nothing to assemble now";
-          elif [ "$BUILD" = "true" ]; then decision="the image is built";
-          else decision="the image of this combination is reused"; fi
-          gtkwave="$GTKWAVE_VERSION $GTKWAVE_DATE (${GTKWAVE_COMMIT:0:7})"
-          echo "::notice title=Stage 4, dev tools::GTKWave $gtkwave. ${decision^}."
-          {
-            echo "### Stage 4, dev tools"
-            echo
-            echo "| Component | Version | Date | Commit |"
-            echo "| :--- | :--- | :--- | :--- |"
-            summary_row "GTKWave" "$gtkwave"
-            echo
-            echo "Combination \`${SHORT:-none}\`, $decision."
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/ci-say-devtools.sh
 
   devtools:
-    # Level 4, the final one.
+    # Nível 4, o último.
     needs: [plan-dev_tools]
     if: ${{ !cancelled() && needs.plan-dev_tools.result == 'success' && needs.plan-dev_tools.outputs.skip != 'true' && needs.plan-dev_tools.outputs.build == 'true' }}
     permissions:
@@ -1217,6 +652,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ github.event_name == 'pull_request' }}
       image: ghcr.io/${{ github.repository_owner }}/dev_tools
       dockerfile: docker/dev-tools/Dockerfile
       title: Insper RISC-V dev tools
@@ -1231,14 +667,4 @@ jobs:
         latest
         sha-${{ github.sha }}
         ${{ needs.plan-dev_tools.outputs.short }}
-      check: |
-        test "$(id -un)" = dev
-        test "$(pwd)" = /work
-        ghdl --version | head -n 1
-        sail_riscv_sim --version
-        riscv32-unknown-elf-gcc --version | head -n 1
-        uv --version
-        python3 -c "import cocotb; print(cocotb.__version__)"
-        ! ldd /opt/gtkwave/bin/gtkwave | grep "not found"
-        test -x /opt/gtkwave/bin/gtkwave
-        echo "int main(void){return 0;}" > /tmp/t.c && gcc /tmp/t.c -o /tmp/t && /tmp/t
+      check-script: .github/scripts/image-checks/devtools.sh
