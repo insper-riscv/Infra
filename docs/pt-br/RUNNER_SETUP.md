@@ -177,6 +177,7 @@ sudo -u runner mkdir -p /opt/runners/$name
 sudo -u runner HOME=/opt/runners bash -lc "
   cd /opt/runners/$name
   curl -o actions-runner.tar.gz -L <URL_DE_DOWNLOAD_DA_PAGINA>
+  echo '<SHA256_DA_PAGINA>  actions-runner.tar.gz' | sha256sum -c -
   tar xzf actions-runner.tar.gz
   ./config.sh --url https://github.com/<org> --token <TOKEN_DA_PAGINA> \
       --runnergroup Workstation --labels self-hosted,$(hostname),formal,build,cert,quartus \

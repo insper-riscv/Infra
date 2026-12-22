@@ -101,7 +101,8 @@ class CleanupImagesTest(unittest.TestCase):
 
     def test_bad_arguments_exit_with_2(self) -> None:
         """Opção desconhecida ou nome inválido não apagam nada."""
-        for args in (("--force",), ("--", "--delete"), ("a/b",)):
+        bad = (("--force",), ("--", "--delete"), ("a/b",), ("base-nope",))
+        for args in bad:
             with self.subTest(args=args):
                 self.assertEqual(self.run_script(*args)[0], 2)
         bad_age = self.run_script(MIN_AGE_MINUTES="-1")

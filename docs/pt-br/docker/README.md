@@ -185,6 +185,17 @@ scripts/cleanup-images.sh --delete base-gcc     # apaga de verdade
 
 O workflow `Clean up old image versions` o roda à mão. Com `delete` ligado, ele também se recusa a rodar enquanto algum workflow de imagem estiver na fila ou em execução.
 
+## 7. Revertendo uma imagem
+
+Uma imagem ruim publicada em `latest` chega a todos os repositórios na próxima execução deles. O caminho depende de a versão anterior ainda estar no registro, o que só vale até a limpeza da seção 6 rodar, porque ela guarda só o que o `latest` alcança.
+
+| Situação | Procedimento |
+| :--- | :--- |
+| A versão anterior ainda está no pacote | Descubra o digest dela na página do pacote no GitHub (**Packages → Versions**) e aponte o `latest` para ele com `docker buildx imagetools create --tag ghcr.io/insper-riscv/<imagem>:latest ghcr.io/insper-riscv/<imagem>@sha256:<digest>`. Precisa de permissão de escrita no pacote |
+| A limpeza já apagou a versão anterior | Reverta a receita (ou a versão da ferramenta) numa pull request, faça o merge e rode o workflow da imagem com `force` (ou o `CI images` com `from_level`), como na seção 4.1 |
+
+Rode a limpeza de novo só quando a imagem boa estiver publicada e confirmada.
+
 ---
 
 Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../../LICENSE).
