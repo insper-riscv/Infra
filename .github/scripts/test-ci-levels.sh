@@ -43,6 +43,7 @@ main() {
   expect_levels "" README.md docs/pt-br/REPOSITORY.md
   expect_levels "1" docker/ci/vhdl/Dockerfile
   expect_levels "2" docker/ci/elf/Dockerfile scripts/libs-build.sh
+  expect_levels "2" scripts/libs_build/cli.py
   expect_levels "1 3 4" docker/dev-tools/x docker/ci/act4/x docker/ci/vhdl/x
   expect_levels "1 2 3 4" .github/workflows/ci-images.yml
   RECIPES_ONLY=1 expect_levels "" .github/workflows/ci-images.yml

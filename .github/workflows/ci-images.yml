@@ -62,6 +62,7 @@ on:
       - docker/dev-tools/**
       - scripts/libs-*
       - scripts/cxx-libs*
+      - scripts/libs_build/**
       - scripts/gdb-sources.gdb
       - .github/workflows/ci-images.yml
       - .github/workflows/build-image.yml
@@ -76,6 +77,7 @@ on:
       - docker/dev-tools/**
       - scripts/libs-*
       - scripts/cxx-libs*
+      - scripts/libs_build/**
       - scripts/gdb-sources.gdb
   workflow_run:
     workflows: ["GHDL image", "Yosys image", "Yices image", "Bitwuzla image", "GCC image", "Picolibc image", "Spike image", "Rust image", "Sail image", "Glibc image"]

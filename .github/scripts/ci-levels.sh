@@ -14,6 +14,7 @@ levels_of() {
       docker/ci/elf/* | scripts/libs-* | scripts/cxx-libs*)
         found+=$'2\n'
         ;;
+      scripts/libs_build/*) found+=$'2\n' ;;
       scripts/gdb-sources.gdb) found+=$'2\n' ;;
       docker/ci/act4/*) found+=$'3\n' ;;
       docker/dev-tools/*) found+=$'4\n' ;;
