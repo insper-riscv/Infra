@@ -48,6 +48,7 @@ Os scripts de `.github/scripts/` fazem o seguinte:
 | `ci-say-vhdl.sh`, `ci-say-elf.sh`, `ci-say-act4.sh`, `ci-say-devtools.sh` | a anotação e o resumo de cada estágio, com `ci-say-lib.sh` |
 | `label.sh` | a função `label`, que lê um rótulo de uma imagem publicada (também usada pelo `Sail image` e pelo `Picolibc image`) |
 | `image-checks/*.sh` | a checagem de cada nível, que o `build-image.yml` roda dentro da imagem antes de publicar (entrada `check-script`) |
+7. Decidem se a imagem de uma versão já está publicada e precisa ser construída (`decide-build.sh`, com o autoteste `test-decide-build.sh`), no lugar da mesma lógica repetida em cada workflow.
 
 ## 4. Ações compostas
 

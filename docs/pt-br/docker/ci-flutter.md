@@ -13,7 +13,7 @@
 | Guias de contribuição | a pasta `contributing/` da `main` de `insper-riscv/.github`, em `/opt/org-guides`, com o commit e a data dele no `.tag` |
 | Usuário | `flutter`, UID 1001, o mesmo dos executores do GitHub, e GID 1001 |
 
-A imagem existe só para `linux/amd64`.
+A imagem existe só para `linux/amd64`: o `Flutter image` chama o `build-image.yml` com `arm64: false`, porque o Flutter não publica o SDK de Linux para arm64.
 
 ## 2. Publicação
 

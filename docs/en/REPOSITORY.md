@@ -48,6 +48,7 @@ The scripts of `.github/scripts/` do the following:
 | `ci-say-vhdl.sh`, `ci-say-elf.sh`, `ci-say-act4.sh`, `ci-say-devtools.sh` | the annotation and the summary of each stage, with `ci-say-lib.sh` |
 | `label.sh` | the `label` function, which reads a label of a published image (also used by `Sail image` and `Picolibc image`) |
 | `image-checks/*.sh` | the check of each level, which `build-image.yml` runs inside the image before publishing (input `check-script`) |
+7. Decide whether the image of a version is already published or has to be built (`decide-build.sh`, with the self-test `test-decide-build.sh`), instead of the same logic repeated in each workflow.
 
 ## 4. Composite actions
 
