@@ -184,6 +184,8 @@ jobs:
       digest: ${{ steps.manifest.outputs.digest }}
 
     steps:
+      - uses: actions/checkout@v7.0.1
+
       - name: Name the artifact after the image
         id: key
         env:
@@ -204,20 +206,30 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: One manifest for both architectures
+      # O manifesto sai primeiro só com as tags do commit e a tag `candidate`; o `latest` só muda depois que a
+      # imagem publicada passa na checagem (rollback: docs/pt-br/docker/README.md, seção 7)
+      - name: One manifest for both architectures (candidate)
         id: manifest
         env:
           IMAGE: ${{ inputs.image }}
           TAGS: ${{ inputs.tags }}
+          DIGESTS_DIR: /tmp/digests
+        run: bash .github/scripts/image-publish.sh candidate | tee -a "$GITHUB_OUTPUT"
+
+      - name: Check the published candidate
+        if: inputs.check != ''
+        env:
+          CHECK: ${{ inputs.check }}
+          CHECK_ENV: ${{ inputs.check-env }}
+          REF: ${{ inputs.image }}@${{ steps.manifest.outputs.digest }}
         run: |
-          args=()
-          while read -r tag; do
-            [ -n "$tag" ] && args+=(-t "$IMAGE:$tag")
-          done <<< "$TAGS"
-          refs=()
-          for digest in /tmp/digests/*; do
-            refs+=("$IMAGE@sha256:$(basename "$digest")")
-          done
-          docker buildx imagetools create "${args[@]}" "${refs[@]}"
-          docker buildx imagetools inspect "$IMAGE:$(head -n 1 <<< "$TAGS")"
-          echo "digest=$(docker buildx imagetools inspect "$IMAGE:$(head -n 1 <<< "$TAGS")" --format '{{.Manifest.Digest}}')" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$CHECK_ENV" > "$RUNNER_TEMP/check.env"
+          docker run --rm --env-file "$RUNNER_TEMP/check.env" --platform linux/amd64 "$REF" \
+            bash -euo pipefail -c "$CHECK"
+
+      - name: Promote to latest and keep the previous image
+        env:
+          IMAGE: ${{ inputs.image }}
+          TAGS: ${{ inputs.tags }}
+          DIGEST: ${{ steps.manifest.outputs.digest }}
+        run: bash .github/scripts/image-publish.sh promote
