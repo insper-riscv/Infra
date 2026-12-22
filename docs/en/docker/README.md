@@ -147,7 +147,16 @@ Each level has a stage before it, and the stage says what it selected in an anno
 4. Each level publishes only for a combination that does not exist yet. A level that is skipped for that reason does not stop the next one, because the image below it may have changed; a level that fails stops the ones above it.
 5. The number of library variants of the GCC is recorded in a label of `base-gcc` and of `base-picolibc`. `Picolibc image` builds again when the number in its image differs from the one of the GCC, even with the same commits in the tag, and `plan-elf` puts the number in the combination of `ci-elf`. So a `GCC image` run whose recipe changes the number of variants builds the same commit again, and it goes through the picolibc, the ELF image and the levels above it with no manual run in between.
 
-**A change of a `Dockerfile` or of a workflow builds nothing**, unless the change alters something an image tag names or the number of GCC variants (such as a new major in `static-analysis.txt`), so a recipe change that is not a new version does not rebuild, for nothing, images that take up to an hour. A pull request that changes a recipe gets a comment (`Recipe PR warning`) listing the workflows to run, and rebuilding after the merge is a manual run (`force` in a component, `from_level` in `CI images`). The comment also covers the scripts the recipes copy, such as `scripts/gcc-multilib.sh` (`GCC image`) and the library ones (`Picolibc image` and `CI images`).
+**A change of a `Dockerfile` or of the workflow of a component builds nothing**, unless the change alters something an image tag names or the number of GCC variants (such as a new major in `static-analysis.txt`), so that a recipe change without a new version does not rebuild, for nothing, images that take up to an hour. A pull request that changes the recipe of a component gets a comment (`Recipe PR warning`) with the workflows to run, and the rebuild after the merge is a manual run (`force` on a component). The comment also covers the scripts the recipes copy, such as `scripts/gcc-multilib.sh` (`GCC image`) and the library ones (`Picolibc image`).
+
+The four levels of `CI images` are treated on their own, because their recipe has no version to watch:
+
+| Event | What `CI images` does |
+| :--- | :--- |
+| Pull request that changes `docker/ci/**`, `docker/dev-tools/**`, `scripts/libs-*`, `scripts/cxx-libs*`, `scripts/gdb-sources.gdb` or the workflows `ci-images.yml` and `build-image.yml` | builds only the levels it changes, for `linux/amd64`, with the lower levels taken from `latest`, runs the check of the image and publishes nothing. A workflow change counts for the four levels. A pull request from a fork does not run |
+| Push to `main` that changes one of those recipes or scripts | rebuilds and publishes from the lowest level changed, like a manual `from_level` |
+
+A pull request never triggers the cleanup or the `workflow_run` of another workflow.
 
 Each architecture is built on a runner of its own (`ubuntu-26.04` for `linux/amd64` and `ubuntu-26.04-arm` for `linux/arm64`), because the GCC and GHDL builds take hours under emulation. A final job joins the two images into one manifest with the tags, so `docker pull` gives each machine its own.
 
