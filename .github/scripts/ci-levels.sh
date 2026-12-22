@@ -17,7 +17,13 @@ levels_of() {
       scripts/gdb-sources.gdb) found+=$'2\n' ;;
       docker/ci/act4/*) found+=$'3\n' ;;
       docker/dev-tools/*) found+=$'4\n' ;;
-      .github/workflows/ci-images.yml | .github/workflows/build-image.yml)
+      .github/scripts/image-checks/vhdl.sh) found+=$'1\n' ;;
+      .github/scripts/image-checks/elf.sh) found+=$'2\n' ;;
+      .github/scripts/image-checks/act4.sh) found+=$'3\n' ;;
+      .github/scripts/image-checks/devtools.sh) found+=$'4\n' ;;
+      .github/workflows/ci-images.yml | .github/workflows/build-image.yml | \
+        .github/scripts/image-checks/lib.sh | .github/scripts/ci-* | \
+        .github/scripts/label.sh)
         [[ "${RECIPES_ONLY:-0}" == 1 ]] || found+=$'1\n2\n3\n4\n'
         ;;
     esac

@@ -110,10 +110,7 @@ jobs:
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_FORCE: ${{ inputs.force }}
         run: |
-          label() {
-            docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null \
-              | jq -r --arg key "$2" '."linux/amd64".config.Labels[$key] // empty' 2>/dev/null || true
-          }
+          . .github/scripts/label.sh
           # o commit da tag de release estável mais recente da série SERIES (1.x.y), não de uma
           # branch em movimento, nem de uma série mais nova: passar para a próxima é editar SERIES
           upstream_commit() {

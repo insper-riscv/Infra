@@ -46,6 +46,8 @@ main() {
   expect_levels "1 3 4" docker/dev-tools/x docker/ci/act4/x docker/ci/vhdl/x
   expect_levels "1 2 3 4" .github/workflows/ci-images.yml
   RECIPES_ONLY=1 expect_levels "" .github/workflows/ci-images.yml
+  expect_levels "3" .github/scripts/image-checks/act4.sh
+  expect_levels "1 2 3 4" .github/scripts/ci-combo.sh
   # num pull request só o nível alterado constrói
   expect_build yes pull_request 5 "1 3" 3
   expect_build no pull_request 5 "1 3" 2

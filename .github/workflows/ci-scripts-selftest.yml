@@ -1,7 +1,7 @@
 name: ci-scripts-selftest
 
 # Roda no pull request o autoteste dos scripts que decidem que níveis do CI images se constroem
-# (ci-levels.sh e ci-decide.sh), sem imagem e sem publicar nada.
+# (ci-levels.sh, ci-decide.sh e ci-combo.sh), sem imagem e sem publicar nada.
 on:
   pull_request:
     branches: [main]
@@ -26,3 +26,6 @@ jobs:
 
       - name: Test which levels a change builds
         run: bash .github/scripts/test-ci-levels.sh
+
+      - name: Test the name of the combination of a level
+        run: bash .github/scripts/test-ci-combo.sh
