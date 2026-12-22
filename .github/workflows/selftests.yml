@@ -1,0 +1,42 @@
+name: selftests
+
+# Roda no pull request os autotestes de shell de .github/scripts (test-*.sh), sem rede e sem imagem. Eles
+# antes só rodavam dentro dos workflows noturnos das imagens, e uma regressão só aparecia na noite seguinte
+# ao merge. Um teste novo entra aqui sozinho, pelo nome.
+on:
+  pull_request:
+    branches: [main]
+    paths: [.github/scripts/**, .github/workflows/selftests.yml]
+  push:
+    branches: [main]
+    paths: [.github/scripts/**, .github/workflows/selftests.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: selftests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  selftests:
+    name: "Repository: Selftests"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Run every selftest
+        run: |
+          status=0
+          for test in .github/scripts/test-*.sh; do
+            # os auxiliares dos testes grandes não são testes
+            case "$test" in
+              *-lib.sh | *-cases-*.sh | *-walk.sh) continue ;;
+            esac
+            echo "== $test"
+            bash "$test" || status=1
+          done
+          exit "$status"
