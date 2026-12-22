@@ -19,7 +19,7 @@ runs:
         file=/run/systemd/resolve/resolv.conf
         [ -r "$file" ] || file=/etc/resolv.conf
         list=""
-        # only a literal IPv4 address passes, so nothing else reaches the TOML
+        # só um endereço IPv4 literal passa, para nada mais chegar ao TOML
         for ns in $(awk '$1 == "nameserver" {print $2}' "$file") 1.1.1.1 8.8.8.8; do
           [[ "$ns" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || continue
           [[ "$ns" == 127.* || "$ns" == 0.* ]] && continue

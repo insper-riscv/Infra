@@ -112,7 +112,7 @@ jobs:
           [ -n "$python" ] || { echo "::error::uv $uv knows no Python $series"; exit 1; }
           guile_series=$(sed -n 's/^ARG GUILE_SERIES=//p' docker/base/gcc/Dockerfile)
           base=$(sed -n 's/^ARG BASE_IMAGE=//p' docker/base/gcc/Dockerfile)
-          guile=$(docker run --rm "$base" sh -c "apt-get update -qq > /dev/null && apt-cache show --no-all-versions guile-${guile_series}-dev" \
+          guile=$(docker run --rm "$base" bash -c "apt-get update -qq > /dev/null && apt-cache show --no-all-versions guile-${guile_series}-dev" \
                   | sed -n 's/^Version: //p' | sed 's/^[0-9]*://; s/[-+~].*//')
           grep -Eq "^${guile_series//./\\.}\.[0-9]+$" <<< "$guile" || { echo "::error::no Guile $guile_series in $base: '$guile'"; exit 1; }
           openocd="${INPUT_OPENOCD:-$(git ls-remote "$OPENOCD_UPSTREAM" refs/heads/master | cut -f1)}"
