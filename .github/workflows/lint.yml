@@ -15,14 +15,31 @@ permissions:
   contents: read
 
 jobs:
+  # O gate do próprio repositório roda numa imagem que este repositório publica. Para uma imagem ruim não
+  # derrubar a main sem commit nenhum, este job escolhe a `latest` se ela passa na checagem das ferramentas que
+  # o gate usa, e a `previous` (a anterior, guardada pelo build-image.yml) se não. A referência vai por digest.
+  pick:
+    name: "Repository: Pick-Image"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      image: ${{ steps.pick.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Pick the CI image
+        id: pick
+        run: bash .github/scripts/pick-image.sh ghcr.io/insper-riscv/ci-vhdl | tee -a "$GITHUB_OUTPUT"
+
   # Confere as receitas, os scripts, os workflows e o script Python do repositório com as ferramentas e
   # as configurações de referência dos guias da organização, que a ci-vhdl traz em /opt/org-guides.
   lint:
     name: "CI: Lint"
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    needs: pick
     container:
-      image: ghcr.io/insper-riscv/ci-vhdl:latest
+      image: ${{ needs.pick.outputs.image }}
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -44,13 +61,16 @@ jobs:
           git ls-files -z '*.sh' | xargs -0 -r wc -l | awk '$2 != "total" && $1 > 100 { print; bad = 1 } END { exit bad }'
 
       - name: Workflows (actionlint, with the shellcheck of the package for the run steps)
-        run: uvx --from actionlint-py actionlint -color
+        # as versões do actionlint e do yamllint são as do uv.lock (grupo dev), com hashes
+        run: |
+          uv sync --frozen
+          uv run --frozen actionlint -color
 
       - name: YAML (yamllint)
         # o `on:` dos workflows é uma chave, não um booleano, e os comentários longos dos workflows ficam
         # numa linha só
         run: |
-          git ls-files -z '*.yml' '*.yaml' | xargs -0 -r uvx yamllint --strict \
+          git ls-files -z '*.yml' '*.yaml' | xargs -0 -r uv run --frozen yamllint --strict \
             -d '{extends: default, rules: {document-start: disable, line-length: disable, truthy: {check-keys: false}}}'
 
       - name: Python (ruff and pyright strict)
@@ -69,8 +89,9 @@ jobs:
     name: "Repository: Guides"
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    needs: pick
     container:
-      image: ghcr.io/insper-riscv/ci-vhdl:latest
+      image: ${{ needs.pick.outputs.image }}
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -94,8 +115,9 @@ jobs:
     name: "Python: Unit-Test"
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    needs: pick
     container:
-      image: ghcr.io/insper-riscv/ci-vhdl:latest
+      image: ${{ needs.pick.outputs.image }}
 
     steps:
       - uses: actions/checkout@v7.0.1

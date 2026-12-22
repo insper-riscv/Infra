@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - `.github/dependabot.yml` for `github-actions`, `docker` and `uv`.
 - Keyless `cosign` signature, SBOM and provenance attestations on every published image (`sign-image`), and how to verify them in `docs/*/docker/README.md`.
+- `Recipes` workflow: builds the changed recipe on the pull request (dry-run) and publishes it on the merge; `.github/scripts/recipe-workflows.table` says which file affects which image.
+- Two-step publication (`candidate`, check of the published image, `latest`) and the tag `previous` for the rollback.
+- `Failure alert` workflow, which opens an Issue when a scheduled workflow fails.
+- `Glibc image` failed on 12/21 because the kernel tag `v7.4` already existed but the signed `sha256sums.asc` did not list its tarball yet; the rule of `kernel-tag.sh` avoids it.
+- `kernel-tag.sh`, `pick-image.sh`, `image-publish.sh`, `failure-alert.sh` and `recipe-workflows.sh`, each with a self-test, and the `selftests` workflow.
 - `CI images` builds, in the pull request and without publishing, the levels whose recipes or scripts change, and rebuilds on merge from the lowest level changed (`ci-levels.sh`, `ci-from.sh`, `ci-decide.sh` and the `ci-scripts-selftest` selftest).
 - `SECURITY.md`, `CODEOWNERS` and this changelog.
 - Offline tests of the `ci-plan` action.
@@ -24,6 +29,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The `riscv-arch-test` checkout of `ci-act4` is read-only (`1777` directories).
 - The package cleanup keeps the signatures, SBOMs and attestations of the images it keeps.
 - The inline bash of `ci-images.yml` (about 600 lines) moves to scripts in `.github/scripts/` (`ci-*.sh`, `label.sh` and `image-checks/`), and the workflow drops from 1236 to about 670 lines. The `label` function is no longer defined in each workflow, and the comments of `ci-images.yml` and of the actions are in Portuguese. The `sh` of `gcc-image.yml` becomes `bash`.
+- The `lint` and `tree` gate runs on the `latest` of `ci-vhdl` or, if it is broken, on `previous`; `actionlint` and `yamllint` come from `uv.lock`, with a pinned version.
+- `Glibc image` only accepts the kernel tag whose tarball is in the signed list `sha256sums.asc`.
+- The package cleanup also keeps what the tag `previous` reaches.
 - The missing-library check (`ldd`) of `CI images`, `ci-act4` and `dev_tools` now fails for real: `!` had no effect under `set -e`.
 - The two width jobs of `Picolibc image` become a matrix, and `Flutter image` uses `build-image.yml` (with the `arm64` input).
 - The "does the image already exist?" step of the image workflows becomes `decide-build.sh`.

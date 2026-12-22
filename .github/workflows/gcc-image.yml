@@ -39,12 +39,23 @@ on:
         description: "openocd-org/openocd commit to build into the image (empty: the newest commit of its master branch whose snapshot workflow passed)"
         required: false
 
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: gcc-image
-  cancel-in-progress: false
+  group: gcc-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-gcc
@@ -142,7 +153,7 @@ jobs:
         env:
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_IGNORE_CI: ${{ inputs.ignore_ci }}
-          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_FORCE: ${{ inputs.force || inputs.dry-run }}
           SERIES: ${{ steps.gdb.outputs.series }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -215,6 +226,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ inputs.dry-run == true }}
       image: ghcr.io/${{ github.repository_owner }}/base-gcc
       dockerfile: docker/base/gcc/Dockerfile
       title: RISC-V GCC (rv32i and rv64i)

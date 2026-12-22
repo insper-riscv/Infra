@@ -15,6 +15,20 @@ permissions:
   contents: read
 
 jobs:
+  # A imagem do gate: a latest, ou a previous se a latest está quebrada (ver lint.yml)
+  pick:
+    name: "Repository: Pick-Image"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      image: ${{ steps.pick.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Pick the CI image
+        id: pick
+        run: bash .github/scripts/pick-image.sh ghcr.io/insper-riscv/ci-vhdl | tee -a "$GITHUB_OUTPUT"
+
   # Confere a árvore do repositório com as regras do Capstone (riscv-tools check-tree): arquivos padrão,
   # espelho entre docs/pt-br e docs/en e, nos repositórios de VHDL, a posição dos arquivos.
   tree:
@@ -22,8 +36,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     # O riscv-tools de insper-riscv/Infra.
+    needs: pick
     container:
-      image: ghcr.io/insper-riscv/ci-vhdl:latest
+      image: ${{ needs.pick.outputs.image }}
 
     steps:
       - uses: actions/checkout@v7.0.1

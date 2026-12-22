@@ -32,12 +32,23 @@ on:
     types: [completed]
     branches: [main]
 
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: glibc-image
-  cancel-in-progress: false
+  group: glibc-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-glibc
@@ -81,7 +92,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_KERNEL_TAG: ${{ inputs.kernel_tag }}
-          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_FORCE: ${{ inputs.force || inputs.dry-run }}
         run: |
           commit="${INPUT_COMMIT:-}"
           if [ -z "$commit" ]; then
@@ -105,8 +116,10 @@ jobs:
           # o release de mainline vX.Y mais alto do kernel, sem -rc e sem pontos estáveis
           tag="${INPUT_KERNEL_TAG:-}"
           if [ -z "$tag" ]; then
+            # a mais nova cujo tarball consta na lista assinada do cdn.kernel.org; uma tag nova sem tarball
+            # publicado deixa a imagem na versão anterior
             tag=$(git ls-remote --tags --refs "$KERNEL_UPSTREAM" 'v*' | sed 's|.*refs/tags/||' \
-                  | grep -E '^v[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+                  | grep -E '^v[0-9]+\.[0-9]+$' | bash .github/scripts/kernel-tag.sh) || tag=""
           fi
           if ! grep -Eq '^v[0-9]+\.[0-9]+$' <<< "$tag"; then
             echo "::error::not a kernel release tag vX.Y: $tag"
@@ -156,6 +169,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ inputs.dry-run == true }}
       image: ghcr.io/${{ github.repository_owner }}/base-glibc
       dockerfile: docker/base/glibc/Dockerfile
       title: Linux GCC with glibc for RISC-V

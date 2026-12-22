@@ -80,7 +80,7 @@ on:
       - scripts/libs_build/**
       - scripts/gdb-sources.gdb
   workflow_run:
-    workflows: ["GHDL image", "Yosys image", "Yices image", "Bitwuzla image", "GCC image", "Picolibc image", "Spike image", "Rust image", "Sail image", "Glibc image"]
+    workflows: ["GHDL image", "Yosys image", "Yices image", "Bitwuzla image", "GCC image", "Picolibc image", "Spike image", "Rust image", "Sail image", "Glibc image", "Recipes"]
     types: [completed]
     branches: [main]
 

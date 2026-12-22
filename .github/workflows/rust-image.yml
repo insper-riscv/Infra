@@ -34,12 +34,23 @@ on:
         type: boolean
         default: false
 
+  workflow_call:
+    inputs:
+      force:
+        description: "Rebuild even if the image for that commit already exists"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Build and check the recipe without publishing anything (the pull request that changes it)"
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: rust-image
-  cancel-in-progress: false
+  group: rust-image${{ inputs.dry-run && format('-dry-run-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ inputs.dry-run == true }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/base-rust
@@ -79,7 +90,7 @@ jobs:
           INPUT_CARGO_AUDIT: ${{ inputs.cargo_audit }}
           INPUT_CARGO_DENY: ${{ inputs.cargo_deny }}
           INPUT_CARGO_BINUTILS: ${{ inputs.cargo_binutils }}
-          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_FORCE: ${{ inputs.force || inputs.dry-run }}
         run: |
           . .github/scripts/rust-tag.sh
           # as releases mais recentes, e cada versão informada no lugar da sua
@@ -119,6 +130,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ inputs.dry-run == true }}
       image: ghcr.io/${{ github.repository_owner }}/base-rust
       dockerfile: docker/base/rust/Dockerfile
       title: Rust (RV32 bare-metal)

@@ -21,9 +21,9 @@
 | Group | Workflows |
 | :--- | :--- |
 | Images | One per tool of the base images, `Flutter image`, `CI images` for the levels `ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools` and the shared build |
-| Updates | `Tools watch`, `Org guides watch` and the warning about changed recipes |
+| Updates | `Tools watch`, `Org guides watch`, the warning about changed recipes and `Recipes`, which builds the changed recipe on the pull request (dry-run) and publishes it on the merge |
 | Verification | `lint`, the check of the tree, `Libs build test`, the self-test of the `version-bump` action and the `selftests` workflow, which runs the self-tests of `green-commit.sh` and `sail-version.sh` on the pull request |
-| Maintenance | The cleanup of old versions |
+| Maintenance | The cleanup of old versions and `Failure alert`, which opens an Issue (or comments on the open one) when a scheduled workflow fails |
 
 `Tools watch` starts the rebuild of the images when Tools publishes a new version, and the repositories start using the new image with no edit. It does not start while a `CI images` run is queued or running, nor for three hours after a failed run.
 
@@ -50,6 +50,13 @@ The scripts of `.github/scripts/` do the following:
 | `label.sh` | the `label` function, which reads a label of a published image (also used by `Sail image` and `Picolibc image`) |
 | `image-checks/*.sh` | the check of each level, which `build-image.yml` runs inside the image before publishing (input `check-script`) |
 7. Decide whether the image of a version is already published or has to be built (`decide-build.sh`, with the self-test `test-decide-build.sh`), instead of the same logic repeated in each workflow.
+8. Publish the manifest in two steps, with the candidate, the promotion to `latest` and the tag `previous` (`image-publish.sh`, with the self-test `test-image-publish.sh`).
+9. Tell which image workflows a file makes stale (`recipe-workflows.sh` and `recipe-workflows.table`, with `test-recipe-workflows.sh`), for `Recipes` and `Recipe PR warning`.
+10. Choose the kernel tag of `Glibc image` whose tarball is in the signed list (`kernel-tag.sh`, with `test-kernel-tag.sh`).
+11. Choose the image the gate of this repository runs in, `latest` or, if it is broken, `previous` (`pick-image.sh`, with `test-pick-image.sh`).
+12. Open an Issue when a scheduled workflow fails (`failure-alert.sh`, with `test-failure-alert.sh`).
+
+The `selftests` workflow runs every `test-*.sh` of `.github/scripts/` on the pull request.
 
 ## 4. Composite actions
 
