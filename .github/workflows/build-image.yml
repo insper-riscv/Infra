@@ -45,6 +45,11 @@ on:
         required: false
         type: string
         default: ""
+      check-script:
+        description: "A script of .github/scripts/image-checks/ run inside each architecture's image before it is pushed, instead of `check` (the folder is mounted read-only at /checks, so the script can source its lib.sh)"
+        required: false
+        type: string
+        default: ""
       timeout-minutes:
         required: false
         type: number
@@ -100,7 +105,7 @@ jobs:
           password: ${{ github.token }}
 
       - name: Build the image for this architecture
-        if: inputs.check != '' || inputs.dry-run
+        if: inputs.check != '' || inputs.check-script != '' || inputs.dry-run
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
@@ -112,15 +117,22 @@ jobs:
 
       # Falha antes de publicar qualquer coisa se a imagem não tem alguma peça.
       - name: Check the image
-        if: inputs.check != ''
+        if: inputs.check != '' || inputs.check-script != ''
         env:
           CHECK: ${{ inputs.check }}
+          CHECK_SCRIPT: ${{ inputs.check-script }}
           CHECK_ENV: ${{ inputs.check-env }}
           ARCH: ${{ matrix.arch }}
         run: |
           printf '%s\n' "$CHECK_ENV" > "$RUNNER_TEMP/check.env"
-          docker run --rm --env-file "$RUNNER_TEMP/check.env" --platform "linux/$ARCH" "ci-image:$ARCH" \
-            bash -euo pipefail -c "$CHECK"
+          if [ -n "$CHECK_SCRIPT" ]; then
+            docker run --rm --env-file "$RUNNER_TEMP/check.env" --platform "linux/$ARCH" \
+              -v "$PWD/$(dirname "$CHECK_SCRIPT"):/checks:ro" "ci-image:$ARCH" \
+              bash -euo pipefail "/checks/$(basename "$CHECK_SCRIPT")"
+          else
+            docker run --rm --env-file "$RUNNER_TEMP/check.env" --platform "linux/$ARCH" "ci-image:$ARCH" \
+              bash -euo pipefail -c "$CHECK"
+          fi
 
       - name: When the image is built
         if: ${{ !inputs.dry-run }}
