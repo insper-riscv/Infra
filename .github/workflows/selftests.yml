@@ -1,8 +1,8 @@
 name: selftests
 
-# Roda no pull request os autotestes de shell que antes só rodavam dentro dos workflows noturnos das imagens
-# (a escolha do commit do green-commit.sh e a leitura da versão do Sail), sem rede e sem imagem. Uma
-# regressão neles só aparecia na noite seguinte ao merge.
+# Roda no pull request os autotestes de shell de .github/scripts (test-*.sh), sem rede e sem imagem. Eles
+# antes só rodavam dentro dos workflows noturnos das imagens, e uma regressão só aparecia na noite seguinte
+# ao merge. Um teste novo entra aqui sozinho, pelo nome.
 on:
   pull_request:
     branches: [main]
@@ -28,8 +28,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - name: Test the choice of the commit
-        run: bash .github/scripts/test-green-commit.sh
-
-      - name: Test the reading of the Sail version
-        run: bash .github/scripts/test-sail-version.sh
+      - name: Run every selftest
+        run: |
+          status=0
+          for test in .github/scripts/test-*.sh; do
+            # os auxiliares dos testes grandes não são testes
+            case "$test" in
+              *-lib.sh | *-cases-*.sh | *-walk.sh) continue ;;
+            esac
+            echo "== $test"
+            bash "$test" || status=1
+          done
+          exit "$status"
