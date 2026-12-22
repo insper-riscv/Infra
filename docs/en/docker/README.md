@@ -147,7 +147,7 @@ Each level has a stage before it, and the stage says what it selected in an anno
 4. Each level publishes only for a combination that does not exist yet. A level that is skipped for that reason does not stop the next one, because the image below it may have changed; a level that fails stops the ones above it.
 5. The number of library variants of the GCC is recorded in a label of `base-gcc` and of `base-picolibc`. `Picolibc image` builds again when the number in its image differs from the one of the GCC, even with the same commits in the tag, and `plan-elf` puts the number in the combination of `ci-elf`. So a `GCC image` run whose recipe changes the number of variants builds the same commit again, and it goes through the picolibc, the ELF image and the levels above it with no manual run in between.
 
-**A change of a `Dockerfile` or of the workflow of a component builds nothing**, unless the change alters something an image tag names or the number of GCC variants (such as a new major in `static-analysis.txt`), so that a recipe change without a new version does not rebuild, for nothing, images that take up to an hour. A pull request that changes the recipe of a component gets a comment (`Recipe PR warning`) with the workflows to run, and the rebuild after the merge is a manual run (`force` on a component). The comment also covers the scripts the recipes copy, such as `scripts/gcc-multilib.sh` (`GCC image`) and the library ones (`Picolibc image`).
+**A changed component recipe is built by the `Recipes` workflow.** On the pull request, each image the change affects is built in `dry-run` (`linux/amd64` only, with the self-test of the image and nothing published), so a broken recipe shows up before the merge. On the merge into `main`, the same workflows run with `force` and publish. What each file affects is in `.github/scripts/recipe-workflows.table`, including the scripts the recipes copy, such as `scripts/gcc-multilib.sh` (`GCC image`) and the library ones (`Picolibc image` and `CI images`), and the `Recipe PR warning` comment of the pull request lists the affected images. A pull request from a fork does not build, because its token is read-only. The four levels of `CI images` have their own handling, described next.
 
 The four levels of `CI images` are treated on their own, because their recipe has no version to watch:
 
@@ -162,7 +162,11 @@ Each architecture is built on a runner of its own (`ubuntu-26.04` for `linux/amd
 
 `base-picolibc` and `base-picolibc-rv64` are the exception. picolibc and libstdc++ are libraries of the RISC-V target, so the content does not depend on the architecture of the machine that compiles, and each image is built once, on `linux/amd64`, by a single `docker/build-push-action` with `platforms: linux/amd64,linux/arm64`. The final stage of the `Dockerfile` only copies the files, so the `linux/arm64` variant is produced without running anything, and there is no separate manifest job. The two jobs run on the `build` runner (self-hosted) or, with the variable `RUNNERS_BUILD` set to `hosted`, on `ubuntu-26.04`.
 
-### 4.1. Manual runs
+### 4.1. Two-step publication
+
+`build-image.yml` first publishes the tags of the commit and the tag `candidate`, checks the published image with the same self-test that ran before the push and only then moves `latest`. Before moving it, it copies today's `latest` to the tag `previous`, the rollback image. An image that fails the check never reaches `latest`.
+
+### 4.2. Manual runs
 
 Every image workflow can be started in **Actions → Run workflow**. Section 5 says who can start them. The components have `commit` (empty: the latest) and `force` (rebuild and republish even if the image for that commit exists). `CI images` has `from_level` instead of `force`: it rebuilds that level and the ones above it, whatever is published; the other fields are in the file of each image.
 
@@ -196,12 +200,13 @@ The workflow `Clean up old image versions` runs it by hand. With `delete` on it 
 
 ## 7. Reverting an image
 
-A bad image published as `latest` reaches every repository on its next run. The path depends on whether the previous version is still in the registry, which holds only until the cleanup of section 6 runs, because it keeps just what `latest` reaches.
+A bad image published as `latest` reaches every repository on its next run. The path depends on whether the previous version is still in the registry, which holds while the cleanup of section 6 keeps `previous`: it keeps what `latest` and `previous` reach.
 
 | Situation | Procedure |
 | :--- | :--- |
-| The previous version is still in the package | Find its digest on the package page on GitHub (**Packages → Versions**) and point `latest` at it with `docker buildx imagetools create --tag ghcr.io/insper-riscv/<image>:latest ghcr.io/insper-riscv/<image>@sha256:<digest>`. It needs write permission on the package |
-| The cleanup already deleted the previous version | Revert the recipe (or the tool version) in a pull request, merge it and run the image workflow with `force` (or `CI images` with `from_level`), as in section 4.1 |
+| The previous version still has the tag `previous` | Point `latest` at it with `docker buildx imagetools create --tag ghcr.io/insper-riscv/<image>:latest ghcr.io/insper-riscv/<image>:previous`. It needs write permission on the package, and the gate of this repository already falls back to `previous` on its own when `latest` fails the check of the tools |
+| The previous version is still in the package, without the tag | Find its digest on the package page on GitHub (**Packages → Versions**) and point `latest` at it with `docker buildx imagetools create --tag ghcr.io/insper-riscv/<image>:latest ghcr.io/insper-riscv/<image>@sha256:<digest>`. It needs write permission on the package |
+| The cleanup already deleted the previous version | Revert the recipe (or the tool version) in a pull request, merge it and run the image workflow with `force` (or `CI images` with `from_level`), as in section 4.2 |
 
 Run the cleanup again only once the good image is published and confirmed.
 

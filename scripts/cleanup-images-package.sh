@@ -8,7 +8,7 @@
 # Devolve 1 quando o pacote não pôde ser lido.
 clean_package() {
   local package="$1" image="ghcr.io/$ORG/$1"
-  local versions latest below keep kept doomed
+  local versions latest previous below keep kept doomed
   versions=$(gh api --paginate \
     "orgs/$ORG/packages/container/$package/versions?per_page=100") || {
       echo "  cannot list the versions"
@@ -28,6 +28,16 @@ clean_package() {
     return 1
   fi
   keep=$(printf '%s\n%s\n' "$latest" "$below" | sort -u)
+  # a imagem de rollback (tag previous) e o que há abaixo dela também ficam
+  previous=$(tag_digest "$versions" previous)
+  if [[ -n "$previous" ]]; then
+    if ! below=$(children "$image@$previous"); then
+      echo "  cannot read what previous reaches:" \
+        "nothing is deleted from this package"
+      return 1
+    fi
+    keep=$(printf '%s\n%s\n%s\n' "$keep" "$previous" "$below" | sort -u)
+  fi
   kept=$(kept_count "$versions" "$keep")
   echo "  keeps $kept versions (latest = ${latest:0:19}, and what is below it)"
   doomed=$(doomed_of "$versions" "$keep")

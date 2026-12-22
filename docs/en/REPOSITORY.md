@@ -20,9 +20,9 @@
 | Group | Workflows |
 | :--- | :--- |
 | Images | One per tool of the base images, `Flutter image`, `CI images` for the levels `ci-vhdl`, `ci-elf`, `ci-act4` and `dev_tools` and the shared build |
-| Updates | `Tools watch`, `Org guides watch` and the warning about changed recipes |
+| Updates | `Tools watch`, `Org guides watch`, the warning about changed recipes and `Recipes`, which builds the changed recipe on the pull request (dry-run) and publishes it on the merge |
 | Verification | `lint`, the check of the tree, `Libs build test` and the self-test of the `version-bump` action |
-| Maintenance | The cleanup of old versions |
+| Maintenance | The cleanup of old versions and `Failure alert`, which opens an Issue (or comments on the open one) when a scheduled workflow fails |
 
 `Tools watch` starts the rebuild of the images when Tools publishes a new version, and the repositories start using the new image with no edit. It does not start while a `CI images` run is queued or running, nor for three hours after a failed run.
 
@@ -37,6 +37,13 @@ The scripts of `.github/scripts/` do the following:
 3. Find the latest versions of Rust and the `base-rust` tag.
 4. Build the version names and the summary of the runs.
 5. Find the latest release of `shellcheck`, `shfmt` and `hadolint` and the commit of the organization guides (`latest-lint.sh`).
+6. Publish the manifest in two steps, with the candidate, the promotion to `latest` and the tag `previous` (`image-publish.sh`, with the self-test `test-image-publish.sh`).
+7. Tell which image workflows a file makes stale (`recipe-workflows.sh` and `recipe-workflows.table`, with `test-recipe-workflows.sh`), for `Recipes` and `Recipe PR warning`.
+8. Choose the kernel tag of `Glibc image` whose tarball is in the signed list (`kernel-tag.sh`, with `test-kernel-tag.sh`).
+9. Choose the image the gate of this repository runs in, `latest` or, if it is broken, `previous` (`pick-image.sh`, with `test-pick-image.sh`).
+10. Open an Issue when a scheduled workflow fails (`failure-alert.sh`, with `test-failure-alert.sh`).
+
+The `selftests` workflow runs every `test-*.sh` of `.github/scripts/` on the pull request.
 
 ## 4. Composite actions
 
