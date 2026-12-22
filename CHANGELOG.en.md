@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### 1.2. Changed
 
+- The inline bash of `ci-images.yml` (about 600 lines) moves to scripts in `.github/scripts/` (`ci-*.sh`, `label.sh` and `image-checks/`), and the workflow drops from 1236 to about 670 lines. The `label` function is no longer defined in each workflow, and the comments of `ci-images.yml` and of the actions are in Portuguese. The `sh` of `gcc-image.yml` becomes `bash`.
 - The missing-library check (`ldd`) of `CI images`, `ci-act4` and `dev_tools` now fails for real: `!` had no effect under `set -e`.
 - `CODEOWNERS` now names the `@insper-riscv/maintainers` team as owner instead of a user.
 - The library generator (`libs-build`, `cxx-libs` and `gcc-support`) moves from about 530 lines of bash, with state shared through `declare -g`, to the Python package `scripts/libs_build`; the bash launchers and the command-line interface do not change, and `--digest` becomes the one of the Python modules.

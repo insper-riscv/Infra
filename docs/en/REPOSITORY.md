@@ -37,6 +37,17 @@ The scripts of `.github/scripts/` do the following:
 3. Find the latest versions of Rust and the `base-rust` tag.
 4. Build the version names and the summary of the runs.
 5. Find the latest release of `shellcheck`, `shfmt` and `hadolint` and the commit of the organization guides (`latest-lint.sh`).
+6. Build the stages of `CI images`, one script per step, which the workflow only calls:
+
+| Script | Step |
+| :--- | :--- |
+| `ci-from.sh`, `ci-levels.sh`, `ci-decide.sh` | which levels the event changes and whether each one is built (self-test `test-ci-levels.sh`) |
+| `ci-uv.sh`, `ci-python.sh`, `ci-analysis.sh`, `ci-plugin.sh`, `ci-tools-commit.sh` | the versions and commits that go in `ci-vhdl` |
+| `ci-pins-vhdl.sh`, `ci-skip-vhdl.sh`, `ci-pins-elf.sh`, `ci-sail.sh`, `ci-act4-commit.sh`, `ci-act4-version.sh`, `ci-gtkwave.sh` | the commits read from the labels of the component images and the decision to skip |
+| `ci-combo.sh` | the name of the combination of a level and the decision to build it, the same for levels 2, 3 and 4 (self-test `test-ci-combo.sh`) |
+| `ci-say-vhdl.sh`, `ci-say-elf.sh`, `ci-say-act4.sh`, `ci-say-devtools.sh` | the annotation and the summary of each stage, with `ci-say-lib.sh` |
+| `label.sh` | the `label` function, which reads a label of a published image (also used by `Sail image` and `Picolibc image`) |
+| `image-checks/*.sh` | the check of each level, which `build-image.yml` runs inside the image before publishing (input `check-script`) |
 
 ## 4. Composite actions
 
