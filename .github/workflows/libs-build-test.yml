@@ -8,7 +8,7 @@ on:
     types: [completed]
     branches: [main]
   pull_request:
-    paths: [scripts/**, tests/libs-build-md5.sh, tests/libs-build-md5-lib.sh, tests/libs-build-link.sh, tests/libs-gdb.sh, tests/libs-gdb-rust.sh, tests/isa_extensions.py, tests/isa_extensions.toml, docker/base/picolibc/**, docker/ci/elf/**, .github/workflows/libs-build-test.yml]
+    paths: [scripts/**, tests/libs-build-md5.sh, tests/libs-build-md5-lib.sh, tests/libs-build-link.sh, tests/libs-gdb.sh, tests/libs-gdb-rust.sh, tests/libs-build-threads.sh, tests/libs-set-act4.sh, scripts/libs-set-act4.txt, tests/isa_extensions.py, tests/isa_extensions.toml, docker/base/picolibc/**, docker/ci/elf/**, .github/workflows/libs-build-test.yml]
   workflow_dispatch:
 
 concurrency:
@@ -60,6 +60,27 @@ jobs:
       - name: Stop in the libcore in the GDB simulator and list the source
         if: steps.image.outputs.ready == 'true' && hashFiles('tests/libs-gdb-rust.sh') != ''
         run: bash tests/libs-gdb-rust.sh
+
+      # O pthread.h do porte do FreeRTOS: o teste liga um programa com std::thread contra ele.
+      - uses: actions/checkout@v7.0.1
+        if: steps.image.outputs.ready == 'true'
+        with:
+          repository: insper-riscv/FreeRTOS
+          path: freertos
+          sparse-checkout: port/pthread/include
+
+      - name: Generate the posix threads variants and link std::thread
+        if: steps.image.outputs.ready == 'true'
+        env:
+          LIBS_BUILD: bash scripts/libs-build.sh
+        run: bash tests/libs-build-threads.sh "$PWD/freertos/port/pthread/include"
+
+      # A imagem publicada traz só o conjunto default; o conjunto act4 pré-compilado só existe numa imagem
+      # construída com LIBS_SET=act4, então aqui só se confere que cada variante do arquivo está na lista do GCC.
+      - name: Check that the act4 variants are in the GCC list
+        env:
+          LIBS_SET_PREBUILT: "0"
+        run: bash tests/libs-set-act4.sh
 
       - name: Compile every phase 1 extension in C, C++ and Rust
         run: uv run --no-project tests/isa_extensions.py
