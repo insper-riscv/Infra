@@ -26,10 +26,20 @@ else
 fi
 """
 
+# O `--jq` não roda: o gh de mentira imprime o que o filtro devolveria.
 GH = """#!/bin/bash
 [[ "${FAKE_GH_FAIL:-0}" != 1 ]] || exit 1
-echo "$FAKE_GH_OUT"
+case "$2" in
+  */actions/artifacts*) printf '%s' "$FAKE_IDS" ;;
+  */actions/runs/*) printf '%s\\n' "$FAKE_RUN" ;;
+  */contents/*"?ref=main") echo "$FAKE_BLOB_MAIN" ;;
+  */contents/*) echo "$FAKE_BLOB_RUN" ;;
+  *) echo main ;;
+esac
 """
+
+# name, conclusion, path e head_sha do run de origem do artefato.
+RUN = "ci\tsuccess\t.github/workflows/ci.yml\tabc123"
 
 
 def _run(
@@ -78,7 +88,10 @@ class CiPlanTest(unittest.TestCase):
             "GITHUB_REPOSITORY_OWNER": "Org",
             "GITHUB_OUTPUT": str(self.folder / "out"),
             "FAKE_DIGEST": DIGEST,
-            "FAKE_GH_OUT": "1",
+            "FAKE_IDS": "101\n",
+            "FAKE_RUN": RUN,
+            "FAKE_BLOB_MAIN": "blob1",
+            "FAKE_BLOB_RUN": "blob1",
         }
         self.git("init", "-q")
         self.write("src/a.txt", "a")
@@ -166,10 +179,33 @@ class CiPlanTest(unittest.TestCase):
         self.assertNotEqual(base, self.key("src/** !docs/**"))
 
     def test_count_passes(self) -> None:
-        """Conta o que a API devolve; erro ou lixo vira 0."""
-        self.assertEqual(self.lib("count_passes x", FAKE_GH_OUT="3"), "3")
-        self.assertEqual(self.lib("count_passes x", FAKE_GH_FAIL="1"), "0")
-        self.assertEqual(self.lib("count_passes x", FAKE_GH_OUT="abc"), "0")
+        """Conta um run válido por artefato; erro ou lixo vira 0."""
+        cmd = "count_passes x"
+        self.assertEqual(self.lib(cmd), "1")
+        self.assertEqual(self.lib(cmd, FAKE_IDS="101\n102\n"), "2")
+        self.assertEqual(self.lib(cmd, FAKE_IDS=""), "0")
+        self.assertEqual(self.lib(cmd, FAKE_IDS="abc\n"), "0")
+        self.assertEqual(self.lib(cmd, FAKE_GH_FAIL="1"), "0")
+
+    def test_count_passes_trusts_only_the_ci_run(self) -> None:
+        """Outro workflow, run sem success ou arquivo alterado: 0."""
+        cmd = "count_passes x"
+        other = RUN.replace("ci\t", "lint\t", 1)
+        failed = RUN.replace("success", "failure")
+        running = RUN.replace("success", "")
+        self.assertEqual(self.lib(cmd, FAKE_RUN=other), "0")
+        self.assertEqual(self.lib(cmd, FAKE_RUN=failed), "0")
+        self.assertEqual(self.lib(cmd, FAKE_RUN=running), "0")
+        self.assertEqual(self.lib(cmd, FAKE_BLOB_RUN="blob2"), "0")
+        self.assertEqual(self.lib(cmd, FAKE_BLOB_RUN=""), "0")
+
+    def test_count_passes_workflow_list(self) -> None:
+        """A lista `workflows` aceita outros nomes, com espaço."""
+        cmd = "workflows='ci,sim tests' count_passes x"
+        sim = RUN.replace("ci\t", "sim tests\t", 1)
+        self.assertEqual(self.lib(cmd, FAKE_RUN=sim), "1")
+        cmd = "workflows=ci count_passes x"
+        self.assertEqual(self.lib(cmd, FAKE_RUN=sim), "0")
 
     def plan(self, gates: str, **env: str) -> tuple[int, dict[str, str]]:
         """Roda plan.sh e devolve o status e o skip de cada gate.
@@ -202,7 +238,8 @@ class CiPlanTest(unittest.TestCase):
         gates = "g | ci-vhdl | src/**"
         self.assertEqual(self.plan(gates)[1]["g"], "true")
         for env in (
-            {"FAKE_GH_OUT": "0"},
+            {"FAKE_IDS": ""},
+            {"FAKE_BLOB_RUN": "blob2"},
             {"FAKE_CURL_FAIL": "1"},
             {"GITHUB_EVENT_NAME": "schedule"},
             {"RUNNER_DEBUG": "1"},
