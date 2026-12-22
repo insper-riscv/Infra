@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `Recipes` workflow: builds the changed recipe on the pull request (dry-run) and publishes it on the merge; `.github/scripts/recipe-workflows.table` says which file affects which image.
 - Two-step publication (`candidate`, check of the published image, `latest`) and the tag `previous` for the rollback.
 - `Failure alert` workflow, which opens an Issue when a scheduled workflow fails.
+- `Glibc image` failed on 12/21 because the kernel tag `v7.4` already existed but the signed `sha256sums.asc` did not list its tarball yet; the rule of `kernel-tag.sh` avoids it.
 - `kernel-tag.sh`, `pick-image.sh`, `image-publish.sh`, `failure-alert.sh` and `recipe-workflows.sh`, each with a self-test, and the `selftests` workflow.
 - `CI images` builds, in the pull request and without publishing, the levels whose recipes or scripts change, and rebuilds on merge from the lowest level changed (`ci-levels.sh`, `ci-from.sh`, `ci-decide.sh` and the `ci-scripts-selftest` selftest).
 - `SECURITY.md`, `CODEOWNERS` and this changelog.
