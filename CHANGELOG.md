@@ -8,6 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A
 
 ### 1.1. Adicionado
 
+- `.github/dependabot.yml` para `github-actions`, `docker` e `uv`.
 - `SECURITY.md`, `CODEOWNERS` e este registro.
 - Testes offline da ação `ci-plan`.
 - Procedimento de reversão de uma imagem publicada em `docs/*/docker/README.md`.
