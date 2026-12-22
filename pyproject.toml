@@ -1,6 +1,6 @@
 [project]
 name = "infra"
-version = "0.1.20"
+version = "0.1.23"
 description = "Imagens Docker e scripts de CI da organização"
 requires-python = ">=3.14"
 dependencies = []

@@ -8,12 +8,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A
 
 ### 1.1. Adicionado
 
+- Assinatura com `cosign` sem chave, SBOM e atestações de proveniência em toda imagem publicada (`sign-image`), e a verificação em `docs/*/docker/README.md`.
 - `SECURITY.md`, `CODEOWNERS` e este registro.
 - Testes offline da ação `ci-plan`.
 - Procedimento de reversão de uma imagem publicada em `docs/*/docker/README.md`.
 
 ### 1.2. Alterado
 
+- As dependências de Python das imagens entram com `--require-hashes`; o `riscv-tools` fica num ambiente em `/opt/riscv-tools/venv`.
+- O OpenOCD segue o commit mais novo do `master` com o workflow `snapshot` verde, e o GTKWave o mais novo da `lts` com 7 dias.
+- O checkout do `riscv-arch-test` da `ci-act4` fica só legível (diretórios `1777`).
+- A limpeza de pacotes poupa assinaturas, SBOMs e atestações das imagens mantidas.
 - O `CODEOWNERS` passa a ter o time `@insper-riscv/maintainers` como dono, no lugar de um usuário.
 - `scripts/cleanup-images.sh` só aceita nomes de pacote conhecidos.
 - Os passos de receita que usavam `sh` passam a usar `bash`.
