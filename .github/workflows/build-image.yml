@@ -59,6 +59,11 @@ on:
         required: false
         type: boolean
         default: false
+      arm64:
+        description: "Also build for linux/arm64 (false: only linux/amd64, for an image whose software has no arm64 build)"
+        required: false
+        type: boolean
+        default: true
     outputs:
       digest:
         description: "Digest of the published manifest, the one the first tag points to"
@@ -72,8 +77,9 @@ jobs:
     name: build (${{ matrix.arch }})
     strategy:
       fail-fast: true
-      # Com dry-run só o amd64: o que se quer provar é que a receita constrói e passa na checagem
-      matrix: ${{ fromJSON(inputs.dry-run && '{"include":[{"arch":"amd64","runner":"ubuntu-26.04"}]}' || '{"include":[{"arch":"amd64","runner":"ubuntu-26.04"},{"arch":"arm64","runner":"ubuntu-26.04-arm"}]}') }}
+      # Só o amd64 no dry-run (o que se quer provar é que a receita constrói e passa na checagem) e sem a
+      # variante arm64
+      matrix: ${{ fromJSON(!inputs.dry-run && inputs.arm64 && '{"include":[{"arch":"amd64","runner":"ubuntu-26.04"},{"arch":"arm64","runner":"ubuntu-26.04-arm"}]}' || '{"include":[{"arch":"amd64","runner":"ubuntu-26.04"}]}') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
