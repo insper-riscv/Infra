@@ -149,7 +149,10 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python \
     UV_PYTHON_PREFERENCE=only-managed
 RUN uv python install "${PYTHON_VERSION}" \
  && python="$(uv python find "${PYTHON_VERSION}")" \
- && uv pip install --break-system-packages --python "$python" "cocotb==${COCOTB_VERSION}" "click==${CLICK_VERSION}" \
+ && printf '%s\n' "cocotb==${COCOTB_VERSION}" "click==${CLICK_VERSION}" \
+    | uv pip compile --quiet --generate-hashes --python "$python" -o /tmp/python-packages.txt - \
+ && uv pip install --break-system-packages --require-hashes --python "$python" -r /tmp/python-packages.txt \
+ && rm /tmp/python-packages.txt \
  && ln -s "$python" /usr/local/bin/python3 \
  && ln -s "$python" /usr/local/bin/python \
  && chmod -R a+rX /opt/uv
@@ -164,16 +167,18 @@ COPY docker/ci/vhdl/static-analysis.txt /tmp/static-analysis.txt
 RUN if [ -n "${STATIC_ANALYSIS_PINS}" ]; then echo "${STATIC_ANALYSIS_PINS}" | tr ' ' '\n' > /tmp/static-analysis.txt; fi \
  && python="$(uv python find "${PYTHON_VERSION}")" \
  && uv venv --python "$python" /opt/static-analysis \
- && uv pip install --python /opt/static-analysis/bin/python -r /tmp/static-analysis.txt \
+ && uv pip compile --quiet --generate-hashes --python /opt/static-analysis/bin/python -o /tmp/static-analysis.lock /tmp/static-analysis.txt \
+ && uv pip install --require-hashes --python /opt/static-analysis/bin/python -r /tmp/static-analysis.lock \
  && for t in ruff pycodestyle pydocstyle pylint pyright pyrefly deptry complexipy codeclone semgrep; do \
       ln -s "/opt/static-analysis/bin/$t" "/usr/local/bin/$t"; \
     done \
- && rm /tmp/static-analysis.txt \
+ && rm /tmp/static-analysis.txt /tmp/static-analysis.lock \
  && chmod -R a+rX /opt/static-analysis
 
 # riscv-tools, do commit do Tools dado, em ambiente próprio com o executável em
 # /usr/local/bin (o código é público, então não precisa de credenciais). As dependências ficam nas
-# versões do uv.lock daquele commit.
+# versões e nos hashes do uv.lock daquele commit (--require-hashes); o pacote do próprio Tools vem do
+# commit, que é o hash dele.
 ARG TOOLS_COMMIT
 ARG TOOLS_VERSION=
 # A data do commit, escrita no .tag antes do commit (vazia em build local).
@@ -182,9 +187,12 @@ RUN repo=https://github.com/insper-riscv/Tools \
  && git init -q /tmp/tools \
  && git -C /tmp/tools fetch -q --depth 1 "$repo" "${TOOLS_COMMIT}" \
  && git -C /tmp/tools checkout -q "FETCH_HEAD^{commit}" \
- && uv export -q --project /tmp/tools --frozen --no-dev --no-emit-project --no-hashes -o /tmp/tools.txt \
- && UV_TOOL_DIR=/opt/riscv-tools UV_TOOL_BIN_DIR=/usr/local/bin \
-    uv tool install --constraints /tmp/tools.txt "git+$repo@${TOOLS_COMMIT}" \
+ && uv export -q --project /tmp/tools --frozen --no-dev --no-emit-project -o /tmp/tools.txt \
+ && python="$(uv python find "${PYTHON_VERSION}")" \
+ && uv venv -q --python "$python" /opt/riscv-tools/venv \
+ && uv pip install -q --require-hashes --python /opt/riscv-tools/venv/bin/python -r /tmp/tools.txt \
+ && uv pip install -q --no-deps --python /opt/riscv-tools/venv/bin/python "git+$repo@${TOOLS_COMMIT}" \
+ && ln -s /opt/riscv-tools/venv/bin/riscv-tools /usr/local/bin/riscv-tools \
  && rm -rf /tmp/tools /tmp/tools.txt \
  && { echo "${TOOLS_COMMIT}"; echo "${TOOLS_VERSION:-unknown} ${TOOLS_DATE:+${TOOLS_DATE} }($(echo "${TOOLS_COMMIT}" | cut -c1-7))"; } > /opt/riscv-tools/.tag \
  && chmod -R a+rX /opt/riscv-tools

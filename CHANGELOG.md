@@ -9,6 +9,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A
 ### 1.1. Adicionado
 
 - `.github/dependabot.yml` para `github-actions`, `docker` e `uv`.
+- Assinatura com `cosign` sem chave, SBOM e atestações de proveniência em toda imagem publicada (`sign-image`), e a verificação em `docs/*/docker/README.md`.
 - `SECURITY.md`, `CODEOWNERS` e este registro.
 - Testes offline da ação `ci-plan`.
 - Workflow `selftests`, que roda no pull request todo `test-*.sh` de `.github/scripts` (os autotestes do `green-commit` e do Sail e os que vierem), e os testes `libs-build-threads.sh` e `libs-set-act4.sh` no `libs-build-test`.
@@ -17,6 +18,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A
 
 ### 1.2. Alterado
 
+- As dependências de Python das imagens entram com `--require-hashes`; o `riscv-tools` fica num ambiente em `/opt/riscv-tools/venv`.
+- O OpenOCD segue o commit mais novo do `master` com o workflow `snapshot` verde, e o GTKWave o mais novo da `lts` com 7 dias.
+- O checkout do `riscv-arch-test` da `ci-act4` fica só legível (diretórios `1777`).
+- A limpeza de pacotes poupa assinaturas, SBOMs e atestações das imagens mantidas.
 - O `CODEOWNERS` passa a ter o time `@insper-riscv/maintainers` como dono, no lugar de um usuário.
 - `scripts/cleanup-images.sh` só aceita nomes de pacote conhecidos.
 - Os passos de receita que usavam `sh` passam a usar `bash`.

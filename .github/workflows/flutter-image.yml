@@ -39,6 +39,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -139,6 +141,7 @@ jobs:
 
       - name: Publish the image
         if: steps.pin.outputs.build == 'true'
+        id: publish
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
@@ -162,3 +165,10 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/ci-flutter:latest
             ghcr.io/${{ github.repository_owner }}/ci-flutter:${{ steps.pin.outputs.version }}
+
+      - name: Sign the image and attach the SBOM and the provenance
+        if: steps.pin.outputs.build == 'true'
+        uses: ./.github/actions/sign-image
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/ci-flutter
+          digest: ${{ steps.publish.outputs.digest }}

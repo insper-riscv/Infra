@@ -21,12 +21,16 @@ echo '[{"id":1,"name":"sha256:top","created_at":"2000-01-01T00:00:00Z",
 {"id":2,"name":"sha256:old","created_at":"2000-01-01T00:00:00Z",
 "metadata":{"container":{"tags":[]}}},
 {"id":3,"name":"sha256:older","created_at":"2000-01-01T00:00:00Z",
+"metadata":{"container":{"tags":[]}}},
+{"id":4,"name":"sha256:attestation","created_at":"2000-01-01T00:00:00Z",
 "metadata":{"container":{"tags":[]}}}]'
 """
 
 DOCKER = """#!/bin/bash
 if [[ "$4" == *@sha256:top ]]; then
   echo '{"manifests":[{"digest":"sha256:child"}]}'
+elif [[ "$4" == *@sha256:attestation ]]; then
+  echo '{"subject":{"digest":"sha256:top"}}'
 else
   echo "ERROR: $CHILD_ERROR" >&2
   exit 1
@@ -123,6 +127,29 @@ class CleanupImagesTest(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("failed to delete version 2", err)
         self.assertIn("deleted version 3", out)
+
+    def test_signature_and_attestation_are_kept(self) -> None:
+        """O objeto com `subject` mantido (referrer) não é apagado."""
+        status, out, _ = self.run_script("--delete", "base-gcc")
+        self.assertEqual(status, 1)
+        self.assertNotIn("deleted version 4", out)
+        self.assertIn("deleted version 3", out)
+
+    def test_signature_tag_of_a_kept_digest_is_attached(self) -> None:
+        """A tag sha256-<digest>.sig de um digest mantido é poupada."""
+        keep = "sha256:" + "a" * 64
+        lib = SCRIPT.with_name("cleanup-images-attached.sh")
+        env = {**os.environ, "PATH": self.path, "CHILD_ERROR": "x: not found"}
+        for tags, expected in (
+            ("sha256-" + "a" * 64 + ".sig", 0),
+            ("sha256-" + "b" * 64 + ".sig", 1),
+            ("latest", 1),
+        ):
+            with self.subTest(tags=tags):
+                call = f'is_attached i sha256:x "{tags}" {keep}'
+                body = f"source {lib}; {call}"
+                status, _, _ = asyncio.run(_spawn(["bash", "-c", body], env))
+                self.assertEqual(status, expected)
 
 
 if __name__ == "__main__":

@@ -170,13 +170,19 @@ jobs:
     name: publish the manifest
     needs: build
     runs-on: ubuntu-26.04
+    # id-token e attestations: a assinatura sem chave e as atestações de SBOM e de proveniência
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     outputs:
       digest: ${{ steps.manifest.outputs.digest }}
 
     steps:
+      # A ação local sign-image precisa do checkout.
+      - uses: actions/checkout@v7.0.1
+
       - name: Name the artifact after the image
         id: key
         env:
@@ -214,3 +220,11 @@ jobs:
           docker buildx imagetools create "${args[@]}" "${refs[@]}"
           docker buildx imagetools inspect "$IMAGE:$(head -n 1 <<< "$TAGS")"
           echo "digest=$(docker buildx imagetools inspect "$IMAGE:$(head -n 1 <<< "$TAGS")" --format '{{.Manifest.Digest}}')" >> "$GITHUB_OUTPUT"
+
+      # Assina o digest do manifesto (vale para todas as tags), gera o SBOM e anexa as atestações no registro.
+      # Verificação em docs/pt-br/docker/README.md, seção "Verificando uma imagem".
+      - name: Sign the image and attach the SBOM and the provenance
+        uses: ./.github/actions/sign-image
+        with:
+          image: ${{ inputs.image }}
+          digest: ${{ steps.manifest.outputs.digest }}
