@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - `SECURITY.md`, `CODEOWNERS` and this changelog.
 - Offline tests of the `ci-plan` action.
-- `selftests` workflow, which runs the `green-commit` and Sail selftests on the pull request, and the `libs-build-threads.sh` and `libs-set-act4.sh` tests in `libs-build-test`.
+- `selftests` workflow, which runs every `test-*.sh` of `.github/scripts` on the pull request (the `green-commit` and Sail selftests and the ones to come), and the `libs-build-threads.sh` and `libs-set-act4.sh` tests in `libs-build-test`.
 - `workflows` input of the `ci-plan` action and the section on the `CI: Gate` aggregator job in `docs/*/REPOSITORY.md`.
 - Procedure to roll back a published image in `docs/*/docker/README.md`.
 
