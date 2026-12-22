@@ -110,13 +110,7 @@ jobs:
           . .github/scripts/name-of.sh
           echo "release=$(release_of "$UPSTREAM" "$commit")" >> "$GITHUB_OUTPUT"
 
-          if [ "$force" != "true" ] && docker buildx imagetools inspect "$IMAGE:$commit" > /dev/null 2>&1; then
-            echo "::notice::$IMAGE:$commit already exists; nothing to build (run again with force to rebuild)."
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Building $commit."
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
+          bash .github/scripts/decide-build.sh "$IMAGE:$commit" "$force" "Building $commit."
 
   image:
     # linux/amd64 e linux/arm64, cada um construído num runner da própria arquitetura, depois um

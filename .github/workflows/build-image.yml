@@ -45,10 +45,25 @@ on:
         required: false
         type: string
         default: ""
+      check-script:
+        description: "A script of .github/scripts/image-checks/ run inside each architecture's image before it is pushed, instead of `check` (the folder is mounted read-only at /checks, so the script can source its lib.sh)"
+        required: false
+        type: string
+        default: ""
       timeout-minutes:
         required: false
         type: number
         default: 120
+      dry-run:
+        description: "Build the image for linux/amd64 and run its check, without pushing anything (a pull request that changes a recipe)"
+        required: false
+        type: boolean
+        default: false
+      arm64:
+        description: "Also build for linux/arm64 (false: only linux/amd64, for an image whose software has no arm64 build)"
+        required: false
+        type: boolean
+        default: true
     outputs:
       digest:
         description: "Digest of the published manifest, the one the first tag points to"
@@ -62,12 +77,9 @@ jobs:
     name: build (${{ matrix.arch }})
     strategy:
       fail-fast: true
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-26.04
-          - arch: arm64
-            runner: ubuntu-26.04-arm
+      # Só o amd64 no dry-run (o que se quer provar é que a receita constrói e passa na checagem) e sem a
+      # variante arm64
+      matrix: ${{ fromJSON(!inputs.dry-run && inputs.arm64 && '{"include":[{"arch":"amd64","runner":"ubuntu-26.04"},{"arch":"arm64","runner":"ubuntu-26.04-arm"}]}' || '{"include":[{"arch":"amd64","runner":"ubuntu-26.04"}]}') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
@@ -99,7 +111,7 @@ jobs:
           password: ${{ github.token }}
 
       - name: Build the image for this architecture
-        if: inputs.check != ''
+        if: inputs.check != '' || inputs.check-script != '' || inputs.dry-run
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
@@ -111,21 +123,30 @@ jobs:
 
       # Falha antes de publicar qualquer coisa se a imagem não tem alguma peça.
       - name: Check the image
-        if: inputs.check != ''
+        if: inputs.check != '' || inputs.check-script != ''
         env:
           CHECK: ${{ inputs.check }}
+          CHECK_SCRIPT: ${{ inputs.check-script }}
           CHECK_ENV: ${{ inputs.check-env }}
           ARCH: ${{ matrix.arch }}
         run: |
           printf '%s\n' "$CHECK_ENV" > "$RUNNER_TEMP/check.env"
-          docker run --rm --env-file "$RUNNER_TEMP/check.env" --platform "linux/$ARCH" "ci-image:$ARCH" \
-            bash -euo pipefail -c "$CHECK"
+          if [ -n "$CHECK_SCRIPT" ]; then
+            docker run --rm --env-file "$RUNNER_TEMP/check.env" --platform "linux/$ARCH" \
+              -v "$PWD/$(dirname "$CHECK_SCRIPT"):/checks:ro" "ci-image:$ARCH" \
+              bash -euo pipefail "/checks/$(basename "$CHECK_SCRIPT")"
+          else
+            docker run --rm --env-file "$RUNNER_TEMP/check.env" --platform "linux/$ARCH" "ci-image:$ARCH" \
+              bash -euo pipefail -c "$CHECK"
+          fi
 
       - name: When the image is built
+        if: ${{ !inputs.dry-run }}
         id: created
         run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Push the image by digest
+        if: ${{ !inputs.dry-run }}
         id: push
         uses: docker/build-push-action@v7.4.0
         with:
@@ -145,6 +166,7 @@ jobs:
           outputs: type=image,name=${{ inputs.image }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Keep the digest
+        if: ${{ !inputs.dry-run }}
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
@@ -154,12 +176,14 @@ jobs:
       - name: Name the artifact after the image
         # Os níveis de um run compartilham o espaço de nomes de artefatos: sem a imagem no nome, o
         # manifesto de um nível poderia pegar o digest de outro nível (que não existiria no repositório dele).
+        if: ${{ !inputs.dry-run }}
         id: key
         env:
           IMAGE: ${{ inputs.image }}
         run: echo "value=${IMAGE##*/}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !inputs.dry-run }}
         with:
           name: digest-${{ steps.key.outputs.value }}-${{ matrix.arch }}
           path: /tmp/digests/*
@@ -169,6 +193,7 @@ jobs:
   publish:
     name: publish the manifest
     needs: build
+    if: ${{ !inputs.dry-run }}
     runs-on: ubuntu-26.04
     permissions:
       contents: read

@@ -21,19 +21,6 @@ from typing import override
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 USAGE_ERROR = 2
 
-# Os scripts que o libs-build lê para gerar uma variante.
-DIGEST_SCRIPTS = (
-    "libs-build.sh",
-    "cxx-libs-wrappers.sh",
-    "cxx-libs-batch.sh",
-    "libs-debug-flags.sh",
-    "libs-build-picolibc.sh",
-    "libs-build-cxx.sh",
-    "libs-build-threads.sh",
-    "libs-build-libgcc.sh",
-    "libs-build-stamp.sh",
-)
-
 # A lista de variantes de um GCC pequeno: a raiz, a base E, A, B, float
 # com os dois ABIs e RV64.
 MULTILIB = """\
@@ -402,42 +389,17 @@ class LibsBuildDigestTest(TmpTestCase):
         self.assertRegex(result.stdout, r"^[0-9a-f]{64}\n$")
         return result.stdout
 
-    def test_any_script_of_the_generation_changes_it(self) -> None:
-        """Mudar um script lido pelo ``libs-build`` muda o resumo."""
+    def test_any_module_of_the_generation_changes_it(self) -> None:
+        """Mudar um módulo lido pelo ``libs-build`` muda o resumo."""
         shutil.copytree(SCRIPTS, self.tmp, dirs_exist_ok=True)
         before = self.digest()
-        for name in DIGEST_SCRIPTS:
-            with self.subTest(name=name):
-                with (self.tmp / name).open("a") as stream:
+        for module in sorted((self.tmp / "libs_build").glob("*.py")):
+            with self.subTest(name=module.name):
+                with module.open("a") as stream:
                     stream.write("# outra versao\n")
                 after = self.digest()
                 self.assertNotEqual(after, before)
                 before = after
-
-
-class SchedYieldTest(TmpTestCase):
-    """A macro do ``yield`` no ``c++config.h`` das threads ``posix``."""
-
-    def define(self, line: str) -> tuple[int, str]:
-        """Roda ``define_sched_yield`` num arquivo com a linha."""
-        config = self.tmp / "c++config.h"
-        config.write_text(f"{line}\n")
-        script = 'source "$1"; define_sched_yield "$2"'
-        library = str(SCRIPTS / "libs-build-cxx.sh")
-        cmd = ["bash", "-c", script, "bash", library, str(config)]
-        result = asyncio.run(_spawn(cmd, None))
-        return result.returncode, config.read_text()
-
-    def test_defines_the_macro_left_undefined(self) -> None:
-        """O ``#undef`` comentado do configure vira um ``#define``."""
-        status, text = self.define("/* #undef _GLIBCXX_USE_SCHED_YIELD */")
-        self.assertEqual(status, 0)
-        self.assertEqual(text, "#define _GLIBCXX_USE_SCHED_YIELD 1\n")
-
-    def test_fails_without_the_line_of_the_macro(self) -> None:
-        """Um cabeçalho sem a linha da macro faz a geração falhar."""
-        status, _ = self.define("#define OTHER 1")
-        self.assertNotEqual(status, 0)
 
 
 if __name__ == "__main__":

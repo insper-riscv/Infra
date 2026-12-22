@@ -37,6 +37,18 @@ Os scripts de `.github/scripts/` fazem o seguinte:
 3. Descobrem as versões mais recentes do Rust e a tag da `base-rust`.
 4. Montam os nomes de versão e o resumo das execuções.
 5. Descobrem a release mais recente do `shellcheck`, do `shfmt` e do `hadolint` e o commit dos guias da organização (`latest-lint.sh`).
+6. Montam os estágios do `CI images`, um script por passo, que o workflow só chama:
+
+| Script | Passo |
+| :--- | :--- |
+| `ci-from.sh`, `ci-levels.sh`, `ci-decide.sh` | quais níveis o evento altera e se cada um se constrói (autoteste `test-ci-levels.sh`) |
+| `ci-uv.sh`, `ci-python.sh`, `ci-analysis.sh`, `ci-plugin.sh`, `ci-tools-commit.sh` | as versões e os commits que entram na `ci-vhdl` |
+| `ci-pins-vhdl.sh`, `ci-skip-vhdl.sh`, `ci-pins-elf.sh`, `ci-sail.sh`, `ci-act4-commit.sh`, `ci-act4-version.sh`, `ci-gtkwave.sh` | os commits lidos dos rótulos das imagens dos componentes e a decisão de pular |
+| `ci-combo.sh` | o nome da combinação de um nível e a decisão de construí-lo, igual nos níveis 2, 3 e 4 (autoteste `test-ci-combo.sh`) |
+| `ci-say-vhdl.sh`, `ci-say-elf.sh`, `ci-say-act4.sh`, `ci-say-devtools.sh` | a anotação e o resumo de cada estágio, com `ci-say-lib.sh` |
+| `label.sh` | a função `label`, que lê um rótulo de uma imagem publicada (também usada pelo `Sail image` e pelo `Picolibc image`) |
+| `image-checks/*.sh` | a checagem de cada nível, que o `build-image.yml` roda dentro da imagem antes de publicar (entrada `check-script`) |
+7. Decidem se a imagem de uma versão já está publicada e precisa ser construída (`decide-build.sh`, com o autoteste `test-decide-build.sh`), no lugar da mesma lógica repetida em cada workflow.
 
 ## 4. Ações compostas
 

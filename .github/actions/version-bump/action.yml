@@ -24,9 +24,9 @@ inputs:
 runs:
   using: composite
   steps:
-    # The script reads the repository with the dulwich library (declared in its inline metadata) and runs
-    # with uv, which installs dulwich on the fly and takes the Python of the runner or downloads one.
-    # The CI images and many runners already have uv; the others get it here.
+    # O script lê o repositório com a biblioteca dulwich (declarada nos metadados inline dele) e roda com o
+    # uv, que instala o dulwich na hora e usa o Python do runner ou baixa um. As imagens de CI e muitos
+    # runners já têm o uv; os outros o recebem aqui.
     - id: uv
       shell: bash
       run: |

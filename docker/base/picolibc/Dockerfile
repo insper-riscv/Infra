@@ -152,10 +152,9 @@ WORKDIR /
 # demanda: a árvore reduzida desse fonte do GCC (scripts/gcc-min-tree.sh, que confere a versão) e o fonte da
 # picolibc, já com o patch, sem o .git. O --check configura a libstdc++ contra a árvore reduzida e falha, antes
 # de publicar, se o GCC passou a pedir um arquivo que ela não tem.
-COPY scripts/cxx-libs.sh scripts/cxx-libs-wrappers.sh scripts/cxx-libs-batch.sh scripts/libs-debug-flags.sh scripts/libs-set.sh scripts/libs-set-act4.txt \
-     scripts/gcc-min-tree.sh scripts/libs-build.sh scripts/libs-build-picolibc.sh scripts/libs-build-cxx.sh \
-     scripts/libs-build-stamp.sh scripts/libs-build-libgcc.sh scripts/libs-build-threads.sh scripts/gcc-support.sh \
-     /usr/local/bin/
+COPY scripts/cxx-libs.sh scripts/libs-set.sh scripts/libs-set-act4.txt scripts/gcc-min-tree.sh scripts/libs-build.sh \
+     scripts/gcc-support.sh /usr/local/bin/
+COPY scripts/libs_build/ /usr/local/bin/libs_build/
 # O patch da libgcc da base-gcc, que o fonte clonado aqui também precisa: a libgcc sob demanda sai dele.
 COPY docker/base/gcc/patches/riscv-rv64e-save-restore.patch /tmp/riscv-rv64e-save-restore.patch
 RUN set -e; \

@@ -1,6 +1,6 @@
 [project]
 name = "infra"
-version = "0.1.20"
+version = "0.1.21"
 description = "Imagens Docker e scripts de CI da organização"
 requires-python = ">=3.14"
 dependencies = []
@@ -9,3 +9,17 @@ dependencies = []
 # version-bump importa (ele o declara de novo nos metadados inline, para rodar fora deste projeto).
 [dependency-groups]
 dev = ["deptry", "dulwich", "pylint", "pytest", "pyright[nodejs]", "ruff"]
+
+# O pacote scripts/libs_build é código do projeto, importado com caminhos
+# absolutos a partir de scripts/ (os lançadores põem scripts/ no PYTHONPATH).
+[tool.pytest.ini_options]
+pythonpath = ["scripts", "tests"]
+
+[tool.pyright]
+extraPaths = ["scripts", "tests"]
+
+[tool.pyrefly]
+search-path = ["scripts", "tests"]
+
+[tool.deptry]
+known_first_party = ["libs_build", "gcc_multilib", "test_libs_scripts"]

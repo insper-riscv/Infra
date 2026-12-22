@@ -64,6 +64,8 @@ jobs:
       build: ${{ steps.pin.outputs.build }}
 
     steps:
+      - uses: actions/checkout@v7.0.1
+
       - uses: docker/setup-buildx-action@v4.4.1
 
       - uses: docker/login-action@v4.6.0
@@ -139,14 +141,8 @@ jobs:
             echo "glibc_version=$glibc_version"
           } >> "$GITHUB_OUTPUT"
 
-          if [ "$INPUT_FORCE" != "true" ] \
-             && docker buildx imagetools inspect "$IMAGE:$commit-$kernel_commit" > /dev/null 2>&1; then
-            echo "::notice::$IMAGE:$commit-$kernel_commit already exists; nothing to build (run again with force to rebuild)."
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Building the toolchain $commit with the kernel $tag."
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
+          bash .github/scripts/decide-build.sh "$IMAGE:$commit-$kernel_commit" "$INPUT_FORCE" \
+            "Building the toolchain $commit with the kernel $tag."
 
   image:
     # linux/amd64 e linux/arm64, cada um construído num runner da própria arquitetura (o resultado inclui

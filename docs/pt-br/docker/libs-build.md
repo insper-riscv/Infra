@@ -24,7 +24,7 @@ libs-build --digest
 | `--out` | a pasta da saída, criada se faltar |
 | `--threads` | `single` (padrão) ou `posix`, o modelo de threads da `libstdc++`; `posix` pede `LIBS_PTHREAD_INCLUDE`, a pasta do `pthread.h`, e o programa é compilado com ela e com `-D_GLIBCXX_GTHREAD_USE_WEAK=0`. O `pthread.h` não precisa ter rwlock: o `std::shared_mutex` usa mutex e condição. A biblioteca e o `bits/c++config.h` saem com `_GLIBCXX_USE_SCHED_YIELD`, então o `std::this_thread::yield()` chama o `sched_yield` do porte |
 | `--check` | configura a `libstdc++` contra a árvore reduzida do GCC e não grava nada; prova que a árvore serve ao GCC instalado |
-| `--digest` | usado sozinho, imprime o SHA-256 do conteúdo dos scripts da geração e não grava nada; o `riscv-tools` o põe na chave do cache, e assim uma imagem com o gerador mudado gera as bibliotecas de novo |
+| `--digest` | usado sozinho, imprime o SHA-256 dos módulos Python da geração e não grava nada; o `riscv-tools` o põe na chave do cache, e assim uma imagem com o gerador mudado gera as bibliotecas de novo |
 
 O comando termina com status diferente de zero em qualquer falha, e a causa vai para o `stderr`. O status 2 é de argumento fora das listas permitidas, antes de qualquer compilação.
 
@@ -58,6 +58,19 @@ A `ci-elf` acrescenta o que a geração pede ao host: `build-essential`, `libmpc
 4. Compila a `libsupc++` e a `libstdc++` com os mesmos wrappers e o mesmo `configure` da construção pré-compilada, em que o wrapper do compilador responde ao `-print-multi-lib` com uma única linha sintética no lugar de filtrar a lista real do GCC, que não tem a variante.
 5. Acha, pelo `-print-multi-directory` do GCC para o par `-march` e `-mabi`, o diretório "mais próximo" em que o GCC instalou a `libstdc++`, e copia de lá os arquivos para `--out`.
 6. Escreve o `stamp.json`.
+
+Cada passo é um módulo do pacote Python `scripts/libs_build`, que só usa a biblioteca padrão e roda com o `python3` da imagem. Os comandos `libs-build`, `cxx-libs` e `gcc-support` são lançadores de bash de poucas linhas (`scripts/libs-build.sh`, `scripts/cxx-libs.sh` e `scripts/gcc-support.sh`) que põem a pasta do pacote no `PYTHONPATH` e chamam `python3 -m libs_build <ferramenta>`; por isso as receitas copiam a pasta `scripts/libs_build/` para o mesmo diretório do lançador.
+
+| Módulo | Passo |
+| :--- | :--- |
+| `cli.py` | os argumentos, as listas permitidas, o `--digest` e a ordem dos passos |
+| `libgcc.py` | o passo 2 e o `configure` do GCC que o `gcc-support` também usa |
+| `picolibc.py` | o passo 3, com o arquivo cross do `meson` |
+| `cxx.py`, `batch.py` e `threads.py` | os passos 4 e 5, o `configure` e o `make` de um lote de variantes e o modelo `posix` |
+| `stamp.py` | o passo 6 e a cópia da saída |
+| `wrappers.py` e `debug_flags.py` | os wrappers de compilador, `ar` e `ranlib` e os flags de depuração |
+| `cxx_libs.py` e `gcc_support.py` | os comandos `cxx-libs` (os lotes da imagem `base-picolibc`) e `gcc-support` |
+| `scripts/gcc_multilib.py` | a lista de variantes do GCC, chamada por `scripts/gcc-multilib.sh` |
 
 A saída em `--out` tem a `libgcc.a` e os `crt*.o` do GCC da variante, `libc.a`, `libm.a`, `libstdc++.a`, `libsupc++.a`, `libstdc++exp.a`, os `crt0*.o`, o `picolibc.ld` e a pasta `include`, com os cabeçalhos de C++ da variante (`bits/c++config.h` e os demais). Para compilar e ligar com ela, o compilador recebe `-isystem <out>/include`, `-B <out>/` (os `crt0`) e `-L <out>` (as bibliotecas), além do `--specs=picolibc.specs` da imagem (`picolibcpp.specs` e o linker script `picolibcpp.ld` para C++).
 
@@ -135,8 +148,8 @@ A imagem traz pré-compilado, no conjunto `default`, só o alvo `riscv32i-unknow
 
 | Teste | O que prova | Onde roda |
 | :--- | :--- | :--- |
-| `tests/test_libs_scripts.py` | a escolha dos conjuntos e o arquivo do `act4`, a redução do fonte do GCC, a validação dos argumentos, o `--digest` e a macro do `yield` no `c++config.h`, com um compilador falso | `uv run pytest tests`, sem a imagem |
-| `tests/test_libs_stamp.py` | o conteúdo do `stamp.json` | `uv run pytest tests`, sem a imagem |
+| `tests/test_libs_scripts.py` | a escolha dos conjuntos e o arquivo do `act4`, a redução do fonte do GCC, a validação dos argumentos e o `--digest`, com um compilador falso | `uv run pytest tests`, sem a imagem |
+| `tests/test_libs_python.py` | os módulos Python: a lista de variantes do GCC, a macro do `yield` no `c++config.h`, o modelo de threads, os wrappers, os flags de depuração, a poda de um lote, a escolha dos cabeçalhos e o conteúdo do `stamp.json` | `uv run pytest tests`, sem a imagem |
 | `tests/libs-build-md5.sh` | gera até três variantes que a imagem traz pré-compiladas e compara o MD5 de cada arquivo com o da pré-compilada, sem as seções de depuração; gera a primeira de novo e compara as duas gerações byte a byte | dentro da `ci-elf` |
 | `tests/libs-build-link.sh` | compila e liga um programa C e um C++ com contêiner e exceção para variantes fora do conjunto pré-compilado (uma de RV32 e uma de RV64), só com as bibliotecas e os cabeçalhos gerados | dentro da `ci-elf` |
 | `tests/libs-gdb.sh` | para no simulador do GDB dentro de `memcpy`, `printf`, uma função da `libstdc++` e uma da `libgcc` e confere a listagem do fonte | dentro da `ci-elf` |
