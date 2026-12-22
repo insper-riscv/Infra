@@ -8,12 +8,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A
 
 ### 1.1. Adicionado
 
+- O `CI images` constrói no pull request, sem publicar, os níveis cujas receitas ou scripts mudam, e reconstrói no merge a partir do nível mais baixo alterado (`ci-levels.sh`, `ci-from.sh`, `ci-decide.sh` e o selftest `ci-scripts-selftest`).
 - `SECURITY.md`, `CODEOWNERS` e este registro.
 - Testes offline da ação `ci-plan`.
 - Procedimento de reversão de uma imagem publicada em `docs/*/docker/README.md`.
 
 ### 1.2. Alterado
 
+- A checagem de bibliotecas faltando (`ldd`) do `CI images`, da `ci-act4` e da `dev_tools` reprova de fato: o `!` não tinha efeito sob `set -e`.
 - O `CODEOWNERS` passa a ter o time `@insper-riscv/maintainers` como dono, no lugar de um usuário.
 - O gerador das bibliotecas (`libs-build`, `cxx-libs` e `gcc-support`) passa de cerca de 530 linhas de bash, com estado compartilhado por `declare -g`, para o pacote Python `scripts/libs_build`; os lançadores de bash e a interface de linha de comando não mudam, e o `--digest` passa a ser o dos módulos Python.
 - A lista de variantes do GCC (`scripts/gcc-multilib.sh`) passa a ser gerada por `scripts/gcc_multilib.py`, com a mesma saída.

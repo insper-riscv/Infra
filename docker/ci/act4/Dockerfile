@@ -46,10 +46,11 @@ RUN git init /tmp/act4 \
  && chmod -R a+rwX /opt/act-uv-cache /opt/riscv-foundation/act4/riscv-arch-test
 
 # Falha o build se uma ferramenta do ambiente não responde ou falta uma biblioteca. Só o grep decide:
-# o ldd termina com erro no Sail, que é estático, e o status dele fica fora do pipe.
+# o ldd termina com erro no Sail, que é estático, e o status dele fica fora da decisão.
 RUN echo "act4      $(tail -n 1 /opt/riscv-foundation/act4/.tag)" \
  && sail_riscv_sim --version \
- && ! { ldd /opt/riscv-foundation/sail/bin/sail_riscv_sim || true; } | grep "not found"
+ && libs="$(ldd /opt/riscv-foundation/sail/bin/sail_riscv_sim 2>&1 || true)" \
+ && if grep -q "not found" <<< "$libs"; then echo "$libs"; exit 1; fi
 
 LABEL act4.commit="${ACT4_COMMIT}"
 

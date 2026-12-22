@@ -18,9 +18,10 @@ name: CI images
 # It runs when the GHDL, Yosys, Yices, Bitwuzla, GCC, Picolibc, Spike, Rust or Sail image workflow
 # finishes, every day at
 # 03:00 UTC (the `uv` has no component image, so it is looked up here, and the GTKWave image is
-# picked up here too), when Tools watch or Org guides watch dispatches it, and on demand. A change of
-# a Dockerfile in docker/ci or docker/dev-tools or of this workflow does not assemble by itself: a run
-# by hand rebuilds. What the images copy without a fixed version (shellcheck, shfmt, hadolint and the
+# picked up here too), when Tools watch or Org guides watch dispatches it, and on demand. A pull request
+# that changes a recipe in docker/ci or docker/dev-tools, a script they copy or this workflow assembles only
+# the levels it changes, with the lower ones taken from the latest and nothing published (dry-run of
+# build-image.yml). The merge of such a recipe into main rebuilds from the lowest level it changes. What the images copy without a fixed version (shellcheck, shfmt, hadolint and the
 # guides of insper-riscv/.github) is not in the tags; the plan stages compare it with the labels of the
 # published latest and build the level when it differs. Rust is the base-rust image, named in the ELF tag.
 #
@@ -53,6 +54,27 @@ on:
       act4_commit:
         description: "riscv/riscv-arch-test commit whose dependencies go in the ACT4 image (empty: the latest commit of the act4 branch whose upstream CI is green)"
         required: false
+  # Um pull request que altera uma receita, um script que ela copia ou este workflow constrói só os níveis
+  # alterados (os de baixo vêm da `latest`), sem publicar nada.
+  pull_request:
+    paths:
+      - docker/ci/**
+      - docker/dev-tools/**
+      - scripts/libs-*
+      - scripts/cxx-libs*
+      - scripts/gdb-sources.gdb
+      - .github/workflows/ci-images.yml
+      - .github/workflows/build-image.yml
+      - .github/scripts/ci-*.sh
+  # O merge de uma receita reconstrói a partir do nível mais baixo que ela altera.
+  push:
+    branches: [main]
+    paths:
+      - docker/ci/**
+      - docker/dev-tools/**
+      - scripts/libs-*
+      - scripts/cxx-libs*
+      - scripts/gdb-sources.gdb
   workflow_run:
     workflows: ["GHDL image", "Yosys image", "Yices image", "Bitwuzla image", "GCC image", "Picolibc image", "Spike image", "Rust image", "Sail image", "Glibc image"]
     types: [completed]
@@ -62,8 +84,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-images
-  cancel-in-progress: false
+  # O pull request tem um grupo por número, que a execução nova cancela, para não esperar atrás de uma
+  # montagem agendada nem competir com ela
+  group: ci-images${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.number) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   OWNER: ghcr.io/${{ github.repository_owner }}
@@ -80,17 +104,20 @@ jobs:
     # says them in an annotation and in the summary of the run, and it decides two things: whether
     # there is anything to assemble now (`skip`, which stops every stage) and whether this level is
     # built (`build`).
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    # Um pull request de fork não constrói: o token dele é só de leitura e a receita dele não roda aqui.
+    if: ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       actions: read
       contents: read
       packages: read
+      pull-requests: read
     outputs:
       skip: ${{ steps.skip.outputs.skip }}
       build: ${{ steps.skip.outputs.build }}
       from: ${{ steps.from.outputs.from }}
+      levels: ${{ steps.from.outputs.levels }}
       short: ${{ steps.pins.outputs.short }}
       ghdl: ${{ steps.pins.outputs.ghdl }}
       yosys: ${{ steps.pins.outputs.yosys }}
@@ -124,21 +151,19 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Number of the first level to rebuild
-        # A level rebuilds when its number is at least this one, or when its combination is not
-        # published. Only a manual run forces; the others use 5, which no level reaches.
+        # Um nível se reconstrói quando o número dele é pelo menos este, ou quando a combinação dele não
+        # está publicada. Só uma execução manual e o push de uma receita na main forçam; as outras usam 5,
+        # que nenhum nível alcança. `levels` são os níveis que um pull request altera.
         id: from
         env:
           EVENT: ${{ github.event_name }}
           FROM_LEVEL: ${{ inputs.from_level }}
-        run: |
-          from=5
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            case "$FROM_LEVEL" in
-              vhdl) from=1 ;; elf) from=2 ;; act4) from=3 ;; devtools) from=4 ;;
-              *) echo "::error::not a level: $FROM_LEVEL"; exit 1 ;;
-            esac
-          fi
-          echo "from=$from" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: bash .github/scripts/ci-from.sh
 
       - name: Resolve the uv version
         # Every run takes the version given (a manual run), or the latest stable release of the
@@ -387,11 +412,14 @@ jobs:
           HADOLINT: ${{ steps.lint.outputs.hadolint }}
           GUIDES: ${{ steps.lint.outputs.org_guides }}
           EVENT: ${{ github.event_name }}
+          LEVELS: ${{ steps.from.outputs.levels }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           pending=0
-          if [ "$EVENT" != "workflow_dispatch" ]; then
+          # só a agenda e o fim de um componente esperam um componente em execução: a manual, o push de
+          # uma receita e o pull request montam já
+          if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_run" ]; then
             for workflow in ghdl-image.yml yosys-image.yml yices-image.yml bitwuzla-image.yml gcc-image.yml picolibc-image.yml spike-image.yml rust-image.yml sail-image.yml glibc-image.yml; do
               for status in queued in_progress; do
                 # A workflow GitHub does not know yet makes this fail; count it as none.
@@ -417,13 +445,11 @@ jobs:
           elif [ "$pending" -gt 0 ]; then
             echo "::notice::a component image run is still going; it triggers this workflow when it finishes."
             echo "skip=true" >> "$GITHUB_OUTPUT"
-          elif [ -n "$changed" ]; then
+          elif [ -n "$changed" ] && [ "$EVENT" != "pull_request" ]; then
             echo "::notice::rebuilding ci-vhdl: $changed."
             echo "build=true" >> "$GITHUB_OUTPUT"
-          elif [ "$FROM" -le 1 ] || ! docker buildx imagetools inspect "$OWNER/ci-vhdl:$COMBINATION" > /dev/null 2>&1; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::$OWNER/ci-vhdl:$COMBINATION already exists."
+            FROM="$FROM" LEVELS="$LEVELS" EVENT="$EVENT" .github/scripts/ci-decide.sh 1 "$OWNER/ci-vhdl" "$COMBINATION"
           fi
 
       - name: Say what was selected
@@ -493,8 +519,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ github.event_name == 'pull_request' }}
       image: ghcr.io/${{ github.repository_owner }}/ci-vhdl
       dockerfile: docker/ci/vhdl/Dockerfile
       title: Insper RISC-V VHDL tests
@@ -706,7 +735,11 @@ jobs:
           GLIBC: ${{ steps.pins.outputs.glibc }}
           LIBS_SET: ${{ vars.LIBS_SET || 'default' }}
           FROM: ${{ needs.plan-vhdl.outputs.from }}
+          LEVELS: ${{ needs.plan-vhdl.outputs.levels }}
+          EVENT: ${{ github.event_name }}
         run: |
+          # no pull request nada foi publicado, então o nível de baixo é a latest
+          [ "$EVENT" != pull_request ] || VHDL_SHORT=latest
           vhdl="${BUILT:-$(docker buildx imagetools inspect "$OWNER/ci-vhdl:$VHDL_SHORT" --format '{{.Manifest.Digest}}')}"
           [ -n "$vhdl" ] || { echo "::error::no ci-vhdl image for $VHDL_SHORT"; exit 1; }
           short="vhdl-$(printf '%s' "$vhdl" | sed 's/^sha256://' | cut -c1-12)-gcc-${GCC_NAME}-picolibc-${PICOLIBC_NAME}-spike-${SPIKE_NAME}"
@@ -727,11 +760,7 @@ jobs:
             echo "vhdl=$vhdl"
             echo "short=$short"
           } >> "$GITHUB_OUTPUT"
-          if [ "$FROM" -le 2 ] || ! docker buildx imagetools inspect "$OWNER/ci-elf:$short" > /dev/null 2>&1; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$OWNER/ci-elf:$short already exists."
-          fi
+          .github/scripts/ci-decide.sh 2 "$OWNER/ci-elf" "$short"
 
       - name: Say what was selected
         env:
@@ -782,8 +811,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ github.event_name == 'pull_request' }}
       image: ghcr.io/${{ github.repository_owner }}/ci-elf
       dockerfile: docker/ci/elf/Dockerfile
       title: Insper RISC-V ELF tests
@@ -1010,7 +1042,10 @@ jobs:
           SAIL_NAME: ${{ steps.sail.outputs.sail_name }}
           ACT4: ${{ steps.act4.outputs.commit }}
           FROM: ${{ needs.plan-vhdl.outputs.from }}
+          LEVELS: ${{ needs.plan-vhdl.outputs.levels }}
+          EVENT: ${{ github.event_name }}
         run: |
+          [ "$EVENT" != pull_request ] || ELF_SHORT=latest
           elf="${BUILT:-$(docker buildx imagetools inspect "$OWNER/ci-elf:$ELF_SHORT" --format '{{.Manifest.Digest}}')}"
           [ -n "$elf" ] || { echo "::error::no ci-elf image for $ELF_SHORT"; exit 1; }
           short="elf-$(printf '%s' "$elf" | sed 's/^sha256://' | cut -c1-12)-sail-${SAIL_NAME}-act4-${ACT4:0:7}"
@@ -1018,11 +1053,7 @@ jobs:
             echo "elf=$elf"
             echo "short=$short"
           } >> "$GITHUB_OUTPUT"
-          if [ "$FROM" -le 3 ] || ! docker buildx imagetools inspect "$OWNER/ci-act4:$short" > /dev/null 2>&1; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$OWNER/ci-act4:$short already exists."
-          fi
+          .github/scripts/ci-decide.sh 3 "$OWNER/ci-act4" "$short"
 
       - name: Say what was selected
         env:
@@ -1061,8 +1092,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ github.event_name == 'pull_request' }}
       image: ghcr.io/${{ github.repository_owner }}/ci-act4
       dockerfile: docker/ci/act4/Dockerfile
       title: Insper RISC-V ACT4 tests
@@ -1088,7 +1122,10 @@ jobs:
         expect act4     "${EXPECT_ACT4}"           "$(head -n 1 /opt/riscv-foundation/act4/.tag)"
         echo "act4 $(tail -n 1 /opt/riscv-foundation/act4/.tag)"
         sail_riscv_sim --version
-        ! ldd /opt/riscv-foundation/sail/bin/sail_riscv_sim | grep "not found"
+        # o ldd sai com erro no Sail (estático), então a saída vai para uma variável e só o grep decide; o `!`
+        # não serve, porque o `set -e` ignora um comando invertido
+        libs=$(ldd /opt/riscv-foundation/sail/bin/sail_riscv_sim 2>&1 || true)
+        if grep -q "not found" <<< "$libs"; then echo "$libs"; exit 1; fi
         ghdl --version | head -n 1
         riscv32-unknown-elf-gcc --version | head -n 1
         uv --version
@@ -1159,7 +1196,10 @@ jobs:
           ACT4_SHORT: ${{ needs.plan-act4.outputs.short }}
           GTKWAVE_NAME: ${{ steps.gtkwave.outputs.gtkwave_name }}
           FROM: ${{ needs.plan-vhdl.outputs.from }}
+          LEVELS: ${{ needs.plan-vhdl.outputs.levels }}
+          EVENT: ${{ github.event_name }}
         run: |
+          [ "$EVENT" != pull_request ] || ACT4_SHORT=latest
           act4="${BUILT:-$(docker buildx imagetools inspect "$OWNER/ci-act4:$ACT4_SHORT" --format '{{.Manifest.Digest}}')}"
           [ -n "$act4" ] || { echo "::error::no ci-act4 image for $ACT4_SHORT"; exit 1; }
           # The combination names the ACT4 image itself (the start of its digest): it carries every
@@ -1169,11 +1209,7 @@ jobs:
             echo "act4=$act4"
             echo "short=$short"
           } >> "$GITHUB_OUTPUT"
-          if [ "$FROM" -le 4 ] || ! docker buildx imagetools inspect "$OWNER/dev_tools:$short" > /dev/null 2>&1; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$OWNER/dev_tools:$short already exists."
-          fi
+          .github/scripts/ci-decide.sh 4 "$OWNER/dev_tools" "$short"
 
       - name: Say what was selected
         env:
@@ -1207,8 +1243,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
+      dry-run: ${{ github.event_name == 'pull_request' }}
       image: ghcr.io/${{ github.repository_owner }}/dev_tools
       dockerfile: docker/dev-tools/Dockerfile
       title: Insper RISC-V dev tools
@@ -1231,6 +1270,7 @@ jobs:
         riscv32-unknown-elf-gcc --version | head -n 1
         uv --version
         python3 -c "import cocotb; print(cocotb.__version__)"
-        ! ldd /opt/gtkwave/bin/gtkwave | grep "not found"
+        libs=$(ldd /opt/gtkwave/bin/gtkwave 2>&1 || true)
+        if grep -q "not found" <<< "$libs"; then echo "$libs"; exit 1; fi
         test -x /opt/gtkwave/bin/gtkwave
         echo "int main(void){return 0;}" > /tmp/t.c && gcc /tmp/t.c -o /tmp/t && /tmp/t
